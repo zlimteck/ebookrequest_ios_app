@@ -1,0 +1,781 @@
+import SwiftUI
+import PhotosUI
+import UIKit
+import UserNotifications
+
+struct SettingsView: View {
+    @Environment(SessionManager.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel: SettingsViewModel?
+    @State private var isLoggingOut = false
+    @State private var isPresentingPhotoPicker = false
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var isPresenting2FASetup = false
+    @State private var isPresentingDisable2FA = false
+    @State private var disable2FAPassword = ""
+    @State private var disable2FAErrorMessage: String?
+    @State private var isDisabling2FA = false
+    @State private var isOpdsTokenRevealed = false
+    @State private var didCopyOpdsToken = false
+    @State private var newCalibreShelfName = ""
+    @FocusState private var focusedField: Field?
+
+    private enum Field {
+        case email, kindleEmail, currentPassword, newPassword, confirmPassword
+        case calibreURL, calibreUsername, calibrePassword, newCalibreShelf
+    }
+
+    var body: some View {
+        ZStack {
+            DashboardBackground()
+
+            Group {
+                if let viewModel {
+                    content(viewModel)
+                } else {
+                    ProgressView().tint(AppTheme.brand)
+                }
+            }
+        }
+        .navigationTitle("Réglages")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Fermer") { dismiss() }
+            }
+        }
+        .task {
+            if viewModel == nil, let user = session.currentUser {
+                viewModel = SettingsViewModel(client: session.apiClient, user: user)
+            }
+            await viewModel?.loadCalibreConfig()
+            await viewModel?.loadOpdsToken()
+        }
+        .photosPicker(isPresented: $isPresentingPhotoPicker, selection: $selectedPhoto, matching: .images)
+        .onChange(of: selectedPhoto) { _, newValue in
+            guard let newValue else { return }
+            Task {
+                if let data = try? await newValue.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    if let user = await viewModel?.uploadAvatar(image) {
+                        await session.refreshCurrentUser()
+                        viewModel?.apply(user)
+                    }
+                }
+                selectedPhoto = nil
+            }
+        }
+        .sheet(isPresented: $isPresenting2FASetup) {
+            NavigationStack {
+                TwoFactorSetupView(client: session.apiClient) {
+                    Task { await session.refreshCurrentUser() }
+                }
+            }
+        }
+        .alert("Désactiver la double authentification", isPresented: $isPresentingDisable2FA) {
+            SecureField("Mot de passe", text: $disable2FAPassword)
+            Button("Annuler", role: .cancel) { disable2FAPassword = "" }
+            Button("Désactiver", role: .destructive) {
+                Task { await disable2FA() }
+            }
+        } message: {
+            Text("Entrez votre mot de passe pour confirmer.")
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                avatarSection(viewModel)
+                accountSection(viewModel)
+                securitySection(viewModel)
+                notificationsSection(viewModel)
+                kindleSection(viewModel)
+                calibreSection(viewModel)
+                opdsSection(viewModel)
+                siriCommandsLink
+                applicationLink
+                serverSection
+            }
+            .padding(20)
+        }
+    }
+
+    // MARK: Avatar
+
+    private func avatarSection(_ viewModel: SettingsViewModel) -> some View {
+        HStack(spacing: 16) {
+            ZStack(alignment: .bottomTrailing) {
+                ZStack {
+                    Circle().fill(AppTheme.brand.opacity(0.25)).frame(width: 64, height: 64)
+                    if let user = session.currentUser, let data = user.avatarImageData, let uiImage = UIImage(data: data) {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 64, height: 64)
+                            .clipShape(Circle())
+                    } else {
+                        Image(systemName: "person.fill").foregroundStyle(AppTheme.brand)
+                    }
+                    if viewModel.isUploadingAvatar {
+                        Circle().fill(Color.black.opacity(0.4)).frame(width: 64, height: 64)
+                        ProgressView().tint(AppTheme.brand)
+                    }
+                }
+
+                Menu {
+                    Button {
+                        isPresentingPhotoPicker = true
+                    } label: {
+                        Label("Changer la photo", systemImage: "photo")
+                    }
+                    if session.currentUser?.avatar?.isEmpty == false {
+                        Button(role: .destructive) {
+                            Task {
+                                if let user = await viewModel.removeAvatar() {
+                                    await session.refreshCurrentUser()
+                                    viewModel.apply(user)
+                                }
+                            }
+                        } label: {
+                            Label("Retirer la photo", systemImage: "trash")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "pencil.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, AppTheme.brand)
+                        .background(Circle().fill(AppTheme.backgroundBottom))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let user = session.currentUser {
+                    Text(user.username).font(.headline).foregroundStyle(AppTheme.textPrimary)
+                }
+                if let error = viewModel.avatarErrorMessage {
+                    Text(error).font(.caption2).foregroundStyle(AppTheme.statusRed)
+                }
+            }
+
+            Spacer()
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Account
+
+    private func accountSection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Compte").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+
+            settingsField(title: "Email", text: $viewModel.email, placeholder: "email@exemple.fr", field: .email, keyboard: .emailAddress)
+
+            if let error = viewModel.profileErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+            if viewModel.profileSaved {
+                Text("Enregistré.").font(.caption).foregroundStyle(AppTheme.statusGreen)
+            }
+
+            saveProfileButton(viewModel)
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Kindle
+
+    private func kindleSection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Kindle").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+
+            settingsField(title: "Email Kindle", text: $viewModel.kindleEmail, placeholder: "nom@kindle.com", field: .kindleEmail, keyboard: .emailAddress)
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            Toggle("Envoi automatique vers Kindle", isOn: $viewModel.notificationPreferences.kindle.enabled)
+                .tint(AppTheme.brand)
+                .foregroundStyle(viewModel.canEnableKindle ? AppTheme.textPrimary : AppTheme.textTertiary)
+                .disabled(!viewModel.canEnableKindle)
+
+            if !viewModel.canEnableKindle {
+                Text("Un email vérifié est requis pour activer la livraison Kindle.")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+
+            saveProfileButton(viewModel)
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Calibre
+
+    private func calibreSection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Étagère Calibre").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                if viewModel.isLoadingCalibre {
+                    ProgressView().tint(AppTheme.brand)
+                } else {
+                    Toggle("", isOn: Binding(
+                        get: { viewModel.calibreConfig?.enabled ?? false },
+                        set: { newValue in Task { await viewModel.saveCalibreConfig(enabled: newValue) } }
+                    ))
+                    .labelsHidden()
+                    .tint(AppTheme.brand)
+                }
+            }
+
+            Text("Envoie automatiquement vos livres complétés vers votre instance Calibre-Web.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+
+            settingsField(title: "URL", text: $viewModel.calibreURL, placeholder: "https://calibre.exemple.fr", field: .calibreURL, keyboard: .URL)
+            settingsField(title: "Identifiant", text: $viewModel.calibreUsername, placeholder: "utilisateur", field: .calibreUsername)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Mot de passe").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                SecureField(viewModel.calibreConfig?.hasPassword == true ? "Inchangé" : "Mot de passe", text: $viewModel.calibrePassword)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .textFieldStyle(.plain)
+                    .focused($focusedField, equals: .calibrePassword)
+            }
+
+            calibreFlavorPicker(viewModel)
+            calibreShelvesEditor(viewModel)
+
+            if let result = viewModel.calibreTestResult {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(
+                        result.connected
+                            ? (result.uploadAllowed == false ? "Connecté, mais l'upload n'est pas autorisé" : "Connexion réussie")
+                            : (result.error ?? "Échec de la connexion"),
+                        systemImage: result.connected
+                            ? (result.uploadAllowed == false ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            : "xmark.circle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(result.connected ? (result.uploadAllowed == false ? AppTheme.statusOrange : AppTheme.statusGreen) : AppTheme.statusRed)
+
+                    if let warning = result.warning {
+                        Text(warning).font(.caption2).foregroundStyle(AppTheme.textTertiary)
+                    }
+                }
+            }
+
+            if let sync = viewModel.calibreSyncResult {
+                Text(sync.message ?? "\(sync.pushed) envoyé(s), \(sync.failed) échec(s), \(sync.skipped) ignoré(s).")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+
+            if let errorMessage = viewModel.calibreErrorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            if let lastSync = viewModel.calibreConfig?.lastSync {
+                Text("Dernière synchronisation : \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await viewModel.testCalibreConnection() }
+                } label: {
+                    if viewModel.isTestingCalibre {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Tester")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isTestingCalibre || viewModel.calibreURL.isEmpty)
+
+                Button {
+                    Task { await viewModel.syncCalibre() }
+                } label: {
+                    if viewModel.isSyncingCalibre {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Synchroniser")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSyncingCalibre || viewModel.calibreConfig?.enabled != true)
+
+                Spacer()
+            }
+
+            Button {
+                Task { await viewModel.saveCalibreConfig(enabled: viewModel.calibreConfig?.enabled ?? false) }
+            } label: {
+                if viewModel.isSavingCalibre {
+                    ProgressView().tint(.white).frame(maxWidth: .infinity)
+                } else {
+                    Text("Enregistrer").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isSavingCalibre)
+        }
+        .dashboardCard()
+    }
+
+    private func calibreFlavorPicker(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Version de l'API").font(.caption).foregroundStyle(AppTheme.textSecondary)
+            Menu {
+                Button("Automatique") { viewModel.setCalibreApiFlavor("") }
+                Button("Forcer : Calibre-Web-NextGen") { viewModel.setCalibreApiFlavor("nextgen") }
+                Button("Forcer : Calibre-Web / Automated classique") { viewModel.setCalibreApiFlavor("classic") }
+            } label: {
+                HStack {
+                    Text(calibreFlavorLabel(viewModel))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+        }
+    }
+
+    private func calibreFlavorLabel(_ viewModel: SettingsViewModel) -> String {
+        if viewModel.calibreApiFlavorSource == "auto" {
+            guard !viewModel.calibreApiFlavor.isEmpty else { return "Automatique" }
+            return "Auto-détecté (\(viewModel.calibreApiFlavor == "nextgen" ? "NextGen" : "Classique"))"
+        }
+        return viewModel.calibreApiFlavor == "nextgen" ? "Forcé : NextGen" : "Forcé : Classique"
+    }
+
+    private func calibreShelvesEditor(_ viewModel: SettingsViewModel) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Étagères").font(.caption).foregroundStyle(AppTheme.textSecondary)
+
+            if !viewModel.calibreShelves.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(viewModel.calibreShelves) { shelf in
+                        HStack(spacing: 10) {
+                            Button {
+                                viewModel.toggleCalibreShelfDefault(shelf.name)
+                            } label: {
+                                Image(systemName: shelf.isDefault ? "star.fill" : "star")
+                                    .foregroundStyle(shelf.isDefault ? AppTheme.brand : AppTheme.textTertiary)
+                            }
+                            .buttonStyle(.plain)
+
+                            Text(shelf.name).foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+
+                            Button {
+                                viewModel.removeCalibreShelf(shelf.name)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(AppTheme.textTertiary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .font(.subheadline)
+                    }
+                }
+            }
+
+            HStack(spacing: 10) {
+                TextField("Nouvelle étagère", text: $newCalibreShelfName)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    .focused($focusedField, equals: .newCalibreShelf)
+                    .onSubmit { addCalibreShelf(viewModel) }
+                settingsPillButton("Ajouter", tint: AppTheme.brand) {
+                    addCalibreShelf(viewModel)
+                }
+                .disabled(newCalibreShelfName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+
+            Button {
+                Task { await viewModel.discoverCalibreShelves() }
+            } label: {
+                if viewModel.isDiscoveringCalibreShelves {
+                    ProgressView().tint(AppTheme.brand)
+                } else {
+                    Text("Découvrir les étagères existantes sur le serveur")
+                }
+            }
+            .font(.caption)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isDiscoveringCalibreShelves || viewModel.calibreURL.isEmpty || viewModel.calibreUsername.isEmpty)
+
+            if let error = viewModel.calibreDiscoverErrorMessage {
+                Text(error).font(.caption2).foregroundStyle(AppTheme.statusRed)
+            }
+        }
+    }
+
+    private func addCalibreShelf(_ viewModel: SettingsViewModel) {
+        viewModel.addCalibreShelf(newCalibreShelfName)
+        newCalibreShelfName = ""
+    }
+
+    // MARK: OPDS
+
+    private func opdsSection(_ viewModel: SettingsViewModel) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Catalogue OPDS", systemImage: "books.vertical")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
+
+            if let token = viewModel.opdsToken {
+                Text(isOpdsTokenRevealed ? token : String(repeating: "•", count: 12))
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(AppTheme.textSecondary)
+
+                HStack(spacing: 10) {
+                    settingsPillButton(isOpdsTokenRevealed ? "Masquer" : "Afficher", tint: AppTheme.brand, fullWidth: true) {
+                        isOpdsTokenRevealed.toggle()
+                    }
+                    settingsPillButton(didCopyOpdsToken ? "Copié" : "Copier", tint: AppTheme.brand, fullWidth: true) {
+                        UIPasteboard.general.string = token
+                        didCopyOpdsToken = true
+                    }
+                    settingsPillButton("Régénérer", tint: AppTheme.statusRed, fullWidth: true) {
+                        Task {
+                            isOpdsTokenRevealed = false
+                            didCopyOpdsToken = false
+                            await viewModel.regenerateOpdsToken()
+                        }
+                    }
+                    .disabled(viewModel.isRegeneratingOpdsToken)
+                }
+            } else if viewModel.isLoadingOpdsToken {
+                ProgressView().tint(AppTheme.brand)
+            }
+
+            if let errorMessage = viewModel.opdsErrorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            Text("Utilisez ce jeton pour accéder à votre bibliothèque depuis KOReader, Calibre ou toute application compatible OPDS 1.2.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCard()
+    }
+
+    // MARK: Notifications
+
+    private func notificationsSection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Notifications").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+
+            Toggle("Notifications push", isOn: $viewModel.notificationPreferences.push.enabled)
+                .tint(AppTheme.brand)
+                .foregroundStyle(AppTheme.textPrimary)
+                .onChange(of: viewModel.notificationPreferences.push.enabled) { _, isEnabled in
+                    if isEnabled {
+                        Task { await requestLocalNotificationPermissionIfNeeded() }
+                        BackgroundRefreshService.scheduleNext()
+                    } else {
+                        BackgroundRefreshService.cancelScheduled()
+                    }
+                }
+            Text("Pas de push en temps réel (nécessiterait un compte développeur payant). L'app vérifie périodiquement en arrière-plan et notifie localement si besoin.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            Toggle("Notifications par email", isOn: $viewModel.notificationPreferences.email.enabled)
+                .tint(AppTheme.brand)
+                .foregroundStyle(AppTheme.textPrimary)
+
+            if viewModel.notificationPreferences.email.enabled {
+                Group {
+                    Toggle("Demande complétée", isOn: $viewModel.notificationPreferences.email.bookCompleted)
+                    Toggle("Demande annulée", isOn: $viewModel.notificationPreferences.email.bookCanceled)
+                    Toggle("Commentaire admin", isOn: $viewModel.notificationPreferences.email.adminComment)
+                    Toggle("Alerte de connexion", isOn: $viewModel.notificationPreferences.email.loginAlert)
+                }
+                .tint(AppTheme.brand)
+                .foregroundStyle(AppTheme.textSecondary)
+                .padding(.leading, 12)
+            }
+
+            saveProfileButton(viewModel)
+        }
+        .dashboardCard()
+    }
+
+    private func saveProfileButton(_ viewModel: SettingsViewModel) -> some View {
+        Button {
+            Task { await viewModel.saveProfile() }
+        } label: {
+            if viewModel.isSavingProfile {
+                ProgressView().tint(.white).frame(maxWidth: .infinity)
+            } else {
+                Text("Enregistrer").frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(AppTheme.brand)
+        .disabled(viewModel.isSavingProfile)
+    }
+
+    // MARK: Security
+
+    private func securitySection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Sécurité").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+
+            VStack(alignment: .leading, spacing: 10) {
+                settingsSecureField(title: "Mot de passe actuel", text: $viewModel.currentPassword, field: .currentPassword)
+                settingsSecureField(title: "Nouveau mot de passe", text: $viewModel.newPassword, field: .newPassword)
+                settingsSecureField(title: "Confirmer le nouveau mot de passe", text: $viewModel.confirmPassword, field: .confirmPassword)
+            }
+
+            if let error = viewModel.passwordErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+            if viewModel.passwordChanged {
+                Text("Mot de passe modifié.").font(.caption).foregroundStyle(AppTheme.statusGreen)
+            }
+
+            Button {
+                Task { await viewModel.changePassword() }
+            } label: {
+                if viewModel.isChangingPassword {
+                    ProgressView().tint(.white).frame(maxWidth: .infinity)
+                } else {
+                    Text("Changer le mot de passe").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isChangingPassword || viewModel.currentPassword.isEmpty || viewModel.newPassword.isEmpty)
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Double authentification").foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    Text(session.currentUser?.twoFactor?.enabled == true ? "Activée" : "Désactivée")
+                        .font(.caption)
+                        .foregroundStyle(session.currentUser?.twoFactor?.enabled == true ? AppTheme.statusGreen : AppTheme.textSecondary)
+                }
+                if session.currentUser?.twoFactor?.enabled == true {
+                    Button {
+                        isPresentingDisable2FA = true
+                    } label: {
+                        Text("Désactiver").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.statusRed)
+                } else {
+                    Button {
+                        isPresenting2FASetup = true
+                    } label: {
+                        Text("Activer").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.brand)
+                }
+            }
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                SessionsView()
+            } label: {
+                HStack {
+                    Text("Sessions actives").foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                PasskeysView()
+            } label: {
+                HStack {
+                    Text("Passkeys").foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .dashboardCard()
+    }
+
+    private func requestLocalNotificationPermissionIfNeeded() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    private func disable2FA() async {
+        guard let viewModel else { return }
+        isDisabling2FA = true
+        defer { isDisabling2FA = false }
+        do {
+            let service = TwoFactorService(client: viewModel.client)
+            try await service.disable(password: disable2FAPassword)
+            disable2FAPassword = ""
+            await session.refreshCurrentUser()
+        } catch let error as APIError {
+            disable2FAErrorMessage = error.errorDescription
+        } catch {
+            disable2FAErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Server
+
+    private var serverSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Serveur").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+
+            Button(role: .destructive) {
+                Task {
+                    isLoggingOut = true
+                    await session.logout()
+                    isLoggingOut = false
+                }
+            } label: {
+                if isLoggingOut {
+                    ProgressView().tint(.white).frame(maxWidth: .infinity)
+                } else {
+                    Label("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.statusRed)
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Application (submenu)
+
+    private var applicationLink: some View {
+        NavigationLink {
+            AppSettingsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "app.badge")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Application")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    private var siriCommandsLink: some View {
+        NavigationLink {
+            SiriCommandsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "mic.fill")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Commandes Siri")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    // MARK: Shared field styles
+
+    private func settingsField(
+        title: String,
+        text: Binding<String>,
+        placeholder: String,
+        field: Field,
+        keyboard: UIKeyboardType = .default
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(AppTheme.textSecondary)
+            TextField(placeholder, text: text)
+                .foregroundStyle(AppTheme.textPrimary)
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(keyboard)
+                .focused($focusedField, equals: field)
+        }
+    }
+
+    private func settingsSecureField(title: String, text: Binding<String>, field: Field) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(AppTheme.textSecondary)
+            SecureField(title, text: text)
+                .foregroundStyle(AppTheme.textPrimary)
+                .textFieldStyle(.plain)
+                .focused($focusedField, equals: field)
+        }
+    }
+
+    private func settingsPillButton(_ title: String, tint: Color, fullWidth: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .frame(maxWidth: fullWidth ? .infinity : nil)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .foregroundStyle(.white)
+                .background(Capsule().fill(tint))
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -1,0 +1,445 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "-1 = illimité" : {
+
+    },
+    "« %@ »" : {
+
+    },
+    "« %@ » a été créée et téléchargée." : {
+
+    },
+    "#%@" : {
+
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ entrée(s) vidée(s)." : {
+
+    },
+    "%@ msg restants" : {
+
+    },
+    "%@/%@ complétées" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@/%2$@ complétées"
+          }
+        }
+      }
+    },
+    "%@/%@ régénérations restantes cette semaine" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@/%2$@ régénérations restantes cette semaine"
+          }
+        }
+      }
+    },
+    "%@/%@ utilisations" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@/%2$@ utilisations"
+          }
+        }
+      }
+    },
+    "%@%%" : {
+
+    },
+    "%@%% lu" : {
+
+    },
+    "→ %@" : {
+
+    },
+    "1. Scannez ce QR code avec votre application d'authentification (Google Authenticator, Authy, etc.)" : {
+
+    },
+    "2. Entrez le code à 6 chiffres généré" : {
+
+    },
+    "Accès via FlareSolverr, aucun identifiant requis." : {
+
+    },
+    "Active %@" : {
+
+    },
+    "Activer" : {
+
+    },
+    "Activer la double authentification" : {
+
+    },
+    "Actuelle" : {
+
+    },
+    "Admin" : {
+
+    },
+    "Administrateur" : {
+
+    },
+    "Administration" : {
+
+    },
+    "Ajoutée le %@" : {
+
+    },
+    "Alimente les recommandations personnalisées." : {
+
+    },
+    "Anna's Archive" : {
+
+    },
+    "Apparence" : {
+
+    },
+    "Application" : {
+
+    },
+    "Appuyez sur Vérifier pour tester la connexion aux services." : {
+
+    },
+    "Ces commandes fonctionnent avec « Dis Siri, » ou depuis l'app Raccourcis. La première utilisation demande d'activer les raccourcis EbookRequest." : {
+
+    },
+    "Cette fonctionnalité n'est pas activée sur votre serveur." : {
+
+    },
+    "Change aussi l'icône de l'app sur l'écran d'accueil." : {
+
+    },
+    "Changer le mot de passe" : {
+
+    },
+    "Commandes Siri" : {
+
+    },
+    "Compte" : {
+
+    },
+    "Configuration d'envoi, distincte des préférences de notification ci-dessous." : {
+
+    },
+    "Connecteur premium avec identifiants, téléchargement automatique via cron." : {
+
+    },
+    "Connectez-vous à votre serveur pour commencer." : {
+
+    },
+    "Conservez ces codes de récupération dans un endroit sûr. Chacun ne peut être utilisé qu'une seule fois si vous perdez l'accès à votre application d'authentification." : {
+
+    },
+    "Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture." : {
+
+    },
+    "Couleur d'accent" : {
+
+    },
+    "Couleur du texte" : {
+
+    },
+    "Créez une passkey avec Face ID depuis le bouton « + », ou gérez celles créées depuis l'interface web (Réglages → Sécurité)." : {
+
+    },
+    "Créez votre première demande avec le bouton +." : {
+
+    },
+    "Découvrir les étagères existantes sur le serveur" : {
+
+    },
+    "Demandé par %@" : {
+
+    },
+    "Demander ce livre" : {
+
+    },
+    "Demandes" : {
+
+    },
+    "Demandez-lui de chercher un livre, de le demander, ou de vous résumer votre bibliothèque et vos statistiques." : {
+
+    },
+    "Dernière synchronisation : %@" : {
+
+    },
+    "Dernière version : %@" : {
+
+    },
+    "Désactivé" : {
+
+    },
+    "Désactiver" : {
+
+    },
+    "Discussion" : {
+
+    },
+    "Double authentification" : {
+
+    },
+    "EbookRequest" : {
+
+    },
+    "Email" : {
+
+    },
+    "Enregistré." : {
+
+    },
+    "Enregistrer" : {
+
+    },
+    "Enregistrez-en une depuis l'interface web pour la voir apparaître ici." : {
+
+    },
+    "Entrez votre mot de passe pour confirmer." : {
+
+    },
+    "Envoie automatiquement vos livres complétés vers votre instance Calibre-Web." : {
+
+    },
+    "Envoyer la demande" : {
+
+    },
+    "Étagère Calibre" : {
+
+    },
+    "Étagères" : {
+
+    },
+    "Expire dans (jours)" : {
+
+    },
+    "Expire le %@" : {
+
+    },
+    "Fenêtre glissante de %@ jours" : {
+
+    },
+    "Flux RSS" : {
+
+    },
+    "Force des résultats frais (Google Books/Hardcover/Open Library) sans attendre l'expiration du cache (5 min)." : {
+
+    },
+    "Format attendu : 2024, 2024-06 ou 2024-06-15." : {
+
+    },
+    "Fournisseur email (SMTP/Resend)" : {
+
+    },
+    "Fournisseur IA" : {
+
+    },
+    "Générer un code" : {
+
+    },
+    "Google Books" : {
+
+    },
+    "Hardcover" : {
+
+    },
+    "Informations" : {
+
+    },
+    "Kindle" : {
+
+    },
+    "La lecture de code-barres n'est pas prise en charge sur cet appareil." : {
+
+    },
+    "Le format %@ n'est pas pris en charge nativement par Livres, une autre application pourra l'ouvrir depuis le menu de partage." : {
+
+    },
+    "Les autres appareils connectés à votre compte devront se reconnecter. La session actuelle n'est pas affectée." : {
+
+    },
+    "Les événements des 7 derniers jours apparaîtront ici." : {
+
+    },
+    "Les livres depuis vos demandes complétées sont ajoutés automatiquement, ou ajoutez-en un avec le bouton +." : {
+
+    },
+    "Les passkeys se créent depuis l'interface web (Réglages → Sécurité). Cet écran permet de les consulter, les renommer ou les révoquer depuis votre appareil." : {
+
+    },
+    "Lire" : {
+
+    },
+    "Lu récemment" : {
+
+    },
+    "Luminosité" : {
+
+    },
+    "Mot de passe" : {
+
+    },
+    "Mot de passe modifié." : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notifications email (admin)" : {
+
+    },
+    "Nouveau code" : {
+
+    },
+    "Ou entrez cette clé manuellement : %@" : {
+
+    },
+    "Ouvrir" : {
+
+    },
+    "par %@" : {
+
+    },
+    "Par défaut" : {
+
+    },
+    "Pas de push en temps réel (nécessiterait un compte développeur payant). L'app vérifie périodiquement en arrière-plan et notifie localement si besoin." : {
+
+    },
+    "Passkeys" : {
+
+    },
+    "Pourquoi ce livre ?" : {
+
+    },
+    "Pré-version" : {
+
+    },
+    "Préférences des emails envoyés aux administrateurs, pas la configuration SMTP." : {
+
+    },
+    "Progression" : {
+
+    },
+    "Proxy sortant" : {
+
+    },
+    "Quota de demandes" : {
+
+    },
+    "Recherche sur Google Books…" : {
+
+    },
+    "Recommandations IA" : {
+
+    },
+    "Repli uniquement" : {
+
+    },
+    "Résumé" : {
+
+    },
+    "Rien à afficher pour cette catégorie pour le moment." : {
+
+    },
+    "Santé des services" : {
+
+    },
+    "Se connecter" : {
+
+    },
+    "Sécurité" : {
+
+    },
+    "Serveur" : {
+
+    },
+    "Sessions actives" : {
+
+    },
+    "Source de découverte supplémentaire." : {
+
+    },
+    "Source de repli si Google Books ne trouve rien." : {
+
+    },
+    "Source principale de recherche de métadonnées." : {
+
+    },
+    "Synchroniser" : {
+
+    },
+    "Taux de complétion" : {
+
+    },
+    "Téléchargement…" : {
+
+    },
+    "Tester" : {
+
+    },
+    "Top utilisateurs" : {
+
+    },
+    "Tout déconnecter" : {
+
+    },
+    "Toutes" : {
+
+    },
+    "Un email vérifié est requis pour activer la livraison Kindle." : {
+
+    },
+    "Uniquement appliqué en mode sombre." : {
+
+    },
+    "Utilisateur" : {
+
+    },
+    "Utilisateurs" : {
+
+    },
+    "Utilisations max" : {
+
+    },
+    "Utilisé pour joindre Google Books et les autres sources externes." : {
+
+    },
+    "Utilisez ce jeton pour accéder à votre bibliothèque depuis KOReader, Calibre ou toute application compatible OPDS 1.2." : {
+
+    },
+    "Valentine" : {
+
+    },
+    "Version de l'API" : {
+
+    },
+    "Version installée : %@" : {
+
+    },
+    "Visez le code-barres ISBN au dos du livre" : {
+
+    },
+    "Vos appareils connectés apparaîtront ici." : {
+
+    },
+    "Vos demandes et votre bibliothèque%@." : {
+
+    }
+  },
+  "version" : "1.0"
+}

@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "stats": {
+    "total": 12,
+    "pending": 3,
+    "completed": 8,
+    "canceled": 1,
+    "reported": 0,
+    "downloaded": 7,
+    "completionRate": 67,
+    "calibreSynced": 5,
+    "calibreFailed": 0
+  },
+  "calibreEnabled": false,
+  "user": {
+    "username": "alice",
+    "avatar": null,
+    "role": "user",
+    "createdAt": "2024-01-01T10:00:00.000Z"
+  }
+}

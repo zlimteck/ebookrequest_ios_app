@@ -1,0 +1,14 @@
+{
+  "success": true,
+  "invitations": [
+    {
+      "_id": "665f1a2b3c4d5e6f7a8b9c31",
+      "email": "nouvel@utilisateur.fr",
+      "status": "pending",
+      "invitedByUsername": "zlimteck",
+      "expiresAt": "2024-06-12T10:00:00.000Z",
+      "acceptedAt": null,
+      "createdAt": "2024-06-05T10:00:00.000Z"
+    }
+  ]
+}

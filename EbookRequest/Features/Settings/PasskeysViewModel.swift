@@ -1,0 +1,99 @@
+import Foundation
+import Observation
+#if FULL_BUILD
+import AuthenticationServices
+#endif
+
+@MainActor
+@Observable
+final class PasskeysViewModel {
+    var passkeys: [Passkey] = []
+    var isLoading = false
+    var isSubmitting = false
+    var errorMessage: String?
+
+    private let service: PasskeyService
+
+    init(client: APIClient) {
+        self.service = PasskeyService(client: client)
+    }
+
+    #if FULL_BUILD
+    /// Only meaningfully works in the "Full" build — see `PasskeyAuthService`.
+    func createPasskey(name: String) async {
+        let trimmedName = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmedName.isEmpty else { return }
+        isSubmitting = true
+        errorMessage = nil
+        defer { isSubmitting = false }
+        do {
+            let options = try await service.registerOptions()
+            guard let challenge = WebAuthnBase64.decode(options.challenge),
+                  let userID = WebAuthnBase64.decode(options.user.id) else {
+                throw PasskeyLoginError.server("Options d'enregistrement invalides reçues du serveur.")
+            }
+            let credential = try await PasskeyAuthService().register(challenge: challenge, userID: userID, username: options.user.name)
+            let payload = WebAuthnAttestationResponse(
+                id: WebAuthnBase64.encode(credential.credentialID),
+                rawId: WebAuthnBase64.encode(credential.credentialID),
+                response: .init(
+                    clientDataJSON: WebAuthnBase64.encode(credential.rawClientDataJSON),
+                    attestationObject: WebAuthnBase64.encode(credential.rawAttestationObject ?? Data())
+                )
+            )
+            try await service.registerVerify(response: payload, name: trimmedName)
+            await load()
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            // User dismissed the Face ID / passkey sheet — not a real error, stay quiet.
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch let error as PasskeyLoginError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    #endif
+
+    func load() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            passkeys = try await service.list()
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func rename(_ passkey: Passkey, to name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        isSubmitting = true
+        errorMessage = nil
+        defer { isSubmitting = false }
+        do {
+            try await service.rename(credentialID: passkey.credentialID, name: trimmed)
+            if let index = passkeys.firstIndex(where: { $0.id == passkey.id }) {
+                passkeys[index].name = trimmed
+            }
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func delete(_ passkey: Passkey) async {
+        do {
+            try await service.delete(credentialID: passkey.credentialID)
+            passkeys.removeAll { $0.id == passkey.id }
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

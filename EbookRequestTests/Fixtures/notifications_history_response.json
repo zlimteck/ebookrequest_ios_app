@@ -1,0 +1,44 @@
+{
+  "success": true,
+  "notifications": [
+    {
+      "type": "completed",
+      "request": {
+        "_id": "665f1a2b3c4d5e6f7a8b9c0e",
+        "title": "Dune",
+        "author": "Frank Herbert",
+        "updatedAt": "2024-06-05T10:00:00.000Z",
+        "notifications": { "completed": { "seen": false } }
+      },
+      "seen": false,
+      "date": "2024-06-05T10:00:00.000Z"
+    },
+    {
+      "type": "adminComment",
+      "request": {
+        "_id": "665f1a2b3c4d5e6f7a8b9c12",
+        "title": "Fondation",
+        "author": "Isaac Asimov",
+        "updatedAt": "2024-06-03T10:00:00.000Z",
+        "adminComment": "Format PDF uniquement disponible.",
+        "comments": []
+      },
+      "seen": true,
+      "date": "2024-06-03T10:00:00.000Z"
+    },
+    {
+      "type": "deleted",
+      "standalone": true,
+      "notification": {
+        "_id": "665f1a2b3c4d5e6f7a8b9c13",
+        "type": "deleted",
+        "title": "Neuromancien",
+        "author": "William Gibson",
+        "message": "Votre demande pour \"Neuromancien\" a été supprimée par un administrateur.",
+        "createdAt": "2024-06-01T10:00:00.000Z"
+      },
+      "seen": true,
+      "date": "2024-06-01T10:00:00.000Z"
+    }
+  ]
+}

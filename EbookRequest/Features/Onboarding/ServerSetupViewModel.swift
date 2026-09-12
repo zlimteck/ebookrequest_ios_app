@@ -1,0 +1,102 @@
+import Foundation
+import Observation
+#if FULL_BUILD
+import AuthenticationServices
+#endif
+
+@MainActor
+@Observable
+final class ServerSetupViewModel {
+    var serverURLText: String = ""
+    var accessToken: String = ""
+    var isConnecting = false
+    var errorMessage: String?
+
+    private let session: SessionManager
+
+    init(session: SessionManager) {
+        self.session = session
+    }
+
+    var canSubmit: Bool {
+        normalizedURL != nil && !accessToken.trimmingCharacters(in: .whitespaces).isEmpty && !isConnecting
+    }
+
+    private var normalizedURL: URL? {
+        var text = serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if !text.contains("://") {
+            text = "https://" + text
+        }
+        while text.hasSuffix("/") { text.removeLast() }
+        guard let url = URL(string: text), url.host != nil else { return nil }
+        return url
+    }
+
+    func connect() async {
+        guard let url = normalizedURL else {
+            errorMessage = "Adresse du serveur invalide."
+            return
+        }
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorMessage = nil
+        isConnecting = true
+        defer { isConnecting = false }
+
+        do {
+            try await session.connect(serverURL: url, accessToken: token)
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    #if FULL_BUILD
+    /// Only meaningfully works in the "Full" build (Associated Domains entitlement) — see
+    /// `PasskeyAuthService`. Reuses `session.connect` once a usable token comes back, so the
+    /// rest of the app never needs to know a login happened via passkey vs. a pasted token.
+    func loginWithPasskey() async {
+        guard let url = normalizedURL else {
+            errorMessage = "Adresse du serveur invalide."
+            return
+        }
+        errorMessage = nil
+        isConnecting = true
+        defer { isConnecting = false }
+
+        do {
+            let loginService = PasskeyLoginService(baseURL: url)
+            let options = try await loginService.authenticateOptions()
+            guard let challenge = WebAuthnBase64.decode(options.challenge) else {
+                throw PasskeyLoginError.server("Challenge invalide reçu du serveur.")
+            }
+
+            let assertion = try await PasskeyAuthService().authenticate(challenge: challenge)
+            let payload = WebAuthnAssertionResponse(
+                id: WebAuthnBase64.encode(assertion.credentialID),
+                rawId: WebAuthnBase64.encode(assertion.credentialID),
+                response: .init(
+                    clientDataJSON: WebAuthnBase64.encode(assertion.rawClientDataJSON),
+                    authenticatorData: WebAuthnBase64.encode(assertion.rawAuthenticatorData),
+                    signature: WebAuthnBase64.encode(assertion.signature),
+                    userHandle: assertion.userID.map(WebAuthnBase64.encode)
+                )
+            )
+            let result = try await loginService.authenticateVerify(response: payload, challengeId: options.challengeId)
+            guard let token = result.token else {
+                throw PasskeyLoginError.server("Le serveur n'a pas renvoyé de token exploitable — mettez-le à jour d'abord.")
+            }
+            try await session.connect(serverURL: url, accessToken: token)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            // User dismissed the Face ID / passkey sheet — not a real error, stay quiet.
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch let error as PasskeyLoginError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    #endif
+}

@@ -1,0 +1,102 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class AdminRequestDetailViewModel {
+    private(set) var request: BookRequest
+    var adminComment: String
+    var downloadLinkDraft: String = ""
+    var isUpdatingStatus = false
+    var isSavingComment = false
+    var isSavingLink = false
+    var isUploadingFile = false
+    var errorMessage: String?
+
+    var metadataCandidates: [MetadataCandidate] = []
+    var isLoadingMetadataCandidates = false
+    var isApplyingMetadataCandidate = false
+    var metadataErrorMessage: String?
+
+    private let service: AdminService
+    private let requestsService: RequestsService
+
+    init(request: BookRequest, client: APIClient) {
+        self.request = request
+        self.adminComment = request.adminComment
+        self.service = AdminService(client: client)
+        self.requestsService = RequestsService(client: client)
+    }
+
+    /// Same endpoint as `RequestDetailViewModel` — allowed for the owner or an admin
+    /// server-side (`bookRequestController.js`: `getMetadataCandidates`/`applyMetadataCandidate`).
+    func loadMetadataCandidates() async {
+        isLoadingMetadataCandidates = true
+        metadataErrorMessage = nil
+        metadataCandidates = []
+        defer { isLoadingMetadataCandidates = false }
+        do {
+            metadataCandidates = try await requestsService.metadataCandidates(id: request.id)
+        } catch let error as APIError {
+            metadataErrorMessage = error.errorDescription
+        } catch {
+            metadataErrorMessage = error.localizedDescription
+        }
+    }
+
+    func applyMetadataCandidate(_ candidate: MetadataCandidate) async -> Bool {
+        isApplyingMetadataCandidate = true
+        metadataErrorMessage = nil
+        defer { isApplyingMetadataCandidate = false }
+        do {
+            request = try await requestsService.applyMetadataCandidate(id: request.id, googleBooksId: candidate.googleBooksId)
+            return true
+        } catch let error as APIError {
+            metadataErrorMessage = error.errorDescription
+            return false
+        } catch {
+            metadataErrorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func updateStatus(_ status: RequestStatus, reason: String? = nil) async {
+        isUpdatingStatus = true
+        defer { isUpdatingStatus = false }
+        await apply { try await self.service.updateStatus(id: self.request.id, status: status, reason: reason) }
+    }
+
+    func saveComment() async {
+        isSavingComment = true
+        defer { isSavingComment = false }
+        await apply { try await self.service.updateAdminComment(id: self.request.id, comment: self.adminComment) }
+    }
+
+    func saveDownloadLink() async {
+        let trimmed = downloadLinkDraft.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        isSavingLink = true
+        defer { isSavingLink = false }
+        await apply { try await self.service.setDownloadLink(id: self.request.id, link: trimmed) }
+        if errorMessage == nil { downloadLinkDraft = "" }
+    }
+
+    func uploadFile(filename: String, mimeType: String, data: Data) async {
+        isUploadingFile = true
+        defer { isUploadingFile = false }
+        await apply {
+            try await self.service.uploadDownloadFile(id: self.request.id, filename: filename, mimeType: mimeType, fileData: data)
+        }
+    }
+
+    private func apply(_ operation: () async throws -> BookRequest) async {
+        do {
+            request = try await operation()
+            errorMessage = nil
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

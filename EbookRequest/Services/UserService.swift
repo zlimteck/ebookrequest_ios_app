@@ -1,0 +1,89 @@
+import Foundation
+
+struct UserService {
+    let client: APIClient
+
+    private struct MeResponse: Decodable {
+        let success: Bool
+        let user: User
+    }
+
+    private struct OpdsTokenResponse: Decodable {
+        let success: Bool
+        let token: String
+        let feedUrl: String
+    }
+
+    private struct StatsResponse: Decodable {
+        let success: Bool
+        let stats: UserStats
+    }
+
+    private struct UpdateProfilePayload: Encodable {
+        var email: String?
+        var kindleEmail: String?
+        var notificationPreferences: NotificationPreferencesUpdate?
+    }
+
+    private struct UpdateAvatarPayload: Encodable {
+        var avatar: String?
+    }
+
+    private struct AvatarResponse: Decodable {
+        let success: Bool
+        let avatar: String?
+    }
+
+    private struct ChangePasswordPayload: Encodable {
+        let currentPassword: String
+        let newPassword: String
+    }
+
+    func me() async throws -> User {
+        let response: MeResponse = try await client.send(APIEndpoint(path: "/api/users/me"))
+        return response.user
+    }
+
+    func stats() async throws -> UserStats {
+        let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/users/me/stats"))
+        return response.stats
+    }
+
+    func opdsToken() async throws -> String {
+        let response: OpdsTokenResponse = try await client.send(APIEndpoint(path: "/api/users/opds-token"))
+        return response.token
+    }
+
+    func regenerateOpdsToken() async throws -> String {
+        let response: OpdsTokenResponse = try await client.send(
+            APIEndpoint(path: "/api/users/opds-token/regenerate", method: .post, body: nil, contentType: nil)
+        )
+        return response.token
+    }
+
+    @discardableResult
+    func updateProfile(
+        email: String? = nil,
+        kindleEmail: String? = nil,
+        notificationPreferences: NotificationPreferencesUpdate? = nil
+    ) async throws -> User {
+        let payload = UpdateProfilePayload(email: email, kindleEmail: kindleEmail, notificationPreferences: notificationPreferences)
+        let endpoint = try APIEndpoint.json("/api/users/profile", method: .put, body: payload, encoder: await client.jsonEncoder)
+        let response: MeResponse = try await client.send(endpoint)
+        return response.user
+    }
+
+    @discardableResult
+    func updateAvatar(base64: String?) async throws -> String? {
+        let payload = UpdateAvatarPayload(avatar: base64)
+        let endpoint = try APIEndpoint.json("/api/users/avatar", method: .put, body: payload, encoder: await client.jsonEncoder)
+        let response: AvatarResponse = try await client.send(endpoint)
+        return response.avatar
+    }
+
+    func changePassword(currentPassword: String, newPassword: String) async throws {
+        let payload = ChangePasswordPayload(currentPassword: currentPassword, newPassword: newPassword)
+        let endpoint = try APIEndpoint.json("/api/users/change-password", method: .put, body: payload, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+}

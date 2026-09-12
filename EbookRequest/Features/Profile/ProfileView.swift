@@ -1,0 +1,306 @@
+import SwiftUI
+import UIKit
+
+/// Profile / home dashboard — pilot screen for the new dark dashboard design
+/// (fixed dark gradient, floating cards, brand-purple accents).
+struct ProfileView: View {
+    @Environment(SessionManager.self) private var session
+    @State private var viewModel: ProfileViewModel?
+    @State private var isPresentingSettings = false
+    @State private var isPresentingAdmin = false
+    @State private var isPresentingSearch = false
+    @State private var isPresentingChatbot = false
+
+    var body: some View {
+        ZStack {
+            DashboardBackground()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if let user = session.currentUser {
+                        if let viewModel, let entry = viewModel.currentlyReading {
+                            currentlyReadingCard(entry)
+                        }
+
+                        if let viewModel, !viewModel.recentlyRead.isEmpty {
+                            recentlyReadSection(viewModel.recentlyRead)
+                        }
+
+                        statsRow
+
+                        accountCard(user)
+
+                        if user.isAdmin {
+                            adminLink
+                        }
+                    }
+                }
+                .padding(20)
+                .padding(.bottom, 12)
+            }
+        }
+        .navigationTitle(AppSection.profile.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingSearch = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingChatbot = true
+                } label: {
+                    Image(systemName: "sparkles")
+                }
+            }
+        }
+        .sheet(isPresented: $isPresentingSettings) {
+            NavigationStack {
+                SettingsView()
+            }
+        }
+        .sheet(isPresented: $isPresentingAdmin) {
+            NavigationStack {
+                AdminHomeView()
+            }
+        }
+        .sheet(isPresented: $isPresentingSearch) {
+            NavigationStack {
+                GlobalSearchView()
+            }
+        }
+        .sheet(isPresented: $isPresentingChatbot) {
+            NavigationStack {
+                ChatbotView()
+            }
+        }
+        .task {
+            if viewModel == nil {
+                viewModel = ProfileViewModel(client: session.apiClient)
+            }
+            await viewModel?.loadStats()
+            await viewModel?.loadReadingHighlights()
+        }
+    }
+
+    // MARK: Currently reading ("Now Playing" equivalent)
+
+    private func currentlyReadingCard(_ entry: ReadingEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("En cours de lecture", systemImage: "book.pages.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.brand)
+
+            HStack(spacing: 14) {
+                AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(width: 56, height: 78)
+                .background(.black.opacity(0.3), in: .rect(cornerRadius: 8))
+                .clipShape(.rect(cornerRadius: 8))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(entry.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                    Text(entry.author)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+
+                    ProgressView(value: Double(entry.readingProgress), total: 100)
+                        .tint(AppTheme.brand)
+                    Text("\(entry.readingProgress)% lu")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCard()
+    }
+
+    // MARK: Recently read
+
+    private func recentlyReadSection(_ entries: [ReadingEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Lu récemment")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(entries) { entry in
+                        VStack(alignment: .leading, spacing: 6) {
+                            AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
+                                if let image = phase.image {
+                                    image.resizable().aspectRatio(contentMode: .fill)
+                                } else {
+                                    Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                }
+                            }
+                            .frame(width: 84, height: 118)
+                            .background(.black.opacity(0.3), in: .rect(cornerRadius: 10))
+                            .clipShape(.rect(cornerRadius: 10))
+
+                            Text(entry.title)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .lineLimit(1)
+                                .frame(width: 84, alignment: .leading)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Stats row
+
+    @ViewBuilder
+    private var statsRow: some View {
+        if let stats = viewModel?.stats {
+            HStack(spacing: 10) {
+                DashboardStatTile(title: "Total", value: "\(stats.total)", systemImage: "list.bullet.rectangle", tint: AppTheme.brand)
+                DashboardStatTile(title: "Terminées", value: "\(stats.completed)", systemImage: "checkmark.circle.fill", tint: AppTheme.statusGreen)
+                DashboardStatTile(title: "Complétion", value: "\(stats.completionRate)%", systemImage: "chart.pie.fill", tint: AppTheme.statusBlue)
+            }
+        } else if viewModel?.isLoadingStats == true {
+            ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: Account
+
+    private func accountCard(_ user: User) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                avatar(for: user)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(user.username)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    roleBadge(for: user)
+                }
+                Spacer()
+            }
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            infoRow("Email", (user.email?.isEmpty ?? true) ? "Non renseigné" : user.email!)
+            if user.email?.isEmpty == false {
+                infoRowStatus(
+                    "Email vérifié",
+                    text: user.emailVerified == true ? "Vérifié" : "Non vérifié",
+                    tint: user.emailVerified == true ? AppTheme.statusGreen : AppTheme.statusOrange
+                )
+            }
+            if let createdAt = user.createdAt {
+                infoRow("Membre depuis", createdAt.formatted(date: .abbreviated, time: .omitted))
+            }
+            infoRowStatus(
+                "Double authentification",
+                text: user.twoFactor?.enabled == true ? "Activée" : "Désactivée",
+                tint: user.twoFactor?.enabled == true ? AppTheme.statusGreen : AppTheme.textSecondary
+            )
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Admin (submenu, admins only)
+
+    private var adminLink: some View {
+        Button {
+            isPresentingAdmin = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.statusOrange)
+                    .frame(width: 24)
+                Text("Administration")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    // MARK: Small building blocks
+
+    private func avatar(for user: User) -> some View {
+        Circle()
+            .fill(AppTheme.brand.opacity(0.25))
+            .frame(width: 56, height: 56)
+            .overlay {
+                if let data = user.avatarImageData, let uiImage = UIImage(data: data) {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                } else {
+                    Text(initials(for: user.username))
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.brand)
+                }
+            }
+    }
+
+    private func roleBadge(for user: User) -> some View {
+        Label(user.isAdmin ? "Administrateur" : "Utilisateur", systemImage: user.isAdmin ? "shield.lefthalf.filled" : "person.fill")
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(user.isAdmin ? AppTheme.statusOrange : AppTheme.textSecondary)
+            .background((user.isAdmin ? AppTheme.statusOrange : AppTheme.textSecondary).opacity(0.15), in: .capsule)
+    }
+
+    private func initials(for username: String) -> String {
+        String(username.prefix(2)).uppercased()
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(AppTheme.textSecondary)
+            Spacer()
+            Text(value).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline)
+    }
+
+    private func infoRowStatus(_ title: String, text: String, tint: Color) -> some View {
+        HStack {
+            Text(title).foregroundStyle(AppTheme.textSecondary)
+            Spacer()
+            HStack(spacing: 4) {
+                Circle().fill(tint).frame(width: 6, height: 6)
+                Text(text).foregroundStyle(tint)
+            }
+        }
+        .font(.subheadline)
+    }
+}

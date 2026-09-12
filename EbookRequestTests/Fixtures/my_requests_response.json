@@ -1,0 +1,41 @@
+[
+  {
+    "_id": "665f1a2b3c4d5e6f7a8b9c0e",
+    "username": "alice",
+    "author": "Frank Herbert",
+    "title": "Dune",
+    "link": "https://books.google.com/books?id=abc123",
+    "thumbnail": "https://books.google.com/books/content?id=abc123",
+    "description": "Un classique de la science-fiction.",
+    "pageCount": 688,
+    "publishedDate": "1965",
+    "seriesName": "",
+    "seriesIndex": null,
+    "downloadLink": "",
+    "filePath": "",
+    "status": "pending",
+    "downloadedAt": null,
+    "completedAt": null,
+    "canceledAt": null,
+    "cancelReason": null,
+    "reportedAt": null,
+    "reportReason": null,
+    "adminComment": "",
+    "userComment": "Édition française de préférence",
+    "comments": [
+      {
+        "_id": "665f1a2b3c4d5e6f7a8b9c0f",
+        "author": "alice",
+        "role": "user",
+        "text": "Avez-vous une préférence pour le format ?",
+        "createdAt": "2024-06-01T12:00:00.000Z",
+        "seenByUser": true,
+        "seenByAdmin": false
+      }
+    ],
+    "format": "epub",
+    "category": "ebook",
+    "createdAt": "2024-06-01T10:00:00.000Z",
+    "updatedAt": "2024-06-01T12:00:00.000Z"
+  }
+]

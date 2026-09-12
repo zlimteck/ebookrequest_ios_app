@@ -1,0 +1,139 @@
+import Foundation
+
+struct RequestsService {
+    let client: APIClient
+
+    private struct MessageResponse: Decodable { let message: String }
+
+    // `/user-edit` is a full edit endpoint server-side: it 400s with "titre et auteur sont
+    // obligatoires" unless `title`/`author` are resent alongside every other editable field
+    // (format, link, description, thumbnail, pageCount, publishedDate).
+    private struct UserEditPayload: Encodable {
+        let title: String
+        let author: String
+        let format: RequestFormat
+        let link: String?
+        let description: String
+        let thumbnail: String
+        let pageCount: Int
+        let publishedDate: String
+    }
+    private struct UserEditResponse: Decodable { let success: Bool; let request: BookRequest }
+
+    // `/user-comment` takes `comment` (not `userComment`) and only echoes the new comment back,
+    // not the full request.
+    private struct UserCommentPayload: Encodable { let comment: String }
+    private struct UserCommentResponse: Decodable { let success: Bool; let userComment: String }
+
+    // `/comments` only echoes the newly created comment back, not the full request.
+    private struct NewCommentPayload: Encodable { let text: String }
+    private struct NewCommentResponse: Decodable { let success: Bool; let comment: RequestComment }
+
+    func myRequests(status: RequestStatus? = nil) async throws -> [BookRequest] {
+        var queryItems: [URLQueryItem] = []
+        if let status {
+            queryItems.append(URLQueryItem(name: "status", value: status.rawValue))
+        }
+        return try await client.send(APIEndpoint(path: "/api/requests/my-requests", queryItems: queryItems))
+    }
+
+    func quota() async throws -> RequestQuota {
+        try await client.send(APIEndpoint(path: "/api/requests/quota"))
+    }
+
+    func checkDuplicate(title: String, author: String) async throws -> DuplicateCheckResponse {
+        try await client.send(APIEndpoint(
+            path: "/api/requests/check-duplicate",
+            queryItems: [URLQueryItem(name: "title", value: title), URLQueryItem(name: "author", value: author)]
+        ))
+    }
+
+    func checkAvailability(title: String, author: String) async throws -> AvailabilityCheckResponse {
+        struct Payload: Encodable { let title: String; let author: String }
+        let endpoint = try APIEndpoint.json(
+            "/api/availability/check", method: .post, body: Payload(title: title, author: author),
+            encoder: await client.jsonEncoder
+        )
+        return try await client.send(endpoint)
+    }
+
+    @discardableResult
+    func create(_ payload: NewRequestPayload) async throws -> BookRequest {
+        let endpoint = try APIEndpoint.json("/api/requests", method: .post, body: payload, encoder: await client.jsonEncoder)
+        return try await client.send(endpoint)
+    }
+
+    func delete(id: String) async throws {
+        try await client.send(APIEndpoint(path: "/api/requests/\(id)", method: .delete, contentType: nil))
+    }
+
+    @discardableResult
+    func updateRequestDetails(
+        id: String,
+        title: String,
+        author: String,
+        format: RequestFormat,
+        link: String,
+        description: String,
+        thumbnail: String,
+        pageCount: Int,
+        publishedDate: String
+    ) async throws -> BookRequest {
+        let trimmedLink = link.trimmingCharacters(in: .whitespaces)
+        let payload = UserEditPayload(
+            title: title, author: author, format: format,
+            link: trimmedLink.isEmpty ? nil : trimmedLink,
+            description: description, thumbnail: thumbnail,
+            pageCount: pageCount, publishedDate: publishedDate
+        )
+        let endpoint = try APIEndpoint.json("/api/requests/\(id)/user-edit", method: .patch, body: payload, encoder: await client.jsonEncoder)
+        let response: UserEditResponse = try await client.send(endpoint)
+        return response.request
+    }
+
+    /// Returns just the updated comment text — the endpoint doesn't echo the full request back.
+    func updateUserComment(id: String, comment: String) async throws -> String {
+        let endpoint = try APIEndpoint.json(
+            "/api/requests/\(id)/user-comment", method: .patch, body: UserCommentPayload(comment: comment),
+            encoder: await client.jsonEncoder
+        )
+        let response: UserCommentResponse = try await client.send(endpoint)
+        return response.userComment
+    }
+
+    /// Returns just the newly created comment — the endpoint doesn't echo the full request back.
+    func addComment(id: String, text: String) async throws -> RequestComment {
+        let endpoint = try APIEndpoint.json(
+            "/api/requests/\(id)/comments", method: .post, body: NewCommentPayload(text: text),
+            encoder: await client.jsonEncoder
+        )
+        let response: NewCommentResponse = try await client.send(endpoint)
+        return response.comment
+    }
+
+    func markCommentsSeen(id: String) async throws {
+        try await client.send(APIEndpoint(path: "/api/requests/\(id)/comments/seen", method: .post, contentType: nil))
+    }
+
+    // MARK: Metadata recovery (for requests created without Google Books data — Valentine/
+    // Fourtoutici direct-download, the Siri shortcut, etc.)
+
+    private struct MetadataCandidatesResponse: Decodable { let candidates: [MetadataCandidate] }
+    private struct ApplyMetadataPayload: Encodable { let googleBooksId: String }
+    private struct ApplyMetadataResponse: Decodable { let success: Bool; let request: BookRequest }
+
+    func metadataCandidates(id: String) async throws -> [MetadataCandidate] {
+        let response: MetadataCandidatesResponse = try await client.send(APIEndpoint(path: "/api/requests/\(id)/metadata-candidates"))
+        return response.candidates
+    }
+
+    @discardableResult
+    func applyMetadataCandidate(id: String, googleBooksId: String) async throws -> BookRequest {
+        let endpoint = try APIEndpoint.json(
+            "/api/requests/\(id)/metadata-candidates/apply", method: .post, body: ApplyMetadataPayload(googleBooksId: googleBooksId),
+            encoder: await client.jsonEncoder
+        )
+        let response: ApplyMetadataResponse = try await client.send(endpoint)
+        return response.request
+    }
+}

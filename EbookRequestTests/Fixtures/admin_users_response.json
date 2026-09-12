@@ -1,0 +1,30 @@
+[
+  {
+    "_id": "665f1a2b3c4d5e6f7a8b9c20",
+    "username": "alice",
+    "email": "alice@exemple.fr",
+    "role": "user",
+    "emailVerified": true,
+    "createdAt": "2024-01-01T10:00:00.000Z",
+    "updatedAt": "2024-06-01T10:00:00.000Z",
+    "lastLogin": "2024-06-10T10:00:00.000Z",
+    "lastActivity": "2024-06-10T10:00:00.000Z",
+    "requestLimit": 10,
+    "requestLimitDays": 30,
+    "avatar": null,
+    "isActive": true,
+    "chatbotEnabled": false,
+    "chatbotDailyLimit": 10
+  },
+  {
+    "_id": "665f1a2b3c4d5e6f7a8b9c21",
+    "username": "bob",
+    "email": "bob@exemple.fr",
+    "role": "admin",
+    "emailVerified": true,
+    "createdAt": "2023-12-01T10:00:00.000Z",
+    "isActive": false,
+    "requestLimit": -1,
+    "requestLimitDays": 30
+  }
+]

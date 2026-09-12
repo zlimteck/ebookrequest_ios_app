@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "user": {
+    "_id": "665f1a2b3c4d5e6f7a8b9c0d",
+    "username": "alice",
+    "email": "alice@exemple.fr",
+    "role": "user",
+    "emailVerified": true,
+    "kindleEmail": "",
+    "avatar": null,
+    "createdAt": "2024-01-01T10:00:00.000Z",
+    "updatedAt": "2024-06-01T10:00:00.000Z",
+    "twoFactor": { "enabled": false }
+  }
+}

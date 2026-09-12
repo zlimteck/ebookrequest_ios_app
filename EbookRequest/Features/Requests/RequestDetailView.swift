@@ -1,0 +1,329 @@
+import SwiftUI
+
+struct RequestDetailView: View {
+    @State private var viewModel: RequestDetailViewModel
+    @State private var showDeleteConfirmation = false
+    @State private var isPresentingEdit = false
+    @State private var isPresentingMetadataPicker = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(request: BookRequest, client: APIClient) {
+        _viewModel = State(initialValue: RequestDetailViewModel(request: request, client: client))
+    }
+
+    private var request: BookRequest { viewModel.request }
+
+    var body: some View {
+        ZStack {
+            DashboardBackground()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    header
+                    if request.status == .completed && request.hasDownloadableContent {
+                        BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format)
+                    }
+                    if request.thumbnail.isEmpty {
+                        metadataSuggestionCard
+                    }
+                    metadata
+                    if !request.description.isEmpty {
+                        Text(request.description)
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    if !request.userComment.isEmpty {
+                        Label(request.userComment, systemImage: "text.bubble")
+                            .font(.footnote)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    commentsSection
+                }
+                .padding(20)
+            }
+        }
+        .navigationTitle(request.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if request.isEditableByUser {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isPresentingEdit = true
+                    } label: {
+                        Label("Modifier", systemImage: "pencil")
+                    }
+                }
+            }
+            if request.status == .pending || request.status == .canceled {
+                ToolbarItem(placement: .destructiveAction) {
+                    Button(role: .destructive) {
+                        showDeleteConfirmation = true
+                    } label: {
+                        Label("Supprimer", systemImage: "trash")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isPresentingEdit) {
+            NavigationStack {
+                EditRequestView(request: request) { updated in
+                    viewModel.applyEdit(updated)
+                }
+            }
+        }
+        .confirmationDialog("Supprimer cette demande ?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+            Button("Supprimer", role: .destructive) {
+                Task {
+                    if await viewModel.delete() { dismiss() }
+                }
+            }
+        }
+        .sheet(isPresented: $isPresentingMetadataPicker) {
+            NavigationStack {
+                metadataPickerSheet
+            }
+        }
+        .task { await viewModel.markCommentsSeen() }
+        .task {
+            // Auto-runs the moment a cover-less request opens — the search itself needs no
+            // confirmation (read-only, no state changed). *Applying* a result still always
+            // needs an explicit tap: the server used to silently apply the first Google Books
+            // match and that produced wrong covers on ambiguous titles (e.g. two books
+            // sharing a word), which is exactly why the candidates-preview flow exists at all
+            // — auto-applying here would reintroduce that same failure mode.
+            if request.thumbnail.isEmpty {
+                await viewModel.loadMetadataCandidates()
+            }
+        }
+    }
+
+    // MARK: Metadata recovery
+
+    /// Shown when a request has no cover — e.g. created via Valentine/Fourtoutici direct
+    /// download or the Siri shortcut, which only ever send title/author, no Google Books
+    /// volume. The search runs automatically (see the `.task` above); this only surfaces
+    /// the result and always requires an explicit tap to apply one.
+    @ViewBuilder
+    private var metadataSuggestionCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Couverture manquante", systemImage: "sparkle.magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.brand)
+
+            if viewModel.isLoadingMetadataCandidates {
+                HStack {
+                    ProgressView().tint(AppTheme.brand)
+                    Text("Recherche sur Google Books…").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                }
+            } else if let topCandidate = viewModel.metadataCandidates.first {
+                HStack(spacing: 12) {
+                    AsyncImage(url: topCandidate.thumbnail?.secureImageURL) { phase in
+                        if let image = phase.image {
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            Image(systemName: "book.closed").foregroundStyle(AppTheme.textTertiary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                    .frame(width: 40, height: 56)
+                    .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 6))
+                    .clipShape(.rect(cornerRadius: 6))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(topCandidate.title).font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+                        Text(topCandidate.authors).font(.caption).foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button("Utiliser cette couverture") {
+                        Task { await viewModel.applyMetadataCandidate(topCandidate) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.brand)
+                    .disabled(viewModel.isApplyingMetadataCandidate)
+
+                    Button("Voir d'autres résultats") {
+                        isPresentingMetadataPicker = true
+                    }
+                    .tint(AppTheme.brand)
+                }
+            } else {
+                Text(viewModel.metadataErrorMessage ?? "Aucune correspondance trouvée automatiquement.")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Button("Rechercher manuellement") {
+                    isPresentingMetadataPicker = true
+                }
+                .tint(AppTheme.brand)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCard()
+    }
+
+    @ViewBuilder
+    private var metadataPickerSheet: some View {
+        ZStack {
+            DashboardBackground()
+
+            Group {
+                if viewModel.isLoadingMetadataCandidates {
+                    ProgressView().tint(AppTheme.brand)
+                } else if let error = viewModel.metadataErrorMessage, viewModel.metadataCandidates.isEmpty {
+                    ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
+                } else {
+                    List {
+                        if let error = viewModel.metadataErrorMessage {
+                            Text(error).foregroundStyle(AppTheme.statusRed)
+                                .listRowBackground(Color.clear)
+                        }
+                        ForEach(viewModel.metadataCandidates) { candidate in
+                            metadataCandidateRow(candidate)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+        }
+        .navigationTitle("Choisir le bon livre")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Fermer") { isPresentingMetadataPicker = false }
+            }
+        }
+        .overlay {
+            if viewModel.isApplyingMetadataCandidate {
+                ZStack {
+                    Color.black.opacity(0.3).ignoresSafeArea()
+                    ProgressView().tint(AppTheme.brand)
+                }
+            }
+        }
+    }
+
+    private func metadataCandidateRow(_ candidate: MetadataCandidate) -> some View {
+        Button {
+            Task {
+                if await viewModel.applyMetadataCandidate(candidate) {
+                    isPresentingMetadataPicker = false
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                AsyncImage(url: candidate.thumbnail?.secureImageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        Image(systemName: "book.closed").foregroundStyle(AppTheme.textTertiary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(width: 44, height: 60)
+                .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 6))
+                .clipShape(.rect(cornerRadius: 6))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(candidate.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+                    Text(candidate.authors).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 14, padding: 10)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 16) {
+            AsyncImage(url: request.thumbnail.secureImageURL) { phase in
+                if let image = phase.image {
+                    image.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: 84, height: 116)
+            .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 10))
+            .clipShape(.rect(cornerRadius: 10))
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(request.title).font(.title3.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                Text(request.author).foregroundStyle(AppTheme.textSecondary)
+                RequestStatusPill(status: request.status)
+                if !request.adminComment.isEmpty {
+                    Label(request.adminComment, systemImage: "person.badge.shield.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.statusOrange)
+                }
+            }
+        }
+    }
+
+    private var metadata: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            metadataRow("Format", request.format.displayName)
+            metadataRow("Catégorie", request.category.displayName)
+            if request.pageCount > 0 {
+                metadataRow("Pages", "\(request.pageCount)")
+            }
+            metadataRow("Demandé le", request.createdAt.formatted(date: .abbreviated, time: .omitted))
+        }
+        .dashboardCard(cornerRadius: 16)
+    }
+
+    private func metadataRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(AppTheme.textSecondary)
+            Spacer()
+            Text(value).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline)
+    }
+
+    private func commentBubble(_ comment: RequestComment) -> some View {
+        let isAdmin = comment.role == .admin
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(isAdmin ? "Administrateur" : comment.author)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isAdmin ? AppTheme.statusOrange : AppTheme.textSecondary)
+            Text(comment.text).font(.subheadline).foregroundStyle(AppTheme.textPrimary)
+        }
+        .frame(maxWidth: .infinity, alignment: isAdmin ? .leading : .trailing)
+    }
+
+    private var commentsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Discussion").font(.headline).foregroundStyle(AppTheme.textPrimary)
+
+            ForEach(request.comments) { comment in
+                commentBubble(comment)
+            }
+
+            if let errorMessage = viewModel.errorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            HStack {
+                TextField("Votre message…", text: $viewModel.commentDraft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .padding(10)
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppTheme.cardFill))
+                Button {
+                    Task { await viewModel.sendComment() }
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(AppTheme.brand)
+                }
+                .disabled(viewModel.commentDraft.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSending)
+            }
+        }
+    }
+}

@@ -1,0 +1,126 @@
+import Foundation
+
+/// Server ground truth (`src/routes/connectors.js`) — verify against that file directly
+/// rather than API.md, which has drifted from the real route set more than once.
+struct ValentineConnectorConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+    var username: String
+    /// Server sends `"••••••••"` when a password is already set, `""` otherwise. Sending the
+    /// masked placeholder back unchanged is safe — the server ignores it (`password !== '••••••••'`).
+    var password: String
+    var hasPassword: Bool
+    var cronInterval: Int
+    var valentineFallbackToAdmin: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, url, username, password, cronInterval, valentineFallbackToAdmin
+        case hasPassword = "_hasPassword"
+    }
+}
+
+struct AnnasArchiveConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+    var lang: String?
+}
+
+struct EmailNotificationPrefs: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var notifyOnNewRequest: Bool
+    var notifyOnComplete: Bool
+    var notifyOnCancel: Bool
+    var notifyOnComment: Bool
+    var notifyOnReport: Bool
+    var notifyOnNewUser: Bool
+    var notifyOnDownloadFailed: Bool
+}
+
+/// Shared shape for the API-key-only connectors (Google Books, Hardcover): a toggle plus
+/// a key that the server always echoes back masked (`"••••••••"`) once set. Sending the
+/// masked placeholder back unchanged is safe — the server ignores it (`apiKey !== '••••••••'`).
+struct APIKeyConnectorConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var apiKey: String
+    var hasApiKey: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
+}
+
+struct AIProviderConfig: Codable, Equatable, Sendable {
+    enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
+        case openai, claude, ollama
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .openai: return "OpenAI"
+            case .claude: return "Claude"
+            case .ollama: return "Ollama"
+            }
+        }
+    }
+
+    var enabled: Bool
+    var provider: Provider
+    var model: String
+    var url: String
+    var apiKey: String
+    var hasApiKey: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, provider, model, url, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
+}
+
+struct ProxyConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+    /// `"default"` or `"fallback"` — see `ConnectorsView` for what each means.
+    var mode: String
+    var username: String
+    var password: String
+    var hasPassword: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, url, mode, username, password
+        case hasPassword = "_hasPassword"
+    }
+}
+
+struct EmailProviderConfig: Codable, Equatable, Sendable {
+    enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
+        case smtp, resend
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .smtp: return "SMTP"
+            case .resend: return "Resend"
+            }
+        }
+    }
+
+    var enabled: Bool
+    var provider: Provider
+    var smtpHost: String
+    var smtpPort: Int
+    var smtpSecure: Bool
+    var username: String
+    var fromAddress: String
+    var fromName: String
+    var apiKey: String
+    var hasApiKey: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, provider, smtpHost, smtpPort, smtpSecure, username, fromAddress, fromName, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
+}
+
+struct RSSConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+}
