@@ -85,7 +85,7 @@ final class ServerSetupViewModel {
             )
             let result = try await loginService.authenticateVerify(response: payload, challengeId: options.challengeId)
             guard let token = result.token else {
-                throw PasskeyLoginError.server("Le serveur n'a pas renvoyé de token exploitable — mettez-le à jour d'abord.")
+                throw PasskeyLoginError.server("Le serveur n'a pas renvoyé de token exploitable, mettez-le à jour d'abord.")
             }
             try await session.connect(serverURL: url, accessToken: token)
         } catch let error as ASAuthorizationError where error.code == .canceled {

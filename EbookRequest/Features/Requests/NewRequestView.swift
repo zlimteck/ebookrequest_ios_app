@@ -13,7 +13,7 @@ struct NewRequestView: View {
 
     /// What a confirmation dialog is about to trigger — direct-download creates the request
     /// immediately (no review step like the Google Books flow), so it's worth confirming.
-    private enum PendingDirectDownload: Identifiable, Equatable {
+    fileprivate enum PendingDirectDownload: Identifiable, Equatable {
         case valentineTitle(ValentineTitleResult)
         case valentineBook(ValentineListingBook)
         case fourtoutici(FourtouticiResult)
@@ -94,53 +94,12 @@ struct NewRequestView: View {
                 Task { await viewModel?.search() }
             }
         }
-        .confirmationDialog(
-            "Créer la demande « \(pendingDirectDownload?.title ?? "") » ?",
-            isPresented: Binding(get: { pendingDirectDownload != nil }, set: { if !$0 { pendingDirectDownload = nil } }),
-            titleVisibility: .visible
-        ) {
-            if pendingDuplicateWarning == nil {
-                Button("Créer et télécharger") {
-                    guard let pending = pendingDirectDownload else { return }
-                    pendingDirectDownload = nil
-                    Task {
-                        switch pending {
-                        case .valentineTitle(let result): await viewModel?.directDownload(result)
-                        case .valentineBook(let book): await viewModel?.directDownload(book)
-                        case .fourtoutici(let result): await viewModel?.directDownload(result)
-                        }
-                    }
-                }
-            }
-            Button("Annuler", role: .cancel) { pendingDirectDownload = nil }
-        } message: {
-            VStack(alignment: .leading) {
-                if let pendingDuplicateWarning {
-                    Text(pendingDuplicateWarning)
-                } else {
-                    Text("Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture.")
-                    if let pendingAvailabilityMessage {
-                        Text(pendingAvailabilityMessage)
-                    }
-                }
-            }
-        }
-        .onChange(of: pendingDirectDownload) { _, newValue in
-            pendingAvailabilityMessage = nil
-            pendingDuplicateWarning = nil
-            guard let newValue, let viewModel else { return }
-            Task {
-                async let availability = viewModel.checkAvailabilityMessage(title: newValue.title, author: newValue.author)
-                async let duplicate = viewModel.checkDuplicateWarning(title: newValue.title, author: newValue.author)
-                let (availabilityMessage, duplicateWarning) = await (availability, duplicate)
-                // Only apply if still confirming the same item (the user could have
-                // dismissed and tapped a different result before this returns).
-                if pendingDirectDownload?.id == newValue.id {
-                    pendingAvailabilityMessage = availabilityMessage
-                    pendingDuplicateWarning = duplicateWarning
-                }
-            }
-        }
+        .directDownloadConfirmation(
+            pendingDirectDownload: $pendingDirectDownload,
+            pendingAvailabilityMessage: $pendingAvailabilityMessage,
+            pendingDuplicateWarning: $pendingDuplicateWarning,
+            viewModel: viewModel
+        )
         .alert(
             "Demande créée",
             isPresented: Binding(
@@ -381,14 +340,10 @@ struct NewRequestView: View {
         // rather than a tap-time side effect here — a `.simultaneousGesture` alongside a
         // `NavigationLink` is not reliably guaranteed to fire, and did in practice appear to
         // silently drop the fetch (server-side confirmed working via the web app).
+        // Direct `List` child: the system already draws a disclosure chevron for this
+        // `NavigationLink`, so no manual one is added here — would double up otherwise.
         NavigationLink(value: match) {
-            HStack {
-                sourceResultLabel(title: match.name, subtitle: match.hint)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.textTertiary)
-            }
+            sourceResultLabel(title: match.name, subtitle: match.hint)
         }
         .buttonStyle(.plain)
         .dashboardCard(cornerRadius: 14, padding: 10)
@@ -410,11 +365,12 @@ struct NewRequestView: View {
 
     private func sourceResultLabel(title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+            Text(title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Valentine listing (2nd step of author/série mode)
@@ -454,6 +410,17 @@ struct NewRequestView: View {
         .task(id: match.id) {
             await viewModel.openValentineMatch(match)
         }
+        // `pendingDirectDownload` is set by a tap on *this* pushed screen — the confirmation
+        // dialog attached only on the NavigationStack's root (in `body`) does not reliably
+        // present while this destination is on top; it silently waits until the user pops back.
+        // Attaching the same presentation here as well fixes that (confirmed: without this,
+        // the dialog only appeared after tapping the back button).
+        .directDownloadConfirmation(
+            pendingDirectDownload: $pendingDirectDownload,
+            pendingAvailabilityMessage: $pendingAvailabilityMessage,
+            pendingDuplicateWarning: $pendingDuplicateWarning,
+            viewModel: viewModel
+        )
     }
 
     @ViewBuilder
@@ -542,5 +509,71 @@ struct NewRequestView: View {
             }
         }
         .scrollContentBackground(.hidden)
+    }
+}
+
+private extension View {
+    /// Attach this on every screen that can set `pendingDirectDownload` (not just the
+    /// `NewRequestView` root) — a `.confirmationDialog` bound to state mutated from a
+    /// `navigationDestination`-pushed screen does not reliably present while that screen is on
+    /// top; SwiftUI defers it until the user pops back to the view the modifier lives on. See
+    /// `valentineListingView` for the concrete symptom this fixes.
+    func directDownloadConfirmation(
+        pendingDirectDownload: Binding<NewRequestView.PendingDirectDownload?>,
+        pendingAvailabilityMessage: Binding<String?>,
+        pendingDuplicateWarning: Binding<String?>,
+        viewModel: NewRequestViewModel?
+    ) -> some View {
+        self
+            .confirmationDialog(
+                "Créer la demande « \(pendingDirectDownload.wrappedValue?.title ?? "") » ?",
+                isPresented: Binding(
+                    get: { pendingDirectDownload.wrappedValue != nil },
+                    set: { if !$0 { pendingDirectDownload.wrappedValue = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                if pendingDuplicateWarning.wrappedValue == nil {
+                    Button("Créer et télécharger") {
+                        guard let pending = pendingDirectDownload.wrappedValue else { return }
+                        pendingDirectDownload.wrappedValue = nil
+                        Task {
+                            switch pending {
+                            case .valentineTitle(let result): await viewModel?.directDownload(result)
+                            case .valentineBook(let book): await viewModel?.directDownload(book)
+                            case .fourtoutici(let result): await viewModel?.directDownload(result)
+                            }
+                        }
+                    }
+                }
+                Button("Annuler", role: .cancel) { pendingDirectDownload.wrappedValue = nil }
+            } message: {
+                VStack(alignment: .leading) {
+                    if let warning = pendingDuplicateWarning.wrappedValue {
+                        Text(warning)
+                    } else {
+                        Text("Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture.")
+                        if let availability = pendingAvailabilityMessage.wrappedValue {
+                            Text(availability)
+                        }
+                    }
+                }
+            }
+            .onChange(of: pendingDirectDownload.wrappedValue) { _, newValue in
+                pendingAvailabilityMessage.wrappedValue = nil
+                pendingDuplicateWarning.wrappedValue = nil
+                guard let newValue, let viewModel else { return }
+                Task {
+                    async let availability = viewModel.checkAvailabilityMessage(title: newValue.title, author: newValue.author)
+                    async let duplicate = viewModel.checkDuplicateWarning(title: newValue.title, author: newValue.author)
+                    let (availabilityMessage, duplicateWarning) = await (availability, duplicate)
+                    // Only apply if still confirming the same item (the user could have
+                    // dismissed and tapped a different result before this returns).
+                    if pendingDirectDownload.wrappedValue?.id == newValue.id {
+                        pendingAvailabilityMessage.wrappedValue = availabilityMessage
+                        pendingDuplicateWarning.wrappedValue = duplicateWarning
+                    }
+                }
+            }
     }
 }

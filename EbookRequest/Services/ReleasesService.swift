@@ -7,7 +7,13 @@ struct ReleasesService {
         try await client.send(APIEndpoint(path: "/api/admin/releases"))
     }
 
-    func updateCheck() async throws -> UpdateCheckResult {
-        try await client.send(APIEndpoint(path: "/api/admin/releases/update-check"))
+    /// `force: true` bypasses the server's 24h cache — use only for an explicit user-triggered
+    /// refresh (pull-to-refresh), not the screen's initial load, to avoid hammering GitHub.
+    func updateCheck(force: Bool = false) async throws -> UpdateCheckResult {
+        var endpoint = APIEndpoint(path: "/api/admin/releases/update-check")
+        if force {
+            endpoint.queryItems = [URLQueryItem(name: "force", value: "true")]
+        }
+        return try await client.send(endpoint)
     }
 }

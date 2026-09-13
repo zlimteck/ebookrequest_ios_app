@@ -53,7 +53,7 @@ struct UpdatesView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .refreshable { await viewModel.load() }
+        .refreshable { await viewModel.load(forceUpdateCheck: true) }
     }
 
     private func updateCheckCard(_ check: UpdateCheckResult) -> some View {

@@ -159,6 +159,22 @@ struct AppSettingsView: View {
             infoRow("Version de l'app", value: appVersionString)
             Divider().overlay(AppTheme.cardBorder)
             infoRow("Version du serveur", value: serverVersion ?? "Inconnue")
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                ChangelogView()
+            } label: {
+                HStack {
+                    Text("Nouveautés").foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .font(.subheadline)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .dashboardCard()
     }

@@ -15,12 +15,12 @@ final class UpdatesViewModel {
         self.service = ReleasesService(client: client)
     }
 
-    func load() async {
+    func load(forceUpdateCheck: Bool = false) async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         do {
-            async let check = service.updateCheck()
+            async let check = service.updateCheck(force: forceUpdateCheck)
             async let list = service.releases()
             updateCheck = try await check
             releases = try await list
