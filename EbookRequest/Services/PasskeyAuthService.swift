@@ -6,8 +6,15 @@ import UIKit
 /// actually create/use a platform passkey) — see `project.yml`'s `EbookRequestFull` target.
 @MainActor
 final class PasskeyAuthService: NSObject {
-    private let relyingPartyIdentifier = "app.ebookrequest.fr"
+    private let relyingPartyIdentifier: String
     private var continuation: CheckedContinuation<ASAuthorization, Error>?
+
+    /// `relyingPartyIdentifier` must be one of `PasskeyAllowedDomains.all` — it also must be
+    /// declared in the app's Associated Domains entitlement, or every request here fails at the
+    /// OS level regardless of what the server says.
+    init(relyingPartyIdentifier: String) {
+        self.relyingPartyIdentifier = relyingPartyIdentifier
+    }
 
     func register(challenge: Data, userID: Data, username: String) async throws -> ASAuthorizationPlatformPublicKeyCredentialRegistration {
         let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: relyingPartyIdentifier)

@@ -66,6 +66,8 @@ actor APIClient {
         baseURL != nil && accessToken != nil
     }
 
+    var configuredServerURL: URL? { baseURL }
+
     var jsonEncoder: JSONEncoder { encoder }
 
     /// Builds an authorized `URLRequest` for callers that need to drive the request themselves

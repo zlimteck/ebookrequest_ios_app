@@ -41,6 +41,12 @@ struct RequestsService {
         try await client.send(APIEndpoint(path: "/api/requests/quota"))
     }
 
+    /// Admin-only server-side — the users with Calibre-Web enabled an admin can additionally
+    /// push a copy to, alongside their configured shelves.
+    func calibreShelfTargets() async throws -> [CalibreShelfTargetUser] {
+        try await client.send(APIEndpoint(path: "/api/requests/calibre/shelf-targets"))
+    }
+
     func checkDuplicate(title: String, author: String) async throws -> DuplicateCheckResponse {
         try await client.send(APIEndpoint(
             path: "/api/requests/check-duplicate",

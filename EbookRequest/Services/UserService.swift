@@ -17,6 +17,14 @@ struct UserService {
     private struct StatsResponse: Decodable {
         let success: Bool
         let stats: UserStats
+        let calibreEnabled: Bool
+        let hardcoverEnabled: Bool
+    }
+
+    struct UserStatsResult {
+        let stats: UserStats
+        let calibreEnabled: Bool
+        let hardcoverEnabled: Bool
     }
 
     private struct UpdateProfilePayload: Encodable {
@@ -44,9 +52,9 @@ struct UserService {
         return response.user
     }
 
-    func stats() async throws -> UserStats {
+    func stats() async throws -> UserStatsResult {
         let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/users/me/stats"))
-        return response.stats
+        return UserStatsResult(stats: response.stats, calibreEnabled: response.calibreEnabled, hardcoverEnabled: response.hardcoverEnabled)
     }
 
     func opdsToken() async throws -> String {

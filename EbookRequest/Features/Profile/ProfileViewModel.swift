@@ -1,10 +1,13 @@
 import Foundation
 import Observation
+import WidgetKit
 
 @MainActor
 @Observable
 final class ProfileViewModel {
     var stats: UserStats?
+    var calibreEnabled = false
+    var hardcoverEnabled = false
     var isLoadingStats = false
     var currentlyReading: ReadingEntry?
     var recentlyRead: [ReadingEntry] = []
@@ -36,11 +39,25 @@ final class ProfileViewModel {
         entry.updatedAt ?? entry.createdAt
     }
 
+    /// Feeds the home screen widget — call once `stats` and `currentlyReading` are both
+    /// settled. No-op on the Lite build (no App Group, so nothing ever reads this back).
+    func updateWidgetSnapshot() {
+        let reading = currentlyReading.map {
+            WidgetSnapshot.CurrentlyReading(title: $0.title, author: $0.author, progress: $0.readingProgress)
+        }
+        let snapshot = WidgetSnapshot(pendingRequestsCount: stats?.pending ?? 0, currentlyReading: reading, updatedAt: Date())
+        WidgetSharedStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     func loadStats() async {
         isLoadingStats = true
         defer { isLoadingStats = false }
         do {
-            stats = try await userService.stats()
+            let result = try await userService.stats()
+            stats = result.stats
+            calibreEnabled = result.calibreEnabled
+            hardcoverEnabled = result.hardcoverEnabled
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

@@ -11,4 +11,9 @@ struct NewRequestPayload: Encodable, Sendable {
     let publishedDate: String?
     let format: RequestFormat
     let category: RequestCategory
+    /// Shelves to push the requester's own copy to — `nil`/omitted lets the server fall back
+    /// to their Calibre-Web profile's default shelf.
+    var selectedShelves: [String]?
+    /// Admin-only: also push a copy to these other users' shelves.
+    var extraShelfTargets: [ExtraShelfTarget]?
 }

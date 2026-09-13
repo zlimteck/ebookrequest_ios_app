@@ -90,14 +90,28 @@ final class NewRequestViewModel {
     var isSubmitting = false
     var submitError: String?
 
+    // Calibre-Web shelf selection — shown only if the requester has it enabled with shelves
+    // configured; `nil`/empty selection lets the server fall back to their default shelf.
+    var calibreEnabled = false
+    var calibreShelves: [CalibreShelf] = []
+    var selectedShelves: Set<String> = []
+
+    // Admin-only: also push a copy to other Calibre-Web-enabled users' shelves.
+    let isAdmin: Bool
+    var shelfTargetUsers: [CalibreShelfTargetUser] = []
+    var extraShelfSelections: [String: Set<String>] = [:]
+
     private let booksSearchService: BooksSearchService
     private let requestsService: RequestsService
     private let directSearchService: DirectSearchService
+    private let calibreService: CalibreService
 
-    init(client: APIClient, initialQuery: String = "") {
+    init(client: APIClient, initialQuery: String = "", isAdmin: Bool = false) {
         self.booksSearchService = BooksSearchService(client: client)
         self.requestsService = RequestsService(client: client)
         self.directSearchService = DirectSearchService(client: client)
+        self.calibreService = CalibreService(client: client)
+        self.isAdmin = isAdmin
         self.query = initialQuery
     }
 
@@ -105,9 +119,50 @@ final class NewRequestViewModel {
         async let direct = directSearchService.directSearchEnabled()
         async let valentine = directSearchService.valentineSourceEnabled()
         async let fourtoutici = directSearchService.fourtouticiSourceEnabled()
+        async let calibre = calibreService.config()
         isDirectSearchAvailable = (try? await direct) ?? false
         isValentineAvailable = (try? await valentine) ?? false
         isFourtouticiAvailable = (try? await fourtoutici) ?? false
+        if let config = try? await calibre, config.enabled {
+            calibreEnabled = true
+            calibreShelves = config.shelves
+        }
+        if isAdmin {
+            shelfTargetUsers = (try? await requestsService.calibreShelfTargets()) ?? []
+        }
+    }
+
+    func toggleOwnShelf(_ name: String) {
+        if selectedShelves.contains(name) {
+            selectedShelves.remove(name)
+        } else {
+            selectedShelves.insert(name)
+        }
+    }
+
+    func toggleExtraShelf(userId: String, shelf: String) {
+        var set = extraShelfSelections[userId] ?? []
+        if set.contains(shelf) {
+            set.remove(shelf)
+        } else {
+            set.insert(shelf)
+        }
+        extraShelfSelections[userId] = set
+    }
+
+    private var shelfSelectionPayload: [String]? {
+        selectedShelves.isEmpty ? nil : Array(selectedShelves)
+    }
+
+    var hasShelfSelection: Bool {
+        !selectedShelves.isEmpty || extraShelfSelections.values.contains { !$0.isEmpty }
+    }
+
+    private var extraShelfTargetsPayload: [ExtraShelfTarget]? {
+        let targets = extraShelfSelections.compactMap { userId, shelves -> ExtraShelfTarget? in
+            shelves.isEmpty ? nil : ExtraShelfTarget(userId: userId, shelves: Array(shelves))
+        }
+        return targets.isEmpty ? nil : targets
     }
 
     func search() async {
@@ -209,7 +264,10 @@ final class NewRequestViewModel {
     private func performDirectDownload(source: DirectDownloadSource, title: String, author: String) async {
         directDownloadState = .downloading
         do {
-            let result = try await directSearchService.directDownload(source: source, title: title, author: author, category: category)
+            let result = try await directSearchService.directDownload(
+                source: source, title: title, author: author, category: category,
+                selectedShelves: shelfSelectionPayload, extraShelfTargets: extraShelfTargetsPayload
+            )
             if result.success {
                 directDownloadState = .succeeded(result.request.title)
             } else {
@@ -259,7 +317,9 @@ final class NewRequestViewModel {
             pageCount: info.pageCount,
             publishedDate: info.publishedDate,
             format: format,
-            category: category
+            category: category,
+            selectedShelves: shelfSelectionPayload,
+            extraShelfTargets: extraShelfTargetsPayload
         )
 
         do {

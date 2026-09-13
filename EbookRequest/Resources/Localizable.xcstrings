@@ -10,7 +10,13 @@
     "« %@ » a été créée et téléchargée." : {
 
     },
+    "(12 dernières semaines)" : {
+
+    },
     "#%@" : {
+
+    },
+    "%@" : {
 
     },
     "%@ · %@" : {
@@ -23,10 +29,16 @@
         }
       }
     },
+    "%@ au total" : {
+
+    },
     "%@ entrée(s) vidée(s)." : {
 
     },
     "%@ msg restants" : {
+
+    },
+    "%@ requêtes" : {
 
     },
     "%@/%@ complétées" : {
@@ -113,7 +125,7 @@
     "Application" : {
 
     },
-    "Appuyez sur Vérifier pour tester la connexion aux services." : {
+    "Ça peut prendre quelques secondes, merci de patienter." : {
 
     },
     "Ces commandes fonctionnent avec « Dis Siri, » ou depuis l'app Raccourcis. La première utilisation demande d'activer les raccourcis EbookRequest." : {
@@ -155,6 +167,9 @@
     "Couleur du texte" : {
 
     },
+    "Création et téléchargement…" : {
+
+    },
     "Créez une passkey avec Face ID depuis le bouton « + », ou gérez celles créées depuis l'interface web (Réglages → Sécurité)." : {
 
     },
@@ -171,6 +186,12 @@
 
     },
     "Demandes" : {
+
+    },
+    "DEMANDES" : {
+
+    },
+    "Demandes par semaine" : {
 
     },
     "Demandez-lui de chercher un livre, de le demander, ou de vous résumer votre bibliothèque et vos statistiques." : {
@@ -224,6 +245,9 @@
     "Étagères" : {
 
     },
+    "Étagères Calibre-Web" : {
+
+    },
     "Expire dans (jours)" : {
 
     },
@@ -257,6 +281,9 @@
     "Hardcover" : {
 
     },
+    "Impossible de vérifier les services pour l'instant." : {
+
+    },
     "Informations" : {
 
     },
@@ -264,6 +291,9 @@
 
     },
     "La lecture de code-barres n'est pas prise en charge sur cet appareil." : {
+
+    },
+    "Laisse vide pour utiliser ton étagère par défaut." : {
 
     },
     "Le format %@ n'est pas pris en charge nativement par Livres, une autre application pourra l'ouvrir depuis le menu de partage." : {
@@ -317,7 +347,13 @@
     "par %@" : {
 
     },
+    "par défaut" : {
+
+    },
     "Par défaut" : {
+
+    },
+    "par statut" : {
 
     },
     "Pas de push en temps réel (nécessiterait un compte développeur payant). L'app vérifie périodiquement en arrière-plan et notifie localement si besoin." : {
@@ -329,6 +365,9 @@
     "Pourquoi ce livre ?" : {
 
     },
+    "Pousser aussi vers d'autres utilisateurs" : {
+
+    },
     "Pré-version" : {
 
     },
@@ -337,6 +376,16 @@
     },
     "Progression" : {
 
+    },
+    "Provider : %@%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Provider : %1$@%2$@"
+          }
+        }
+      }
     },
     "Proxy sortant" : {
 
@@ -350,6 +399,9 @@
     "Recommandations IA" : {
 
     },
+    "Répartition des demandes" : {
+
+    },
     "Repli uniquement" : {
 
     },
@@ -357,6 +409,9 @@
 
     },
     "Rien à afficher pour cette catégorie pour le moment." : {
+
+    },
+    "Rien à configurer ici pour l'instant." : {
 
     },
     "Santé des services" : {

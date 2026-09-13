@@ -66,13 +66,16 @@ final class ServerSetupViewModel {
         defer { isConnecting = false }
 
         do {
+            guard let relyingPartyIdentifier = PasskeyAllowedDomains.relyingPartyIdentifier(for: url) else {
+                throw PasskeyLoginError.server("Le login par passkey n'est pas activé pour ce domaine. Utilisez le token d'accès, ou demandez à l'administrateur de l'app d'ajouter ce domaine.")
+            }
             let loginService = PasskeyLoginService(baseURL: url)
             let options = try await loginService.authenticateOptions()
             guard let challenge = WebAuthnBase64.decode(options.challenge) else {
                 throw PasskeyLoginError.server("Challenge invalide reçu du serveur.")
             }
 
-            let assertion = try await PasskeyAuthService().authenticate(challenge: challenge)
+            let assertion = try await PasskeyAuthService(relyingPartyIdentifier: relyingPartyIdentifier).authenticate(challenge: challenge)
             let payload = WebAuthnAssertionResponse(
                 id: WebAuthnBase64.encode(assertion.credentialID),
                 rawId: WebAuthnBase64.encode(assertion.credentialID),

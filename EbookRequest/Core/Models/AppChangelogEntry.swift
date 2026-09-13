@@ -14,6 +14,25 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.2",
+            date: "Septembre 2026",
+            highlights: [
+                "Passkey (Face ID) disponible sur un domaine supplémentaire",
+                "Profil : statistiques complètes des demandes (en attente, annulées, téléchargées) avec barre de progression",
+                "Profil : sections Calibre-Web et Hardcover, affichées uniquement si activées",
+                "Admin : graphique des demandes par semaine et répartition par statut",
+                "Admin : sections Téléchargements automatiques, IA et Stockage",
+                "Widget d'écran d'accueil (petit, moyen, grand) affichant vos demandes en attente et votre lecture en cours, dans la couleur choisie dans l'app",
+                "Profil : accès admin déplacé en haut de l'écran (icône bouclier), plus discret qu'en bas de page",
+                "Profil : carte du compte remontée en haut de l'écran",
+                "Admin : la santé des services se vérifie automatiquement à l'ouverture, plus besoin d'appuyer sur « Vérifier »",
+                "Choix de l'étagère Calibre-Web au moment du téléchargement (bouton dédié dans la barre d'outils), et possibilité pour les admins de pousser aussi vers les étagères d'autres utilisateurs",
+                "Correction : les cartes de résultats (Google Books, Valentine, Fourtoutici) n'étaient cliquables que sur le texte, pas sur toute la carte",
+                "Correction : le popup « Création et téléchargement » restait invisible pendant l'écran des livres d'un auteur, et manquait de contraste",
+                "Correction : le widget en grand affichait un grand vide en l'absence de lecture en cours",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.1",
             date: "Septembre 2026",
             highlights: [

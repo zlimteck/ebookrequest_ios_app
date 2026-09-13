@@ -18,6 +18,8 @@ struct ProfileView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let user = session.currentUser {
+                        accountCard(user)
+
                         if let viewModel, let entry = viewModel.currentlyReading {
                             currentlyReadingCard(entry)
                         }
@@ -26,12 +28,24 @@ struct ProfileView: View {
                             recentlyReadSection(viewModel.recentlyRead)
                         }
 
-                        statsRow
+                        statsSection
 
-                        accountCard(user)
+                        if viewModel?.calibreEnabled == true {
+                            syncSection(
+                                title: "Calibre-Web",
+                                synced: viewModel?.stats?.calibreSynced ?? 0,
+                                failed: viewModel?.stats?.calibreFailed ?? 0,
+                                rate: viewModel?.stats?.calibreSyncRate
+                            )
+                        }
 
-                        if user.isAdmin {
-                            adminLink
+                        if viewModel?.hardcoverEnabled == true {
+                            syncSection(
+                                title: "Hardcover",
+                                synced: viewModel?.stats?.hardcoverSynced ?? 0,
+                                failed: viewModel?.stats?.hardcoverFailed ?? 0,
+                                rate: viewModel?.stats?.hardcoverSyncRate
+                            )
                         }
                     }
                 }
@@ -42,6 +56,16 @@ struct ProfileView: View {
         .navigationTitle(AppSection.profile.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if session.currentUser?.isAdmin == true {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        isPresentingAdmin = true
+                    } label: {
+                        Image(systemName: "shield.lefthalf.filled")
+                    }
+                    .tint(AppTheme.statusOrange)
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     isPresentingSettings = true
@@ -90,6 +114,7 @@ struct ProfileView: View {
             }
             await viewModel?.loadStats()
             await viewModel?.loadReadingHighlights()
+            viewModel?.updateWidgetSnapshot()
         }
     }
 
@@ -172,19 +197,71 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: Stats row
+    // MARK: Stats section
 
     @ViewBuilder
-    private var statsRow: some View {
+    private var statsSection: some View {
         if let stats = viewModel?.stats {
-            HStack(spacing: 10) {
-                DashboardStatTile(title: "Total", value: "\(stats.total)", systemImage: "list.bullet.rectangle", tint: AppTheme.brand)
-                DashboardStatTile(title: "Terminées", value: "\(stats.completed)", systemImage: "checkmark.circle.fill", tint: AppTheme.statusGreen)
-                DashboardStatTile(title: "Complétion", value: "\(stats.completionRate)%", systemImage: "chart.pie.fill", tint: AppTheme.statusBlue)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("DEMANDES")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Text("\(stats.total) au total")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    DashboardStatTile(title: "Complétées", value: "\(stats.completed)", systemImage: "checkmark.circle.fill", tint: AppTheme.statusGreen)
+                    DashboardStatTile(title: "En attente", value: "\(stats.pending)", systemImage: "clock.fill", tint: AppTheme.statusOrange)
+                    DashboardStatTile(title: "Annulées", value: "\(stats.canceled)", systemImage: "xmark.circle.fill", tint: AppTheme.statusRed)
+                    DashboardStatTile(title: "Téléchargées", value: "\(stats.downloaded)", systemImage: "arrow.down.circle.fill", tint: AppTheme.brand)
+                    DashboardStatTile(title: "Signalées", value: "\(stats.reported)", systemImage: "exclamationmark.triangle.fill", tint: AppTheme.statusOrange)
+                    DashboardStatTile(title: "Taux de complétion", value: "\(stats.completionRate)%", systemImage: "chart.pie.fill", tint: AppTheme.statusBlue)
+                }
+
+                progressRow(title: "Taux de complétion", value: stats.completionRate, trailingLabel: "\(stats.completionRate)%", tint: AppTheme.statusGreen)
             }
         } else if viewModel?.isLoadingStats == true {
             ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
         }
+    }
+
+    // MARK: Sync sections (Calibre-Web / Hardcover)
+
+    private func syncSection(title: String, synced: Int, failed: Int, rate: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.textSecondary)
+
+            HStack(spacing: 10) {
+                DashboardStatTile(title: "synchronisés", value: "\(synced)", systemImage: "checkmark.square.fill", tint: AppTheme.statusGreen)
+                DashboardStatTile(title: failed == 1 ? "échoué" : "échoués", value: "\(failed)", systemImage: "xmark.square.fill", tint: AppTheme.statusRed)
+                DashboardStatTile(title: "taux de sync", value: rate.map { "\($0)%" } ?? "–", systemImage: "chart.bar.fill", tint: AppTheme.statusBlue)
+            }
+
+            if let rate {
+                progressRow(title: "Livres synchronisés", value: rate, trailingLabel: "\(synced) / \(synced + failed)", tint: AppTheme.brand)
+            }
+        }
+    }
+
+    private func progressRow(title: String, value: Int, trailingLabel: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).foregroundStyle(AppTheme.textSecondary)
+                Spacer()
+                Text(trailingLabel).foregroundStyle(AppTheme.textPrimary)
+            }
+            .font(.subheadline)
+
+            ProgressView(value: Double(value), total: 100)
+                .tint(tint)
+        }
+        .dashboardCard(cornerRadius: 14, padding: 12)
     }
 
     // MARK: Account
@@ -225,29 +302,6 @@ struct ProfileView: View {
     }
 
     // MARK: Admin (submenu, admins only)
-
-    private var adminLink: some View {
-        Button {
-            isPresentingAdmin = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(AppTheme.statusOrange)
-                    .frame(width: 24)
-                Text("Administration")
-                    .foregroundStyle(AppTheme.textPrimary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.textTertiary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .dashboardCard(cornerRadius: 18, padding: 16)
-    }
 
     // MARK: Small building blocks
 

@@ -99,7 +99,9 @@ struct DirectSearchService {
         source: DirectDownloadSource,
         title: String,
         author: String,
-        category: RequestCategory
+        category: RequestCategory,
+        selectedShelves: [String]? = nil,
+        extraShelfTargets: [ExtraShelfTarget]? = nil
     ) async throws -> DirectDownloadResult {
         struct Payload: Encodable {
             let source: String?
@@ -108,14 +110,18 @@ struct DirectSearchService {
             let title: String
             let author: String
             let category: RequestCategory
+            var selectedShelves: [String]?
+            var extraShelfTargets: [ExtraShelfTarget]?
         }
-        let payload: Payload
+        var payload: Payload
         switch source {
         case .valentine(let ebookId):
             payload = Payload(source: nil, ebookId: ebookId, fileId: nil, title: title, author: author, category: category)
         case .fourtoutici(let fileId):
             payload = Payload(source: "fourtoutici", ebookId: nil, fileId: fileId, title: title, author: author, category: category)
         }
+        payload.selectedShelves = selectedShelves
+        payload.extraShelfTargets = extraShelfTargets
         let endpoint = try APIEndpoint.json("/api/requests/direct-download", method: .post, body: payload, encoder: await client.jsonEncoder)
         return try await client.send(endpoint)
     }

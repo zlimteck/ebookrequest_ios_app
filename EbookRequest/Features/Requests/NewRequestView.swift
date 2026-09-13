@@ -5,6 +5,7 @@ struct NewRequestView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: NewRequestViewModel?
     @State private var isPresentingScanner = false
+    @State private var isPresentingShelfPicker = false
     @State private var pendingDirectDownload: PendingDirectDownload?
     @State private var pendingAvailabilityMessage: String?
     @State private var pendingDuplicateWarning: String?
@@ -60,18 +61,26 @@ struct NewRequestView: View {
                 }
             }
 
-            if let viewModel, viewModel.directDownloadState == .downloading {
-                ZStack {
-                    Color.black.opacity(0.3).ignoresSafeArea()
-                    ProgressView("Création et téléchargement…").tint(AppTheme.brand)
-                }
-            }
         }
+        .directDownloadingOverlay(viewModel)
         .navigationTitle(AppSection.newRequest.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler") { dismiss() }
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+            }
+            if let viewModel, viewModel.calibreEnabled || viewModel.isAdmin {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isPresentingShelfPicker = true
+                    } label: {
+                        Image(systemName: viewModel.hasShelfSelection ? "books.vertical.fill" : "books.vertical")
+                    }
+                }
             }
             if let viewModel, viewModel.step == .search {
                 ToolbarItem(placement: .primaryAction) {
@@ -94,44 +103,29 @@ struct NewRequestView: View {
                 Task { await viewModel?.search() }
             }
         }
+        .sheet(isPresented: $isPresentingShelfPicker) {
+            if let viewModel {
+                NavigationStack {
+                    shelfPickerSheet(viewModel)
+                }
+            }
+        }
         .directDownloadConfirmation(
             pendingDirectDownload: $pendingDirectDownload,
             pendingAvailabilityMessage: $pendingAvailabilityMessage,
             pendingDuplicateWarning: $pendingDuplicateWarning,
             viewModel: viewModel
         )
-        .alert(
-            "Demande créée",
-            isPresented: Binding(
-                get: { if case .succeeded = viewModel?.directDownloadState { return true }; return false },
-                set: { if !$0 { viewModel?.directDownloadState = .idle } }
-            )
-        ) {
-            Button("OK") {
-                onCreated?()
-                dismiss()
-            }
-        } message: {
-            if case .succeeded(let title) = viewModel?.directDownloadState {
-                Text("« \(title) » a été créée et téléchargée.")
-            }
-        }
-        .alert(
-            "Échec",
-            isPresented: Binding(
-                get: { if case .failed = viewModel?.directDownloadState { return true }; return false },
-                set: { if !$0 { viewModel?.directDownloadState = .idle } }
-            )
-        ) {
-            Button("OK") { viewModel?.directDownloadState = .idle }
-        } message: {
-            if case .failed(let message) = viewModel?.directDownloadState {
-                Text(message)
-            }
+        .directDownloadResultAlerts(viewModel: viewModel) {
+            onCreated?()
+            dismiss()
         }
         .task {
             if viewModel == nil {
-                let newViewModel = NewRequestViewModel(client: session.apiClient, initialQuery: initialQuery)
+                let newViewModel = NewRequestViewModel(
+                    client: session.apiClient, initialQuery: initialQuery,
+                    isAdmin: session.currentUser?.isAdmin ?? false
+                )
                 viewModel = newViewModel
                 await newViewModel.loadGates()
                 if !initialQuery.isEmpty {
@@ -170,6 +164,7 @@ struct NewRequestView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
+
 
                 switch viewModel.source {
                 case .googleBooks:
@@ -220,6 +215,76 @@ struct NewRequestView: View {
         }
         .navigationDestination(for: ValentineMatch.self) { match in
             valentineListingView(match, viewModel: viewModel)
+        }
+    }
+
+    // MARK: Calibre-Web shelf selection
+    //
+    // A dedicated sheet (opened from the toolbar) rather than sections inline in every result
+    // list — those sections, always expanded, competed for space with the actual results and
+    // even overlapped the "no results" empty state. One button, available in every search mode
+    // and in the review form, applies to whichever download/request gets confirmed next.
+
+    private func shelfPickerSheet(_ viewModel: NewRequestViewModel) -> some View {
+        ZStack {
+            DashboardBackground()
+
+            Form {
+                if viewModel.calibreEnabled && !viewModel.calibreShelves.isEmpty {
+                    Section {
+                        ForEach(viewModel.calibreShelves) { shelf in
+                            Toggle(isOn: Binding(
+                                get: { viewModel.selectedShelves.contains(shelf.name) },
+                                set: { _ in viewModel.toggleOwnShelf(shelf.name) }
+                            )) {
+                                HStack {
+                                    Text(shelf.name)
+                                    if shelf.isDefault {
+                                        Text("par défaut").font(.caption2).foregroundStyle(AppTheme.textTertiary)
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Étagères Calibre-Web")
+                    } footer: {
+                        Text("Laisse vide pour utiliser ton étagère par défaut.")
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
+
+                if viewModel.isAdmin && !viewModel.shelfTargetUsers.isEmpty {
+                    Section("Pousser aussi vers d'autres utilisateurs") {
+                        ForEach(viewModel.shelfTargetUsers) { target in
+                            DisclosureGroup(target.username) {
+                                ForEach(target.shelves) { shelf in
+                                    Toggle(shelf.name, isOn: Binding(
+                                        get: { viewModel.extraShelfSelections[target.id]?.contains(shelf.name) == true },
+                                        set: { _ in viewModel.toggleExtraShelf(userId: target.id, shelf: shelf.name) }
+                                    ))
+                                }
+                            }
+                        }
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
+
+                if !viewModel.calibreEnabled && viewModel.shelfTargetUsers.isEmpty {
+                    Section {
+                        Text("Rien à configurer ici pour l'instant.")
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
+            }
+            .scrollContentBackground(.hidden)
+        }
+        .navigationTitle("Étagères")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("OK") { isPresentingShelfPicker = false }
+            }
         }
     }
 
@@ -312,10 +377,12 @@ struct NewRequestView: View {
                 .clipShape(.rect(cornerRadius: 6))
 
                 VStack(alignment: .leading) {
-                    Text(book.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+                    Text(book.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary)
                     Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .dashboardCard(cornerRadius: 14, padding: 10)
@@ -371,6 +438,10 @@ struct NewRequestView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Without this, the Button's tap area hugs the rendered text glyphs instead of the
+        // full row — tapping the empty space to the right of a short title/subtitle did
+        // nothing, only the text itself was tappable.
+        .contentShape(Rectangle())
     }
 
     // MARK: Valentine listing (2nd step of author/série mode)
@@ -421,6 +492,14 @@ struct NewRequestView: View {
             pendingDuplicateWarning: $pendingDuplicateWarning,
             viewModel: viewModel
         )
+        // Same reasoning as `directDownloadConfirmation` above: `directDownloadState` is set by
+        // a confirm tap on *this* pushed screen, so the result alert needs to live here too —
+        // not just on the NavigationStack's root — or it only appears after popping back.
+        .directDownloadResultAlerts(viewModel: viewModel) {
+            onCreated?()
+            dismiss()
+        }
+        .directDownloadingOverlay(viewModel)
     }
 
     @ViewBuilder
@@ -513,6 +592,75 @@ struct NewRequestView: View {
 }
 
 private extension View {
+    /// Same reasoning as `directDownloadConfirmation` below, but for a plain overlay rather
+    /// than a system-presented modal: a `navigationDestination`-pushed screen visually covers
+    /// everything in the `NavigationStack`'s root content, including this overlay if it's only
+    /// declared there — so it stays invisible while `directDownloadState` flips to `.downloading`
+    /// from a pushed screen, until the user pops back. Attach on every screen that can trigger
+    /// a direct download, not just the root.
+    @ViewBuilder
+    func directDownloadingOverlay(_ viewModel: NewRequestViewModel?) -> some View {
+        overlay {
+            if viewModel?.directDownloadState == .downloading {
+                ZStack {
+                    Color.black.opacity(0.3).ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        ProgressView()
+                            .controlSize(.large)
+                            .tint(AppTheme.brand)
+                        VStack(spacing: 4) {
+                            Text("Création et téléchargement…")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text("Ça peut prendre quelques secondes, merci de patienter.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(24)
+                    // System material, same as the native "Demande créée" alert right after —
+                    // reads as one consistent, familiar look instead of a custom dark card.
+                    .background(.regularMaterial, in: .rect(cornerRadius: 20))
+                    .padding(40)
+                }
+            }
+        }
+    }
+
+    /// Same reasoning as `directDownloadConfirmation` below — attach on every screen that can
+    /// set `directDownloadState` (not just the `NewRequestView` root), or the result alert only
+    /// appears once the user pops back to the root.
+    func directDownloadResultAlerts(viewModel: NewRequestViewModel?, onSuccess: @escaping () -> Void) -> some View {
+        self
+            .alert(
+                "Demande créée",
+                isPresented: Binding(
+                    get: { if case .succeeded = viewModel?.directDownloadState { return true }; return false },
+                    set: { if !$0 { viewModel?.directDownloadState = .idle } }
+                )
+            ) {
+                Button("OK") { onSuccess() }
+            } message: {
+                if case .succeeded(let title) = viewModel?.directDownloadState {
+                    Text("« \(title) » a été créée et téléchargée.")
+                }
+            }
+            .alert(
+                "Échec",
+                isPresented: Binding(
+                    get: { if case .failed = viewModel?.directDownloadState { return true }; return false },
+                    set: { if !$0 { viewModel?.directDownloadState = .idle } }
+                )
+            ) {
+                Button("OK") { viewModel?.directDownloadState = .idle }
+            } message: {
+                if case .failed(let message) = viewModel?.directDownloadState {
+                    Text(message)
+                }
+            }
+    }
+
     /// Attach this on every screen that can set `pendingDirectDownload` (not just the
     /// `NewRequestView` root) — a `.confirmationDialog` bound to state mutated from a
     /// `navigationDestination`-pushed screen does not reliably present while that screen is on

@@ -61,6 +61,13 @@ struct DashboardStatTile: View {
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
+                // Reserves space for 2 lines always, so a tile with a short one-line title
+                // (e.g. "Annulées") isn't shorter than a sibling in the same grid row whose
+                // title wraps (e.g. "Taux de complétion") — keeps every tile the same height.
+                // Centered (not top-aligned) so a one-line title still sits visually balanced
+                // within that reserved space instead of hugging its top edge.
+                .frame(height: 28, alignment: .center)
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .dashboardCard(cornerRadius: 18, padding: 14)

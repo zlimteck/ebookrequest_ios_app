@@ -1,6 +1,7 @@
 import UIKit
 import SwiftUI
 import Observation
+import WidgetKit
 
 /// Persists and applies the selected accent theme, text tone, color scheme (system/light/
 /// dark), and Home Screen icon. `AppTheme`'s static properties read from `ThemeManager.shared`
@@ -39,7 +40,7 @@ final class ThemeManager {
     private static let colorSchemeDefaultsKey = "selectedColorSchemeID"
 
     private init() {
-        let defaults = UserDefaults.standard
+        let defaults = WidgetSharedStore.defaults
         let themeID = defaults.string(forKey: Self.themeDefaultsKey)
         current = AppThemeOption.all.first { $0.id == themeID } ?? .violet
         let toneID = defaults.string(forKey: Self.textToneDefaultsKey)
@@ -80,20 +81,23 @@ final class ThemeManager {
     func select(theme: AppThemeOption) {
         guard theme.id != current.id else { return }
         current = theme
-        UserDefaults.standard.set(theme.id, forKey: Self.themeDefaultsKey)
+        WidgetSharedStore.defaults.set(theme.id, forKey: Self.themeDefaultsKey)
         applyAlternateIcon(theme.alternateIconName)
+        // The widget reads this same key to match the app's accent color — nudge it to
+        // redraw now rather than waiting for its next scheduled timeline refresh.
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func select(textTone: AppTextTone) {
         guard textTone.id != self.textTone.id else { return }
         self.textTone = textTone
-        UserDefaults.standard.set(textTone.id, forKey: Self.textToneDefaultsKey)
+        WidgetSharedStore.defaults.set(textTone.id, forKey: Self.textToneDefaultsKey)
     }
 
     func select(colorScheme: AppColorSchemeOption) {
         guard colorScheme.id != colorSchemeOption.id else { return }
         colorSchemeOption = colorScheme
-        UserDefaults.standard.set(colorScheme.id, forKey: Self.colorSchemeDefaultsKey)
+        WidgetSharedStore.defaults.set(colorScheme.id, forKey: Self.colorSchemeDefaultsKey)
     }
 
     private func applyAlternateIcon(_ name: String?) {

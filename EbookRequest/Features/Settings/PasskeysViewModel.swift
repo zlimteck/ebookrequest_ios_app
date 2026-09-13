@@ -27,12 +27,16 @@ final class PasskeysViewModel {
         errorMessage = nil
         defer { isSubmitting = false }
         do {
+            guard let serverURL = await service.client.configuredServerURL,
+                  let relyingPartyIdentifier = PasskeyAllowedDomains.relyingPartyIdentifier(for: serverURL) else {
+                throw PasskeyLoginError.server("La création de passkey n'est pas activée pour ce domaine. Demandez à l'administrateur de l'app de l'ajouter.")
+            }
             let options = try await service.registerOptions()
             guard let challenge = WebAuthnBase64.decode(options.challenge),
                   let userID = WebAuthnBase64.decode(options.user.id) else {
                 throw PasskeyLoginError.server("Options d'enregistrement invalides reçues du serveur.")
             }
-            let credential = try await PasskeyAuthService().register(challenge: challenge, userID: userID, username: options.user.name)
+            let credential = try await PasskeyAuthService(relyingPartyIdentifier: relyingPartyIdentifier).register(challenge: challenge, userID: userID, username: options.user.name)
             let payload = WebAuthnAttestationResponse(
                 id: WebAuthnBase64.encode(credential.credentialID),
                 rawId: WebAuthnBase64.encode(credential.credentialID),

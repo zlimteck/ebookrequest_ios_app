@@ -24,9 +24,44 @@ struct AdminStats: Decodable, Equatable, Sendable {
         var id: String { username }
     }
 
+    struct WeeklyCount: Decodable, Identifiable, Equatable, Sendable {
+        let label: String
+        let count: Int
+        var id: String { label }
+    }
+
+    /// Server field name is `aiRequests`, kept as `AIStats` here for clarity in Swift.
+    struct AIStats: Decodable, Equatable, Sendable {
+        let total: Int
+        let successful: Int
+        let failed: Int
+        let currentProvider: String?
+        let currentModel: String?
+        let avgResponseTime: Int
+        let successRate: Int
+    }
+
+    /// Automatic downloads via the Valentine connector — shown as "Téléchargements
+    /// automatiques" on the web dashboard.
+    struct AutoDownloadStats: Decodable, Equatable, Sendable {
+        let total: Int
+        let thisWeek: Int
+        let successRate: Int
+        let stuck: Int
+    }
+
+    struct UploadsStats: Decodable, Equatable, Sendable {
+        let totalSize: Int
+        let fileCount: Int
+    }
+
     let users: UserStats
     let requests: RequestStats
     let topUsers: [TopUser]
+    let requestsByWeek: [WeeklyCount]
+    let aiRequests: AIStats
+    let valentine: AutoDownloadStats
+    let uploads: UploadsStats
 }
 
 struct ServiceStatus: Decodable, Equatable, Sendable {

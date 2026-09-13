@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.1"
+    MARKETING_VERSION: "0.1.2"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
@@ -129,6 +129,9 @@ targets:
         # Gates the real Passkey (and future Push) UI/code to this target only — the lite
         # target has no Associated Domains entitlement, so that code must never run there.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FULL_BUILD"
+    dependencies:
+      - target: EbookRequestWidgetExtension
+        embed: true
     entitlements:
       path: EbookRequest/EbookRequestFull.entitlements
       properties:
@@ -136,6 +139,41 @@ targets:
           - $(AppIdentifierPrefix)com.ebookrequest.ios.full
         com.apple.developer.associated-domains:
           - webcredentials:app.ebookrequest.fr
+          - webcredentials:ebooks.cgus.ovh
+        com.apple.security.application-groups:
+          - group.com.ebookrequest.ios
+
+  # WidgetKit extension, embedded in EbookRequestFull only (needs the App Group entitlement,
+  # paid-account-only like Associated Domains — see EbookRequestFull above). Shares
+  # `EbookRequest/Core/Widget` and `AppThemeOption.swift` with the app so both render the exact
+  # same accent color, read from the App Group's shared UserDefaults suite.
+  EbookRequestWidgetExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: EbookRequestWidget
+      - path: EbookRequest/Core/Widget
+      - path: EbookRequest/Core/Design/AppThemeOption.swift
+    info:
+      path: EbookRequestWidget/Info.plist
+      properties:
+        CFBundleDisplayName: EbookRequest
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebookrequest.ios.full.widget
+        PRODUCT_NAME: EbookRequestWidget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+    entitlements:
+      path: EbookRequestWidget/EbookRequestWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ebookrequest.ios
 
   EbookRequestTests:
     type: bundle.unit-test

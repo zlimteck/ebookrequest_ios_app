@@ -5,6 +5,11 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:app.ebookrequest.fr</string>
+		<string>webcredentials:ebooks.cgus.ovh</string>
+	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.ebookrequest.ios</string>
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
