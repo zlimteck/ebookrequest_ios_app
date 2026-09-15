@@ -12,83 +12,21 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.2"
+    MARKETING_VERSION: "0.1.3"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
 targets:
-  EbookRequest:
-    type: application
-    platform: iOS
-    deploymentTarget: "26.0"
-    sources:
-      - path: EbookRequest
-        excludes:
-          - InfoFull.plist
-          - EbookRequestFull.entitlements
-    resources:
-      - path: EbookRequest/Resources
-    info:
-      path: EbookRequest/Info.plist
-      properties:
-        CFBundleDisplayName: EbookRequest Lite
-        # Without these explicit here, XcodeGen bakes its own hardcoded "1.0"/"1" into the
-        # generated Info.plist on every `xcodegen generate`, ignoring MARKETING_VERSION/
-        # CURRENT_PROJECT_VERSION below entirely — declaring them as build-setting
-        # references is what makes those settings actually take effect.
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # Only standard HTTPS/TLS is used (no proprietary/custom crypto), so this is exempt —
-        # declaring it here skips the export-compliance prompt on every TestFlight upload.
-        ITSAppUsesNonExemptEncryption: false
-        UILaunchScreen:
-          UIImageName: LaunchLogo
-          UIColorName: LaunchBackground
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: Utilisée pour scanner le code-barres ISBN d'un livre.
-        UIBackgroundModes:
-          - fetch
-        BGTaskSchedulerPermittedIdentifiers:
-          - com.ebookrequest.ios.refresh
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ebookrequest.ios
-        PRODUCT_NAME: EbookRequest
-        TARGETED_DEVICE_FAMILY: "1,2"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Ocean AppIcon-Emerald AppIcon-Amber AppIcon-Rose AppIcon-Graphite"
-        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
-    entitlements:
-      path: EbookRequest/EbookRequest.entitlements
-      properties:
-        keychain-access-groups:
-          - $(AppIdentifierPrefix)com.ebookrequest.ios
-
-  # "Full" build for paid-account distribution (TestFlight) — same sources as the lite
-  # target, distinct bundle ID/display name so both can coexist on one device. Entitlements
-  # currently mirror the lite target exactly (Push/Associated Domains aren't implemented
-  # yet); add `aps-environment`/`com.apple.developer.associated-domains` here once those
-  # features actually exist, at which point this target stops being merely cosmetically
-  # different from EbookRequest. If your paid account uses a different Team ID than the one
-  # in `settings.base` above, override DEVELOPMENT_TEAM below.
+  # Single application target — paid-account only (Passkey via Associated Domains, the home
+  # screen widget via App Group). The earlier free-account "Lite" target was retired once
+  # distribution moved entirely to TestFlight Internal Testing, where testers only ever need a
+  # regular Apple ID to accept an invite, not a paid developer account of their own.
   EbookRequestFull:
     type: application
     platform: iOS
     deploymentTarget: "26.0"
     sources:
       - path: EbookRequest
-        excludes:
-          - Info.plist
-          - EbookRequest.entitlements
     resources:
       - path: EbookRequest/Resources
     info:
@@ -126,9 +64,6 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Ocean AppIcon-Emerald AppIcon-Amber AppIcon-Rose AppIcon-Graphite"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
-        # Gates the real Passkey (and future Push) UI/code to this target only — the lite
-        # target has no Associated Domains entitlement, so that code must never run there.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FULL_BUILD"
     dependencies:
       - target: EbookRequestWidgetExtension
         embed: true
@@ -142,6 +77,10 @@ targets:
           - webcredentials:ebooks.cgus.ovh
         com.apple.security.application-groups:
           - group.com.ebookrequest.ios
+        # Xcode swaps this to "production" automatically on an archive/distribution build
+        # (TestFlight included) when signing is Automatic — "development" here only matters
+        # for local debug builds run straight from Xcode.
+        aps-environment: development
 
   # WidgetKit extension, embedded in EbookRequestFull only (needs the App Group entitlement,
   # paid-account-only like Associated Domains — see EbookRequestFull above). Shares
@@ -184,27 +123,26 @@ targets:
     resources:
       - path: EbookRequestTests/Fixtures
     dependencies:
-      - target: EbookRequest
+      - target: EbookRequestFull
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ebookrequest.ios.tests
         GENERATE_INFOPLIST_FILE: YES
+        # Xcode's default TEST_HOST guess is derived from the target name (`EbookRequestFull`),
+        # but the actual built binary is named after PRODUCT_NAME ("EbookRequest Full", with a
+        # space) — the two only matched by coincidence back when the host target/product names
+        # were identical. Spell it out explicitly rather than relying on that guess again.
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/EbookRequest Full.app/EbookRequest Full"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  EbookRequest:
-    build:
-      targets:
-        EbookRequest: all
-        EbookRequestTests: [test]
-    test:
-      targets:
-        - EbookRequestTests
-    run:
-      config: Debug
-
   EbookRequest Full:
     build:
       targets:
         EbookRequestFull: all
+        EbookRequestTests: [test]
+    test:
+      targets:
+        - EbookRequestTests
     run:
       config: Debug

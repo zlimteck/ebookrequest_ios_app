@@ -1,8 +1,6 @@
 import Foundation
 import Observation
-#if FULL_BUILD
 import AuthenticationServices
-#endif
 
 @MainActor
 @Observable
@@ -18,8 +16,6 @@ final class PasskeysViewModel {
         self.service = PasskeyService(client: client)
     }
 
-    #if FULL_BUILD
-    /// Only meaningfully works in the "Full" build — see `PasskeyAuthService`.
     func createPasskey(name: String) async {
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
         guard !trimmedName.isEmpty else { return }
@@ -57,7 +53,6 @@ final class PasskeysViewModel {
             errorMessage = error.localizedDescription
         }
     }
-    #endif
 
     func load() async {
         isLoading = true

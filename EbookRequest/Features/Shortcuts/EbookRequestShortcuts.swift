@@ -113,5 +113,25 @@ struct EbookRequestShortcuts: AppShortcutsProvider {
             shortTitle: "Parcourir un auteur",
             systemImageName: "person.text.rectangle"
         )
+        // `openAppWhenRun: false` — Siri answers out loud without launching the app, unlike
+        // every shortcut above.
+        AppShortcut(
+            intent: PendingRequestsCountIntent(),
+            phrases: [
+                "Combien de demandes en attente dans \(.applicationName)",
+                "Mes demandes en attente dans \(.applicationName)"
+            ],
+            shortTitle: "Demandes en attente",
+            systemImageName: "clock"
+        )
+        AppShortcut(
+            intent: CurrentlyReadingIntent(),
+            phrases: [
+                "Qu'est-ce que je suis en train de lire dans \(.applicationName)",
+                "Ma lecture en cours dans \(.applicationName)"
+            ],
+            shortTitle: "Lecture en cours",
+            systemImageName: "book"
+        )
     }
 }

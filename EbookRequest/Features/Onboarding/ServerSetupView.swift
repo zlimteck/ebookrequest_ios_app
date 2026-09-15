@@ -58,17 +58,17 @@ struct ServerSetupView: View {
                         .controlSize(.large)
                         .disabled(!(viewModel?.canSubmit ?? false))
 
-                        #if FULL_BUILD
-                        Button {
-                            Task { await viewModel?.loginWithPasskey() }
-                        } label: {
-                            Label("Se connecter avec Face ID", systemImage: "faceid")
-                                .frame(maxWidth: .infinity)
+                        if viewModel?.isPasskeyAvailableForCurrentServer == true {
+                            Button {
+                                Task { await viewModel?.loginWithPasskey() }
+                            } label: {
+                                Label("Se connecter avec Face ID", systemImage: "faceid")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .controlSize(.large)
+                            .tint(AppTheme.brand)
+                            .disabled(viewModel?.isConnecting == true)
                         }
-                        .controlSize(.large)
-                        .tint(AppTheme.brand)
-                        .disabled(viewModel?.isConnecting == true || (viewModel?.serverURLText.isEmpty ?? true))
-                        #endif
                     }
                     .padding(24)
                 }

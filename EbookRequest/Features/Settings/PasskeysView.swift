@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// Lists registered passkeys. In the Full build, new ones can also be created here (Face ID,
-/// via `PasskeyAuthService`); the lite build can only manage passkeys registered elsewhere
-/// (the web app) — see `PasskeyService`.
+/// Lists registered passkeys and creates new ones (Face ID, via `PasskeyAuthService`) —
+/// see `PasskeyService`.
 struct PasskeysView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: PasskeysViewModel?
     @State private var renamingPasskey: Passkey?
     @State private var renameText = ""
-    #if FULL_BUILD
     @State private var isPresentingNewPasskeyPrompt = false
     @State private var newPasskeyName = ""
-    #endif
 
     var body: some View {
         ZStack {
@@ -27,7 +24,6 @@ struct PasskeysView: View {
         }
         .navigationTitle("Passkeys")
         .navigationBarTitleDisplayMode(.inline)
-        #if FULL_BUILD
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -45,7 +41,6 @@ struct PasskeysView: View {
                 Task { await viewModel?.createPasskey(name: newPasskeyName) }
             }
         }
-        #endif
         .alert("Renommer la passkey", isPresented: Binding(
             get: { renamingPasskey != nil },
             set: { if !$0 { renamingPasskey = nil } }
@@ -71,15 +66,9 @@ struct PasskeysView: View {
     private func content(_ viewModel: PasskeysViewModel) -> some View {
         List {
             Section {
-                #if FULL_BUILD
                 Text("Créez une passkey avec Face ID depuis le bouton « + », ou gérez celles créées depuis l'interface web (Réglages → Sécurité).")
                     .font(.caption)
                     .foregroundStyle(AppTheme.textTertiary)
-                #else
-                Text("Les passkeys se créent depuis l'interface web (Réglages → Sécurité). Cet écran permet de les consulter, les renommer ou les révoquer depuis votre appareil.")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textTertiary)
-                #endif
             }
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)

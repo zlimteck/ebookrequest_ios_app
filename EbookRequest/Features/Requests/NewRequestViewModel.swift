@@ -2,13 +2,14 @@ import Foundation
 import Observation
 
 enum SearchSource: String, CaseIterable, Identifiable, Sendable {
-    case googleBooks, valentine, fourtoutici
+    case googleBooks, valentine, fourtoutici, manual
     var id: String { rawValue }
     var displayName: String {
         switch self {
         case .googleBooks: return "Google Books"
         case .valentine: return "Valentine"
         case .fourtoutici: return "Fourtoutici"
+        case .manual: return "Manuel"
         }
     }
 }
@@ -69,6 +70,19 @@ final class NewRequestViewModel {
     var isDirectSearchAvailable = false
     var isValentineAvailable = false
     var isFourtouticiAvailable = false
+    var isManualModeAvailable = false
+
+    // Manual entry mode — every field filled by hand, no Google Books result required.
+    var manualTitle = ""
+    var manualAuthor = ""
+    var manualLink = ""
+    var manualDescription = ""
+    var manualPublishedDate = ""
+    var manualThumbnail: String?
+    var manualPageCount: Int?
+    var isFetchingManualMetadata = false
+    var manualMetadataResults: [GoogleBookResult] = []
+    var manualMetadataError: String?
 
     // Direct-search results
     var valentineTitleResults: [ValentineTitleResult] = []
@@ -101,16 +115,22 @@ final class NewRequestViewModel {
     var shelfTargetUsers: [CalibreShelfTargetUser] = []
     var extraShelfSelections: [String: Set<String>] = [:]
 
+    // Admin-only: submit this request on behalf of another user.
+    var adminUsers: [AdminUser] = []
+    var adminTargetUserId: String?
+
     private let booksSearchService: BooksSearchService
     private let requestsService: RequestsService
     private let directSearchService: DirectSearchService
     private let calibreService: CalibreService
+    private let adminUsersService: AdminUsersService
 
     init(client: APIClient, initialQuery: String = "", isAdmin: Bool = false) {
         self.booksSearchService = BooksSearchService(client: client)
         self.requestsService = RequestsService(client: client)
         self.directSearchService = DirectSearchService(client: client)
         self.calibreService = CalibreService(client: client)
+        self.adminUsersService = AdminUsersService(client: client)
         self.isAdmin = isAdmin
         self.query = initialQuery
     }
@@ -119,16 +139,21 @@ final class NewRequestViewModel {
         async let direct = directSearchService.directSearchEnabled()
         async let valentine = directSearchService.valentineSourceEnabled()
         async let fourtoutici = directSearchService.fourtouticiSourceEnabled()
+        async let manual = directSearchService.manualModeEnabled()
         async let calibre = calibreService.config()
         isDirectSearchAvailable = (try? await direct) ?? false
         isValentineAvailable = (try? await valentine) ?? false
         isFourtouticiAvailable = (try? await fourtoutici) ?? false
+        isManualModeAvailable = (try? await manual) ?? true
         if let config = try? await calibre, config.enabled {
             calibreEnabled = true
             calibreShelves = config.shelves
         }
         if isAdmin {
-            shelfTargetUsers = (try? await requestsService.calibreShelfTargets()) ?? []
+            async let targets = requestsService.calibreShelfTargets()
+            async let users = adminUsersService.list()
+            shelfTargetUsers = (try? await targets) ?? []
+            adminUsers = (try? await users) ?? []
         }
     }
 
@@ -154,8 +179,11 @@ final class NewRequestViewModel {
         selectedShelves.isEmpty ? nil : Array(selectedShelves)
     }
 
-    var hasShelfSelection: Bool {
-        !selectedShelves.isEmpty || extraShelfSelections.values.contains { !$0.isEmpty }
+    /// Whether anything in the "Options avancées" sheet (shelves, extra-user pushes, or the
+    /// admin "submit on behalf of" picker) is currently set — drives the toolbar button's
+    /// filled/outline icon state.
+    var hasAdvancedOptionsSelection: Bool {
+        !selectedShelves.isEmpty || extraShelfSelections.values.contains { !$0.isEmpty } || adminTargetUserId != nil
     }
 
     private var extraShelfTargetsPayload: [ExtraShelfTarget]? {
@@ -200,6 +228,8 @@ final class NewRequestViewModel {
                 }
             case .fourtoutici:
                 fourtouticiResults = try await directSearchService.searchFourtoutici(trimmed)
+            case .manual:
+                break // No search — the manual form is filled by hand, see `fetchManualMetadata()`.
             }
         } catch let error as APIError {
             searchError = error.errorDescription
@@ -266,7 +296,8 @@ final class NewRequestViewModel {
         do {
             let result = try await directSearchService.directDownload(
                 source: source, title: title, author: author, category: category,
-                selectedShelves: shelfSelectionPayload, extraShelfTargets: extraShelfTargetsPayload
+                selectedShelves: shelfSelectionPayload, extraShelfTargets: extraShelfTargetsPayload,
+                targetUserId: adminTargetUserId
             )
             if result.success {
                 directDownloadState = .succeeded(result.request.title)
@@ -319,7 +350,93 @@ final class NewRequestViewModel {
             format: format,
             category: category,
             selectedShelves: shelfSelectionPayload,
-            extraShelfTargets: extraShelfTargetsPayload
+            extraShelfTargets: extraShelfTargetsPayload,
+            targetUserId: adminTargetUserId
+        )
+
+        do {
+            try await requestsService.create(payload)
+            return true
+        } catch let error as APIError {
+            submitError = error.errorDescription
+            return false
+        } catch {
+            submitError = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: Manual entry mode
+
+    /// Looks up the current title/author on Google Books, so the rest of the manual form
+    /// (description, cover, page count, release date) can be filled from a real match instead
+    /// of typed by hand — reuses the exact same search already used by the Google Books source.
+    func fetchManualMetadata() async {
+        let title = manualTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let author = manualAuthor.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, !author.isEmpty else { return }
+        isFetchingManualMetadata = true
+        manualMetadataError = nil
+        manualMetadataResults = []
+        defer { isFetchingManualMetadata = false }
+        do {
+            let results = try await booksSearchService.search(query: title, author: author)
+            manualMetadataResults = results
+            if results.isEmpty {
+                manualMetadataError = "Aucun résultat trouvé."
+            }
+        } catch let error as APIError {
+            manualMetadataError = error.errorDescription
+        } catch {
+            manualMetadataError = error.localizedDescription
+        }
+    }
+
+    func applyManualMetadata(_ book: GoogleBookResult) {
+        let info = book.volumeInfo
+        manualTitle = info.title
+        if !book.authorsText.isEmpty { manualAuthor = book.authorsText }
+        if let link = info.previewLink ?? info.infoLink { manualLink = link }
+        if let description = info.description { manualDescription = description }
+        if let publishedDate = info.publishedDate { manualPublishedDate = publishedDate }
+        manualThumbnail = info.imageLinks?.thumbnail
+        manualPageCount = info.pageCount
+        manualMetadataResults = []
+    }
+
+    private func isValidHTTPLink(_ text: String) -> Bool {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        return url.scheme == "http" || url.scheme == "https"
+    }
+
+    var canSubmitManual: Bool {
+        !manualTitle.trimmingCharacters(in: .whitespaces).isEmpty
+            && !manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty
+            && isValidHTTPLink(manualLink)
+            && !isSubmitting
+    }
+
+    func submitManual() async -> Bool {
+        guard canSubmitManual else { return false }
+        isSubmitting = true
+        submitError = nil
+        defer { isSubmitting = false }
+
+        let description = manualDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        let publishedDate = manualPublishedDate.trimmingCharacters(in: .whitespacesAndNewlines)
+        let payload = NewRequestPayload(
+            title: manualTitle.trimmingCharacters(in: .whitespaces),
+            author: manualAuthor.trimmingCharacters(in: .whitespaces),
+            link: manualLink.trimmingCharacters(in: .whitespacesAndNewlines),
+            thumbnail: manualThumbnail,
+            description: description.isEmpty ? nil : description,
+            pageCount: manualPageCount,
+            publishedDate: publishedDate.isEmpty ? nil : publishedDate,
+            format: format,
+            category: category,
+            selectedShelves: shelfSelectionPayload,
+            extraShelfTargets: extraShelfTargetsPayload,
+            targetUserId: adminTargetUserId
         )
 
         do {

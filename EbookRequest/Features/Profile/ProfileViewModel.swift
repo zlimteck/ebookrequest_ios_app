@@ -40,7 +40,7 @@ final class ProfileViewModel {
     }
 
     /// Feeds the home screen widget — call once `stats` and `currentlyReading` are both
-    /// settled. No-op on the Lite build (no App Group, so nothing ever reads this back).
+    /// settled.
     func updateWidgetSnapshot() {
         let reading = currentlyReading.map {
             WidgetSnapshot.CurrentlyReading(title: $0.title, author: $0.author, progress: $0.readingProgress)

@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import EbookRequest
+@testable import EbookRequest_Full
 
 /// Routes every request through a stub handler instead of hitting the network.
 final class MockURLProtocol: URLProtocol {

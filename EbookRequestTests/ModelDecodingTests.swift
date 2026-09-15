@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import EbookRequest
+@testable import EbookRequest_Full
 
 struct ModelDecodingTests {
     private func fixtureData(_ name: String) throws -> Data {
@@ -28,14 +28,16 @@ struct ModelDecodingTests {
         let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
         let user = User(
             id: "1", username: "alice", email: nil, role: .user, emailVerified: nil, kindleEmail: nil,
-            avatar: "data:image/png;base64,\(pngBase64)", createdAt: nil, updatedAt: nil, twoFactor: nil
+            avatar: "data:image/png;base64,\(pngBase64)", createdAt: nil, updatedAt: nil, twoFactor: nil,
+            notificationPreferences: nil
         )
         let data = try #require(user.avatarImageData)
         #expect(Data(base64Encoded: pngBase64) == data)
 
         let noAvatar = User(
             id: "1", username: "alice", email: nil, role: .user, emailVerified: nil, kindleEmail: nil,
-            avatar: nil, createdAt: nil, updatedAt: nil, twoFactor: nil
+            avatar: nil, createdAt: nil, updatedAt: nil, twoFactor: nil,
+            notificationPreferences: nil
         )
         #expect(noAvatar.avatarImageData == nil)
     }

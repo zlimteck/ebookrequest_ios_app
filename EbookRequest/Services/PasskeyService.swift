@@ -1,10 +1,9 @@
 import Foundation
 
-/// Registration (`registerOptions`/`registerVerify`) only actually works in the "Full" build
-/// (needs the Associated Domains entitlement — see `PasskeyAuthService`); the lite build can
-/// still call these methods, they'll just fail at the OS level with no entitlement to back
-/// them. Login (`authenticate-options`/`authenticate-verify`) is handled separately by
-/// `PasskeyLoginService`, since it must work before the app has an access token at all.
+/// Registration (`registerOptions`/`registerVerify`) needs the Associated Domains entitlement
+/// (see `PasskeyAuthService`). Login (`authenticate-options`/`authenticate-verify`) is handled
+/// separately by `PasskeyLoginService`, since it must work before the app has an access token
+/// at all.
 struct PasskeyService {
     let client: APIClient
 

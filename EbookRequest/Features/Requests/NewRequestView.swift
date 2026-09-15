@@ -5,7 +5,7 @@ struct NewRequestView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: NewRequestViewModel?
     @State private var isPresentingScanner = false
-    @State private var isPresentingShelfPicker = false
+    @State private var isPresentingOptionsSheet = false
     @State private var pendingDirectDownload: PendingDirectDownload?
     @State private var pendingAvailabilityMessage: String?
     @State private var pendingDuplicateWarning: String?
@@ -50,11 +50,15 @@ struct NewRequestView: View {
 
             Group {
                 if let viewModel {
-                    switch viewModel.step {
-                    case .search:
-                        searchStep(viewModel)
-                    case .form:
-                        formStep(viewModel)
+                    if viewModel.source == .manual {
+                        manualStep(viewModel)
+                    } else {
+                        switch viewModel.step {
+                        case .search:
+                            searchStep(viewModel)
+                        case .form:
+                            formStep(viewModel)
+                        }
                     }
                 } else {
                     ProgressView().tint(AppTheme.brand)
@@ -76,9 +80,9 @@ struct NewRequestView: View {
             if let viewModel, viewModel.calibreEnabled || viewModel.isAdmin {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        isPresentingShelfPicker = true
+                        isPresentingOptionsSheet = true
                     } label: {
-                        Image(systemName: viewModel.hasShelfSelection ? "books.vertical.fill" : "books.vertical")
+                        Image(systemName: viewModel.hasAdvancedOptionsSelection ? "gearshape.fill" : "gearshape")
                     }
                 }
             }
@@ -103,10 +107,10 @@ struct NewRequestView: View {
                 Task { await viewModel?.search() }
             }
         }
-        .sheet(isPresented: $isPresentingShelfPicker) {
+        .sheet(isPresented: $isPresentingOptionsSheet) {
             if let viewModel {
                 NavigationStack {
-                    shelfPickerSheet(viewModel)
+                    advancedOptionsSheet(viewModel)
                 }
             }
         }
@@ -186,6 +190,8 @@ struct NewRequestView: View {
                     ForEach(viewModel.fourtouticiResults) { result in
                         fourtouticiRow(result)
                     }
+                case .manual:
+                    EmptyView() // Never reached — `body` routes `.manual` to `manualStep` directly.
                 }
             }
             .listStyle(.plain)
@@ -218,18 +224,39 @@ struct NewRequestView: View {
         }
     }
 
-    // MARK: Calibre-Web shelf selection
+    // MARK: Advanced options (Calibre-Web shelves, admin target user)
     //
     // A dedicated sheet (opened from the toolbar) rather than sections inline in every result
     // list — those sections, always expanded, competed for space with the actual results and
     // even overlapped the "no results" empty state. One button, available in every search mode
-    // and in the review form, applies to whichever download/request gets confirmed next.
+    // and in the review form, applies to whichever download/request gets confirmed next. Named
+    // generically ("Options avancées", gearshape icon) rather than after shelves specifically
+    // since it now also hosts the admin-only "submit on behalf of" picker.
 
-    private func shelfPickerSheet(_ viewModel: NewRequestViewModel) -> some View {
+    private func advancedOptionsSheet(_ viewModel: NewRequestViewModel) -> some View {
         ZStack {
             DashboardBackground()
 
             Form {
+                if viewModel.isAdmin && !viewModel.adminUsers.isEmpty {
+                    Section {
+                        Picker("Pour le compte de", selection: Binding(
+                            get: { viewModel.adminTargetUserId },
+                            set: { viewModel.adminTargetUserId = $0 }
+                        )) {
+                            Text("Moi-même").tag(String?.none)
+                            ForEach(viewModel.adminUsers) { user in
+                                Text(user.username).tag(String?.some(user.id))
+                            }
+                        }
+                    } header: {
+                        Text("Demande")
+                    } footer: {
+                        Text("S'applique à la demande créée ensuite, quel que soit le mode de recherche.")
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
+
                 if viewModel.calibreEnabled && !viewModel.calibreShelves.isEmpty {
                     Section {
                         ForEach(viewModel.calibreShelves) { shelf in
@@ -269,7 +296,7 @@ struct NewRequestView: View {
                     .listRowBackground(AppTheme.cardFill)
                 }
 
-                if !viewModel.calibreEnabled && viewModel.shelfTargetUsers.isEmpty {
+                if !viewModel.calibreEnabled && viewModel.shelfTargetUsers.isEmpty && viewModel.adminUsers.isEmpty {
                     Section {
                         Text("Rien à configurer ici pour l'instant.")
                             .foregroundStyle(AppTheme.textSecondary)
@@ -279,11 +306,11 @@ struct NewRequestView: View {
             }
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Étagères")
+        .navigationTitle("Options avancées")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("OK") { isPresentingShelfPicker = false }
+                Button("OK") { isPresentingOptionsSheet = false }
             }
         }
     }
@@ -297,6 +324,7 @@ struct NewRequestView: View {
             case .author, .series: return viewModel.valentineMatches.isEmpty
             }
         case .fourtoutici: return viewModel.fourtouticiResults.isEmpty
+        case .manual: return false
         }
     }
 
@@ -315,6 +343,7 @@ struct NewRequestView: View {
             case .series: return "Nom de la série"
             }
         case .fourtoutici: return "Titre du livre"
+        case .manual: return ""
         }
     }
 
@@ -334,6 +363,9 @@ struct NewRequestView: View {
                 if viewModel.isFourtouticiAvailable {
                     Text(SearchSource.fourtoutici.displayName).tag(SearchSource.fourtoutici)
                 }
+                if viewModel.isManualModeAvailable {
+                    Text(SearchSource.manual.displayName).tag(SearchSource.manual)
+                }
             }
 
             switch viewModel.source {
@@ -349,7 +381,7 @@ struct NewRequestView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
-            case .fourtoutici:
+            case .fourtoutici, .manual:
                 EmptyView()
             }
         } label: {
@@ -586,6 +618,125 @@ struct NewRequestView: View {
                 }
                 .listRowBackground(AppTheme.cardFill)
             }
+        }
+        .scrollContentBackground(.hidden)
+    }
+
+    // MARK: Manual entry
+
+    @ViewBuilder
+    private func manualStep(_ viewModel: NewRequestViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+        Form {
+            Section("Livre") {
+                TextField("Titre", text: $viewModel.manualTitle)
+                TextField("Auteur", text: $viewModel.manualAuthor)
+
+                if !viewModel.manualTitle.trimmingCharacters(in: .whitespaces).isEmpty
+                    && !viewModel.manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button {
+                        Task { await viewModel.fetchManualMetadata() }
+                    } label: {
+                        if viewModel.isFetchingManualMetadata {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else {
+                            Label("Récupérer les métadonnées", systemImage: "sparkle.magnifyingglass")
+                        }
+                    }
+                    .disabled(viewModel.isFetchingManualMetadata)
+                }
+            }
+            .listRowBackground(AppTheme.cardFill)
+
+            if let error = viewModel.manualMetadataError {
+                Section {
+                    Text(error).foregroundStyle(AppTheme.statusOrange)
+                }
+                .listRowBackground(AppTheme.cardFill)
+            }
+
+            if !viewModel.manualMetadataResults.isEmpty {
+                Section("Résultats") {
+                    ForEach(viewModel.manualMetadataResults) { book in
+                        Button {
+                            viewModel.applyManualMetadata(book)
+                        } label: {
+                            HStack(spacing: 12) {
+                                AsyncImage(url: book.volumeInfo.imageLinks?.thumbnail?.secureImageURL) { phase in
+                                    if let image = phase.image {
+                                        image.resizable().aspectRatio(contentMode: .fill)
+                                    } else {
+                                        Image(systemName: "book.closed").foregroundStyle(AppTheme.textTertiary)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    }
+                                }
+                                .frame(width: 40, height: 56)
+                                .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 6))
+                                .clipShape(.rect(cornerRadius: 6))
+
+                                VStack(alignment: .leading) {
+                                    Text(book.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary)
+                                    Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .listRowBackground(AppTheme.cardFill)
+            }
+
+            Section("Détails") {
+                TextField("Lien (Amazon, Fnac…)", text: $viewModel.manualLink)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Date de sortie (ex : 2024 ou 15/06/2024)", text: $viewModel.manualPublishedDate)
+                TextField("Description", text: $viewModel.manualDescription, axis: .vertical)
+                    .lineLimit(3...6)
+            }
+            .listRowBackground(AppTheme.cardFill)
+
+            Section("Préférences") {
+                Picker("Format", selection: $viewModel.format) {
+                    ForEach(RequestFormat.allCases) { format in
+                        Text(format.displayName).tag(format)
+                    }
+                }
+                Picker("Catégorie", selection: $viewModel.category) {
+                    ForEach(RequestCategory.allCases.filter { $0 != .unspecified }) { category in
+                        Text(category.displayName).tag(category)
+                    }
+                }
+            }
+            .listRowBackground(AppTheme.cardFill)
+
+            if let submitError = viewModel.submitError {
+                Section {
+                    Text(submitError).foregroundStyle(AppTheme.statusRed)
+                }
+                .listRowBackground(AppTheme.cardFill)
+            }
+
+            Section {
+                Button {
+                    Task {
+                        if await viewModel.submitManual() {
+                            onCreated?()
+                            dismiss()
+                        }
+                    }
+                } label: {
+                    if viewModel.isSubmitting {
+                        ProgressView().tint(.white).frame(maxWidth: .infinity)
+                    } else {
+                        Text("Envoyer la demande").frame(maxWidth: .infinity)
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(!viewModel.canSubmitManual)
+            }
+            .listRowBackground(AppTheme.cardFill)
         }
         .scrollContentBackground(.hidden)
     }

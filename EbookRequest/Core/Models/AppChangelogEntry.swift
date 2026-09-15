@@ -14,6 +14,19 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.3",
+            date: "Septembre 2026",
+            highlights: [
+                "Notifications push en temps réel via les serveurs Apple (si le serveur les prend en charge — sinon l'app continue de vérifier périodiquement en arrière-plan comme avant)",
+                "Deux nouveaux raccourcis Siri qui répondent directement sans ouvrir l'app : « Combien de demandes en attente ? » et « Qu'est-ce que je suis en train de lire ? »",
+                "Nouveau mode de recherche « Manuel » : remplissez titre et auteur puis récupérez automatiquement les métadonnées (couverture, résumé, date…), ou saisissez tout à la main",
+                "Admin : possibilité de créer une demande pour le compte d'un autre utilisateur, depuis la sheet « Options avancées »",
+                "La sheet « Étagères » devient « Options avancées » et regroupe désormais étagères Calibre-Web et compte cible",
+                "Sessions actives : icône dédiée pour les sessions de l'app, plus de point d'interrogation",
+                "Le bouton « Se connecter avec Face ID » ne s'affiche plus que pour les domaines qui le prennent réellement en charge",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.2",
             date: "Septembre 2026",
             highlights: [

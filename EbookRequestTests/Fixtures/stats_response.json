@@ -9,9 +9,12 @@
     "downloaded": 7,
     "completionRate": 67,
     "calibreSynced": 5,
-    "calibreFailed": 0
+    "calibreFailed": 0,
+    "hardcoverSynced": 4,
+    "hardcoverFailed": 1
   },
   "calibreEnabled": false,
+  "hardcoverEnabled": false,
   "user": {
     "username": "alice",
     "avatar": null,

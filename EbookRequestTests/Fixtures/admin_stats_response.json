@@ -3,7 +3,7 @@
   "data": {
     "users": { "total": 42, "active": 10, "new": 3, "withPending": 5 },
     "requests": { "total": 120, "pending": 8, "completed": 100, "cancelled": 10, "reported": 2, "completionRate": 83 },
-    "aiRequests": { "total": 5, "successful": 5, "failed": 0 },
+    "aiRequests": { "total": 5, "successful": 5, "failed": 0, "currentProvider": "claude", "currentModel": "claude-haiku-4-5", "avgResponseTime": 1200, "successRate": 100 },
     "requestsByWeek": [],
     "topUsers": [
       { "username": "alice", "total": 20, "completed": 18 },

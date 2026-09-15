@@ -94,7 +94,7 @@ struct SessionsView: View {
 
     private func sessionRow(_ userSession: UserSession) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: deviceSymbol(for: userSession.os))
+            Image(systemName: deviceSymbol(for: userSession))
                 .font(.title2)
                 .foregroundStyle(AppTheme.brand)
                 .frame(width: 32)
@@ -135,9 +135,17 @@ struct SessionsView: View {
         }
     }
 
-    private func deviceSymbol(for os: String) -> String {
-        switch os {
-        case "iOS": return "iphone"
+    private func deviceSymbol(for userSession: UserSession) -> String {
+        // The server labels this app's own sessions as browser "EbookRequest", os "iOS vX.Y.Z"
+        // (see the server-side UA special-case for the `EbookRequest-iOS/` prefix) — match on
+        // the browser field first so it gets its own icon instead of falling through to the
+        // generic "iOS" case (the `os` string there also carries a version suffix, which
+        // wouldn't match a plain `"iOS"` case anyway).
+        if userSession.browser == "EbookRequest" {
+            return "apps.iphone"
+        }
+        switch userSession.os {
+        case "iOS", "iPadOS": return "iphone"
         case "macOS": return "laptopcomputer"
         case "Android": return "candybarphone"
         case "Windows", "Linux": return "desktopcomputer"

@@ -16,4 +16,7 @@ struct NewRequestPayload: Encodable, Sendable {
     var selectedShelves: [String]?
     /// Admin-only: also push a copy to these other users' shelves.
     var extraShelfTargets: [ExtraShelfTarget]?
+    /// Admin-only: submit this request on behalf of another user instead of the admin's own
+    /// account.
+    var targetUserId: String?
 }

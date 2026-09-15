@@ -7,6 +7,9 @@ struct AppSettingsView: View {
     @Environment(SessionManager.self) private var session
     private var themeManager = ThemeManager.shared
     @State private var serverVersion: String?
+    @State private var easterEggMessage: String?
+    @State private var easterEggSymbol = "sparkles"
+    @State private var easterEggTapCount = 0
 
     var body: some View {
         ZStack {
@@ -19,9 +22,14 @@ struct AppSettingsView: View {
                 }
                 .padding(20)
             }
+
+            if let easterEggMessage {
+                easterEggBubble(easterEggMessage)
+            }
         }
         .navigationTitle("Application")
         .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.impact(weight: .light), trigger: easterEggTapCount)
         .task {
             if serverVersion == nil {
                 serverVersion = try? await AppInfoService(client: session.apiClient).serverVersion()
@@ -156,7 +164,13 @@ struct AppSettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Informations").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
 
-            infoRow("Version de l'app", value: appVersionString)
+            Button {
+                triggerEasterEgg()
+            } label: {
+                infoRow("Version de l'app", value: appVersionString)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             Divider().overlay(AppTheme.cardBorder)
             infoRow("Version du serveur", value: serverVersion ?? "Inconnue")
             Divider().overlay(AppTheme.cardBorder)
@@ -192,5 +206,79 @@ struct AppSettingsView: View {
         let shortVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "\(shortVersion) (\(buildNumber))"
+    }
+
+    // MARK: Easter egg
+    //
+    // Styled like every other floating surface in the app — `.dashboardCard()`'s flat
+    // `cardFill` tint, no material blur — and an SF Symbol rather than an emoji, since nothing
+    // else in the app ever uses raw emoji glyphs in its UI.
+
+    private static let easterEggJokes: [(symbol: String, text: String)] = [
+        ("books.vertical", "Codé avec du café, des onglets Stack Overflow, et un peu trop d'amour."),
+        ("ladybug", "Cette version contient au moins un bug. On ne sait juste pas encore lequel."),
+        ("gearshape.2", "Aucune bibliothèque n'a été maltraitée durant le développement de cette app."),
+        ("sparkles", "Bravo, vous avez trouvé l'easter egg. Il n'y a rien d'autre à débloquer."),
+        ("iphone", "Testé sur au moins un iPhone. Le mien."),
+        ("number", "42. C'est la réponse. La question reste un mystère."),
+        ("party.popper", "Merci d'avoir cliqué. Ça ne sert à rien, mais ça fait plaisir."),
+        ("antenna.radiowaves.left.and.right", "Cette app carbure aux requêtes HTTP et à l'huile de coude."),
+    ]
+
+    /// Ignores taps while a joke is already showing — without this, tapping repeatedly just
+    /// restarted the dismiss timer on every tap and the bubble never stayed up long enough to
+    /// actually read.
+    private func triggerEasterEgg() {
+        guard easterEggMessage == nil else { return }
+
+        let joke = Self.easterEggJokes.randomElement() ?? Self.easterEggJokes[0]
+        easterEggTapCount += 1
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            easterEggMessage = joke.text
+            easterEggSymbol = joke.symbol
+        }
+
+        Task {
+            try? await Task.sleep(for: .seconds(2.8))
+            guard !Task.isCancelled else { return }
+            dismissEasterEgg()
+        }
+    }
+
+    private func dismissEasterEgg() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            easterEggMessage = nil
+        }
+    }
+
+    private func easterEggBubble(_ message: String) -> some View {
+        VStack {
+            Spacer()
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: easterEggSymbol)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 18)
+                Text(message)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .dashboardCard(cornerRadius: 18, padding: 14)
+            // A plain `dashboardCard` sitting directly on top of scrolled content reads as a
+            // stray extra row rather than something floating above the page — the shadow is
+            // what actually separates it visually, since flat `cardFill` alone doesn't.
+            .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 32)
+            .onTapGesture { dismissEasterEgg() }
+        }
+        .ignoresSafeArea(.keyboard)
+        .transition(.asymmetric(
+            insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity),
+            removal: .opacity
+        ))
+        .zIndex(1)
     }
 }

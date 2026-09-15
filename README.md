@@ -14,24 +14,19 @@ Client natif SwiftUI (iOS / iPadOS) pour **EbookRequest**, une plateforme auto-h
 - **Espace admin** : utilisateurs, invitations, connecteurs, logs, demandes, mises à jour
 - **Raccourcis Siri** : création de demande et téléchargement direct à la voix
 - **Rafraîchissement en arrière-plan** (BGTaskScheduler)
-- **Passkey (Face ID)** — connexion et création, disponible uniquement dans le build Full (voir ci-dessous)
+- **Passkey (Face ID)** — connexion et création
+- **Widget d'écran d'accueil** (petit/moyen/grand) — demandes en attente et lecture en cours
 
-## Deux cibles de build
+## Build
 
-Le projet expose deux schemes Xcode qui partagent le même code source :
-
-| Scheme | Bundle ID | Ce qu'il permet |
-|---|---|---|
-| `EbookRequest` | `com.ebookrequest.ios` | Build "Lite" — connexion par token, installable via un compte Apple gratuit (sideload) |
-| `EbookRequest Full` | `com.ebookrequest.ios.full` | Build complet — ajoute la connexion/création de Passkey (Face ID), nécessite un compte Apple Developer payant (Associated Domains) |
-
-Le code spécifique au build Full est isolé derrière `#if FULL_BUILD`, activé uniquement sur la cible `EbookRequestFull` via `SWIFT_ACTIVE_COMPILATION_CONDITIONS`.
+Le projet expose un unique scheme Xcode (`EbookRequest Full`, bundle `com.ebookrequest.ios.full`), plus une extension WidgetKit embarquée. Nécessite un compte Apple Developer payant (Associated Domains pour Passkey, App Group pour le widget) — pas de variante gratuite/sideload, l'app est distribuée exclusivement via TestFlight (test interne).
 
 ## Prérequis
 
 - Xcode 26+ (le projet cible iOS 26.0)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
-- Un serveur EbookRequest accessible (URL + token d'accès, ou passkey pour le build Full)
+- Un compte Apple Developer payant (Associated Domains + App Group)
+- Un serveur EbookRequest accessible (URL + token d'accès, ou passkey)
 
 ## Démarrage
 
@@ -42,7 +37,7 @@ xcodegen generate
 open EbookRequest.xcodeproj
 ```
 
-Choisis le scheme `EbookRequest` ou `EbookRequest Full` selon le build voulu, puis lance sur simulateur ou appareil.
+Lance le scheme `EbookRequest Full` sur simulateur ou appareil.
 
 ## Structure du projet
 
@@ -58,10 +53,7 @@ project.yml            # Source de vérité pour la config Xcode (XcodeGen)
 
 ## Distribution
 
-L'app n'est pas publiée sur l'App Store public — le contenu qu'elle permet de consulter (sources tierces citées plus haut) n'est pas destiné à une revue Apple classique. Distribution actuelle :
-
-- **Build Lite** : IPA signée et partagée manuellement, sideload avec un compte Apple gratuit
-- **Build Full** : distribution via **TestFlight en test interne** (pas de revue Apple sur ce canal), réservé aux membres explicitement ajoutés à l'équipe App Store Connect
+L'app n'est pas publiée sur l'App Store public — le contenu qu'elle permet de consulter (sources tierces citées plus haut) n'est pas destiné à une revue Apple classique. Distribution via **TestFlight en test interne** uniquement (pas de revue Apple sur ce canal), réservée aux membres explicitement ajoutés à l'équipe App Store Connect.
 
 ## Licence
 

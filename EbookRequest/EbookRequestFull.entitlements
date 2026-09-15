@@ -15,5 +15,7 @@
 	<array>
 		<string>$(AppIdentifierPrefix)com.ebookrequest.ios.full</string>
 	</array>
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>

@@ -45,6 +45,13 @@ struct DirectSearchService {
         return response.enabled
     }
 
+    /// Whether the "Manuel" entry mode (fill every field by hand, no Google Books lookup
+    /// required) is available. Server defaults to enabled — see `manual-mode-status`.
+    func manualModeEnabled() async throws -> Bool {
+        let response: StatusResponse = try await client.send(APIEndpoint(path: "/api/requests/manual-mode-status"))
+        return response.enabled
+    }
+
     func searchValentineTitles(_ query: String) async throws -> [ValentineTitleResult] {
         let endpoint = APIEndpoint(
             path: "/api/requests/direct-search",
@@ -101,7 +108,8 @@ struct DirectSearchService {
         author: String,
         category: RequestCategory,
         selectedShelves: [String]? = nil,
-        extraShelfTargets: [ExtraShelfTarget]? = nil
+        extraShelfTargets: [ExtraShelfTarget]? = nil,
+        targetUserId: String? = nil
     ) async throws -> DirectDownloadResult {
         struct Payload: Encodable {
             let source: String?
@@ -112,6 +120,7 @@ struct DirectSearchService {
             let category: RequestCategory
             var selectedShelves: [String]?
             var extraShelfTargets: [ExtraShelfTarget]?
+            var targetUserId: String?
         }
         var payload: Payload
         switch source {
@@ -122,6 +131,7 @@ struct DirectSearchService {
         }
         payload.selectedShelves = selectedShelves
         payload.extraShelfTargets = extraShelfTargets
+        payload.targetUserId = targetUserId
         let endpoint = try APIEndpoint.json("/api/requests/direct-download", method: .post, body: payload, encoder: await client.jsonEncoder)
         return try await client.send(endpoint)
     }

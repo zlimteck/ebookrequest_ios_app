@@ -1,8 +1,6 @@
 import Foundation
 import Observation
-#if FULL_BUILD
 import AuthenticationServices
-#endif
 
 @MainActor
 @Observable
@@ -20,6 +18,15 @@ final class ServerSetupViewModel {
 
     var canSubmit: Bool {
         normalizedURL != nil && !accessToken.trimmingCharacters(in: .whitespaces).isEmpty && !isConnecting
+    }
+
+    /// Whether the currently-entered server URL is one of the domains this build actually has
+    /// an Associated Domains entitlement for — see `PasskeyAllowedDomains`. Drives whether the
+    /// "Se connecter avec Face ID" button even shows, since attempting it for an unlisted
+    /// domain fails at the OS level (iOS can't verify the webcredentials association).
+    var isPasskeyAvailableForCurrentServer: Bool {
+        guard let url = normalizedURL else { return false }
+        return PasskeyAllowedDomains.relyingPartyIdentifier(for: url) != nil
     }
 
     private var normalizedURL: URL? {
@@ -52,10 +59,8 @@ final class ServerSetupViewModel {
         }
     }
 
-    #if FULL_BUILD
-    /// Only meaningfully works in the "Full" build (Associated Domains entitlement) — see
-    /// `PasskeyAuthService`. Reuses `session.connect` once a usable token comes back, so the
-    /// rest of the app never needs to know a login happened via passkey vs. a pasted token.
+    /// Reuses `session.connect` once a usable token comes back, so the rest of the app never
+    /// needs to know a login happened via passkey vs. a pasted token.
     func loginWithPasskey() async {
         guard let url = normalizedURL else {
             errorMessage = "Adresse du serveur invalide."
@@ -101,5 +106,4 @@ final class ServerSetupViewModel {
             errorMessage = error.localizedDescription
         }
     }
-    #endif
 }

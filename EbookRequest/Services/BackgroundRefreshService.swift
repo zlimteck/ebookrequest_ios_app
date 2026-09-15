@@ -6,11 +6,12 @@ import Foundation
 @preconcurrency import BackgroundTasks
 import UserNotifications
 
-/// Pseudo-push via periodic background refresh — there's no APNs integration (that needs a
-/// paid Apple Developer account, which would break sideloading the IPA for members without
-/// one), so this is the closest approximation reachable on a free account: iOS itself decides
-/// when to actually run this (rarely more often than every 15-30 min, sometimes much less,
-/// and never while force-quit), so it's best-effort, not real-time.
+/// Pseudo-push via periodic background refresh — kept as a fallback alongside real APNs (see
+/// `SessionManager.requestPushAuthorizationIfNeeded()`/`PushService`) for self-hosted server
+/// instances that never configure `APNS_KEY_P8`, which simply won't deliver any native push
+/// regardless of what's enabled client-side. iOS itself decides when to actually run this
+/// (rarely more often than every 15-30 min, sometimes much less, and never while force-quit),
+/// so it's best-effort, not real-time — real push is preferred whenever the server supports it.
 enum BackgroundRefreshService {
     static let taskIdentifier = "com.ebookrequest.ios.refresh"
     private static let lastUnseenIDsDefaultsKey = "backgroundRefreshLastUnseenIDs"

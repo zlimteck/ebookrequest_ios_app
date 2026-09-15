@@ -1,15 +1,21 @@
 import SwiftUI
 import UIKit
 
+/// The four modal screens `ProfileView` can present — a single `Identifiable` case instead of
+/// one `@State private var isPresentingX: Bool` per screen, so only one can ever be presented
+/// at a time by construction (as opposed to four independent `.sheet(isPresented:)` modifiers
+/// on the same view, which can misbehave if two ever flipped to `true` together).
+private enum ProfileSheet: Identifiable {
+    case settings, admin, search, chatbot
+    var id: Self { self }
+}
+
 /// Profile / home dashboard — pilot screen for the new dark dashboard design
 /// (fixed dark gradient, floating cards, brand-purple accents).
 struct ProfileView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: ProfileViewModel?
-    @State private var isPresentingSettings = false
-    @State private var isPresentingAdmin = false
-    @State private var isPresentingSearch = false
-    @State private var isPresentingChatbot = false
+    @State private var activeSheet: ProfileSheet?
 
     var body: some View {
         ZStack {
@@ -59,7 +65,7 @@ struct ProfileView: View {
             if session.currentUser?.isAdmin == true {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        isPresentingAdmin = true
+                        activeSheet = .admin
                     } label: {
                         Image(systemName: "shield.lefthalf.filled")
                     }
@@ -68,44 +74,34 @@ struct ProfileView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    isPresentingSettings = true
+                    activeSheet = .settings
                 } label: {
                     Image(systemName: "gearshape.fill")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    isPresentingSearch = true
+                    activeSheet = .search
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    isPresentingChatbot = true
+                    activeSheet = .chatbot
                 } label: {
                     Image(systemName: "sparkles")
                 }
             }
         }
-        .sheet(isPresented: $isPresentingSettings) {
+        .sheet(item: $activeSheet) { sheet in
             NavigationStack {
-                SettingsView()
-            }
-        }
-        .sheet(isPresented: $isPresentingAdmin) {
-            NavigationStack {
-                AdminHomeView()
-            }
-        }
-        .sheet(isPresented: $isPresentingSearch) {
-            NavigationStack {
-                GlobalSearchView()
-            }
-        }
-        .sheet(isPresented: $isPresentingChatbot) {
-            NavigationStack {
-                ChatbotView()
+                switch sheet {
+                case .settings: SettingsView()
+                case .admin: AdminHomeView()
+                case .search: GlobalSearchView()
+                case .chatbot: ChatbotView()
+                }
             }
         }
         .task {

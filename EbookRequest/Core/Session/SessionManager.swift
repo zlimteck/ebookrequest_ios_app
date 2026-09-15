@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import UserNotifications
+import UIKit
 
 @MainActor
 @Observable
@@ -19,6 +21,9 @@ final class SessionManager {
     private let authService: AuthService
     private let userService: UserService
     private let notificationsService: NotificationsService
+    private let pushService: PushService
+    private static let apnsDeviceTokenDefaultsKey = "apnsDeviceTokenHex"
+    private var apnsTokenObserver: NSObjectProtocol?
 
     var currentUser: User? {
         if case .connected(let user) = state { return user }
@@ -31,12 +36,68 @@ final class SessionManager {
         self.authService = AuthService(client: apiClient)
         self.userService = UserService(client: apiClient)
         self.notificationsService = NotificationsService(client: apiClient)
+        self.pushService = PushService(client: apiClient)
 
         Task { [weak self] in
             await apiClient.setUnauthorizedHandler { [weak self] in
                 Task { @MainActor [weak self] in self?.handleUnauthorized() }
             }
         }
+
+        apnsTokenObserver = NotificationCenter.default.addObserver(
+            forName: .apnsDeviceTokenReceived, object: nil, queue: .main
+        ) { [weak self] notification in
+            guard let tokenHex = notification.object as? String else { return }
+            Task { @MainActor [weak self] in await self?.registerDeviceToken(tokenHex) }
+        }
+    }
+
+    // MARK: Push notifications (APNs)
+    //
+    // The device token itself is delivered to `AppDelegate` (see `.apnsDeviceTokenReceived`)
+    // since that's the only place iOS hands it to — `SessionManager` owns the authenticated
+    // `APIClient` needed to actually register it with the server, so it bridges the two.
+
+    /// Requests notification authorization if not already decided, then asks iOS for a device
+    /// token — called after a successful login/session-restore when push is enabled, and from
+    /// the Settings toggle when the user turns it on.
+    ///
+    /// Checks the server's `/api/push/apns-status` first: most self-hosted instances won't have
+    /// `APNS_KEY_P8` configured (it's a private key tied to this app's one Apple Developer
+    /// account, not something every self-hoster can generate independently the way a VAPID
+    /// keypair is — see the memory on this). Without this check, every user on every instance
+    /// would get the system permission prompt for a feature that, for most of them, can never
+    /// actually deliver anything — treats any failure to check (older server, network hiccup)
+    /// as "not configured" rather than risk prompting when unsure.
+    func requestPushAuthorizationIfNeeded() async {
+        guard (try? await pushService.isServerConfigured()) == true else { return }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .notDetermined:
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            guard granted else { return }
+        case .authorized, .provisional:
+            break
+        default:
+            return
+        }
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    /// Unregisters the current device's token server-side — called when the user turns the
+    /// Settings toggle off. The token itself is kept in `UserDefaults` (it doesn't change per
+    /// login) so it can be re-registered without waiting on a fresh APNs round-trip.
+    func disableRemotePush() async {
+        guard let tokenHex = UserDefaults.standard.string(forKey: Self.apnsDeviceTokenDefaultsKey) else { return }
+        try? await pushService.unregister(deviceToken: tokenHex)
+    }
+
+    private func registerDeviceToken(_ tokenHex: String) async {
+        UserDefaults.standard.set(tokenHex, forKey: Self.apnsDeviceTokenDefaultsKey)
+        guard case .connected = state else { return }
+        try? await pushService.register(deviceToken: tokenHex)
     }
 
     /// Attempts to restore a previously saved session on launch.
@@ -50,6 +111,9 @@ final class SessionManager {
             let user = try await authService.checkToken()
             state = .connected(user)
             await refreshUnseenNotificationsCount()
+            if user.notificationPreferences?.push.enabled != false {
+                await requestPushAuthorizationIfNeeded()
+            }
         } catch {
             state = .disconnected
             try? credentialsStore.clear()
@@ -67,6 +131,9 @@ final class SessionManager {
             try credentialsStore.save(ServerCredentials(serverURL: serverURL, accessToken: accessToken))
             state = .connected(user)
             await refreshUnseenNotificationsCount()
+            if user.notificationPreferences?.push.enabled != false {
+                await requestPushAuthorizationIfNeeded()
+            }
             return user
         } catch {
             await apiClient.clearConfiguration()
@@ -82,6 +149,10 @@ final class SessionManager {
     }
 
     func logout() async {
+        // Unregister the device token while the access token is still valid — once
+        // `clearConfiguration()` runs below, the server would reject the request as
+        // unauthorized and this device would keep receiving push meant for a logged-out user.
+        await disableRemotePush()
         try? credentialsStore.clear()
         await apiClient.clearConfiguration()
         state = .disconnected

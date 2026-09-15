@@ -1,7 +1,6 @@
 import SwiftUI
 import PhotosUI
 import UIKit
-import UserNotifications
 
 struct SettingsView: View {
     @Environment(SessionManager.self) private var session
@@ -492,13 +491,14 @@ struct SettingsView: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .onChange(of: viewModel.notificationPreferences.push.enabled) { _, isEnabled in
                     if isEnabled {
-                        Task { await requestLocalNotificationPermissionIfNeeded() }
+                        Task { await session.requestPushAuthorizationIfNeeded() }
                         BackgroundRefreshService.scheduleNext()
                     } else {
+                        Task { await session.disableRemotePush() }
                         BackgroundRefreshService.cancelScheduled()
                     }
                 }
-            Text("Pas de push en temps réel (nécessiterait un compte développeur payant). L'app vérifie périodiquement en arrière-plan et notifie localement si besoin.")
+            Text("Notifications en temps réel si le serveur les prend en charge ; sinon l'app vérifie périodiquement en arrière-plan et notifie localement.")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
 
@@ -636,13 +636,6 @@ struct SettingsView: View {
             .buttonStyle(.plain)
         }
         .dashboardCard()
-    }
-
-    private func requestLocalNotificationPermissionIfNeeded() async {
-        let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .notDetermined else { return }
-        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
     }
 
     private func disable2FA() async {

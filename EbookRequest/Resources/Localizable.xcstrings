@@ -107,9 +107,6 @@
     "Administrateur" : {
 
     },
-    "Administration" : {
-
-    },
     "Ajoutée le %@" : {
 
     },
@@ -177,6 +174,9 @@
 
     },
     "Découvrir les étagères existantes sur le serveur" : {
+
+    },
+    "Demande" : {
 
     },
     "Demandé par %@" : {
@@ -308,9 +308,6 @@
     "Les livres depuis vos demandes complétées sont ajoutés automatiquement, ou ajoutez-en un avec le bouton +." : {
 
     },
-    "Les passkeys se créent depuis l'interface web (Réglages → Sécurité). Cet écran permet de les consulter, les renommer ou les révoquer depuis votre appareil." : {
-
-    },
     "Lire" : {
 
     },
@@ -318,6 +315,9 @@
 
     },
     "Luminosité" : {
+
+    },
+    "Moi-même" : {
 
     },
     "Mot de passe" : {
@@ -330,6 +330,9 @@
 
     },
     "Notifications email (admin)" : {
+
+    },
+    "Notifications en temps réel si le serveur les prend en charge ; sinon l'app vérifie périodiquement en arrière-plan et notifie localement." : {
 
     },
     "Nouveau code" : {
@@ -356,16 +359,10 @@
     "par statut" : {
 
     },
-    "Pas de push en temps réel (nécessiterait un compte développeur payant). L'app vérifie périodiquement en arrière-plan et notifie localement si besoin." : {
-
-    },
     "Passkeys" : {
 
     },
     "Pourquoi ce livre ?" : {
-
-    },
-    "Pousser aussi vers d'autres utilisateurs" : {
 
     },
     "Pré-version" : {
@@ -412,6 +409,9 @@
 
     },
     "Rien à configurer ici pour l'instant." : {
+
+    },
+    "S'applique à la demande créée ensuite, quel que soit le mode de recherche." : {
 
     },
     "Santé des services" : {
