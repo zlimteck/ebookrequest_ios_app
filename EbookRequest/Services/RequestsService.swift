@@ -47,6 +47,19 @@ struct RequestsService {
         try await client.send(APIEndpoint(path: "/api/requests/calibre/shelf-targets"))
     }
 
+    /// Admin-only: pushes an already-completed request to other (or the owner's own)
+    /// Calibre-Web accounts' shelves — the after-the-fact counterpart to `selectedShelves`/
+    /// `extraShelfTargets` set at request-creation time.
+    func pushExtraShelves(id: String, targets: [ExtraShelfTarget]) async throws -> [ExtraShelfPushResult] {
+        struct Payload: Encodable { let targets: [ExtraShelfTarget] }
+        struct Response: Decodable { let results: [ExtraShelfPushResult] }
+        let endpoint = try APIEndpoint.json(
+            "/api/requests/\(id)/extra-shelves", method: .post, body: Payload(targets: targets), encoder: await client.jsonEncoder
+        )
+        let response: Response = try await client.send(endpoint)
+        return response.results
+    }
+
     func checkDuplicate(title: String, author: String) async throws -> DuplicateCheckResponse {
         try await client.send(APIEndpoint(
             path: "/api/requests/check-duplicate",

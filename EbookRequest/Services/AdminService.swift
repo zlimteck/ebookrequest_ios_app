@@ -8,7 +8,9 @@ struct AdminService {
     private struct StatusPayload: Encodable { let status: RequestStatus; let reason: String? }
     private struct CommentPayload: Encodable { let comment: String }
     private struct DownloadLinkPayload: Encodable { let downloadLink: String }
+    private struct ExistingFilePayload: Encodable { let existingFilePath: String }
     private struct ClearSearchCacheResponse: Decodable { let success: Bool; let cleared: Int }
+    private struct UploadsListResponse: Decodable { let success: Bool; let files: [AdminUploadedFile] }
 
     func stats() async throws -> AdminStats {
         let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/admin/stats"))
@@ -50,6 +52,22 @@ struct AdminService {
     func setDownloadLink(id: String, link: String) async throws -> BookRequest {
         let endpoint = try APIEndpoint.json(
             "/api/requests/\(id)/download-link", method: .patch, body: DownloadLinkPayload(downloadLink: link),
+            encoder: await client.jsonEncoder
+        )
+        return try await client.send(endpoint)
+    }
+
+    /// Files already sitting in the server's `uploads/books` folder — reusable for a request
+    /// instead of re-uploading (e.g. it was uploaded for a different, now-deleted request).
+    func uploadsList() async throws -> [AdminUploadedFile] {
+        let response: UploadsListResponse = try await client.send(APIEndpoint(path: "/api/admin/uploads-list"))
+        return response.files
+    }
+
+    @discardableResult
+    func selectExistingFile(id: String, filePath: String) async throws -> BookRequest {
+        let endpoint = try APIEndpoint.json(
+            "/api/requests/\(id)/download-link", method: .patch, body: ExistingFilePayload(existingFilePath: filePath),
             encoder: await client.jsonEncoder
         )
         return try await client.send(endpoint)

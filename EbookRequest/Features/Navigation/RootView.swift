@@ -19,6 +19,8 @@ struct RootView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection: AppSection? = .requests
+    @State private var whatsNewEntry: AppChangelogEntry?
+    @AppStorage("lastSeenChangelogVersion") private var lastSeenChangelogVersion = ""
 
     var body: some View {
         TabView(selection: Binding(get: { selection ?? .requests }, set: { selection = $0 })) {
@@ -43,6 +45,26 @@ struct RootView: View {
                 handleShortcut(type)
             }
         }
+        .task { checkForWhatsNew() }
+        .sheet(item: $whatsNewEntry) { entry in
+            WhatsNewSheet(entry: entry)
+        }
+    }
+
+    /// Shown once per version, only after an actual *update* — never on a brand first install
+    /// (nothing to compare against yet, so there's nothing "new" to announce) and never twice
+    /// for the same version (each dismissal — including a swipe-down — persists the version via
+    /// `.sheet(item:)`'s binding going back to `nil`, see below).
+    private func checkForWhatsNew() {
+        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        guard !currentVersion.isEmpty, currentVersion != lastSeenChangelogVersion else { return }
+
+        // Only pop the sheet when there was a previously-seen version at all (a real update) —
+        // a brand first install has nothing to compare against, so nothing counts as "new".
+        if !lastSeenChangelogVersion.isEmpty {
+            whatsNewEntry = AppChangelogEntry.all.first { $0.version == currentVersion } ?? AppChangelogEntry.all.first
+        }
+        lastSeenChangelogVersion = currentVersion
     }
 
     private func handleShortcut(_ type: String) {

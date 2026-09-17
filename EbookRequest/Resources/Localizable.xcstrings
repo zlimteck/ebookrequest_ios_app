@@ -4,6 +4,9 @@
     "-1 = illimité" : {
 
     },
+    "·" : {
+
+    },
     "« %@ »" : {
 
     },
@@ -92,6 +95,9 @@
     "Active %@" : {
 
     },
+    "Active Calibre-Web dans Réglages pour corriger les étagères d'une demande." : {
+
+    },
     "Activer" : {
 
     },
@@ -120,6 +126,9 @@
 
     },
     "Application" : {
+
+    },
+    "Aucun fichier n'a encore été téléversé sur le serveur." : {
 
     },
     "Ça peut prendre quelques secondes, merci de patienter." : {
@@ -152,6 +161,9 @@
     "Conservez ces codes de récupération dans un endroit sûr. Chacun ne peut être utilisé qu'une seule fois si vous perdez l'accès à votre application d'authentification." : {
 
     },
+    "Continuer" : {
+
+    },
     "Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture." : {
 
     },
@@ -168,9 +180,6 @@
 
     },
     "Créez votre première demande avec le bouton +." : {
-
-    },
-    "Découvrir les étagères existantes sur le serveur" : {
 
     },
     "Demande" : {
@@ -206,6 +215,12 @@
     "Désactiver" : {
 
     },
+    "Directe (Fourtoutici)" : {
+
+    },
+    "Directe (Valentine)" : {
+
+    },
     "Discussion" : {
 
     },
@@ -213,6 +228,9 @@
 
     },
     "EbookRequest" : {
+
+    },
+    "Échoués" : {
 
     },
     "Email" : {
@@ -266,6 +284,9 @@
     "Fournisseur IA" : {
 
     },
+    "Fourtoutici" : {
+
+    },
     "Générer un code" : {
 
     },
@@ -309,6 +330,12 @@
 
     },
     "Luminosité" : {
+
+    },
+    "Manuel" : {
+
+    },
+    "Manuelle (admin)" : {
 
     },
     "Moi-même" : {
@@ -378,10 +405,16 @@
     "Proxy sortant" : {
 
     },
+    "Quoi de neuf" : {
+
+    },
     "Quota" : {
 
     },
     "Quota Valentine" : {
+
+    },
+    "Recherche détaillée" : {
 
     },
     "Recherche sur Google Books…" : {
@@ -397,6 +430,9 @@
 
     },
     "Résumé" : {
+
+    },
+    "Réussis" : {
 
     },
     "Rien à afficher pour cette catégorie pour le moment." : {
@@ -457,6 +493,9 @@
     "Top utilisateurs" : {
 
     },
+    "Tous" : {
+
+    },
     "Tout déconnecter" : {
 
     },
@@ -487,8 +526,21 @@
     "Valentine" : {
 
     },
+    "Vérifié en direct sur Calibre-Web à l'ouverture — reflète l'état réel, pas forcément ce qui avait été sélectionné à la création de la demande." : {
+
+    },
     "Version %@" : {
 
+    },
+    "Version %@ — %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ — %2$@"
+          }
+        }
+      }
     },
     "Version de l'API" : {
 

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct AdminRequestDetailView: View {
     @State private var viewModel: AdminRequestDetailViewModel
     @State private var isPresentingFileImporter = false
+    @State private var isPresentingExistingFilePicker = false
     @State private var showCancelReasonPrompt = false
     @State private var cancelReason = ""
     @State private var isPresentingMetadataPicker = false
@@ -13,6 +14,16 @@ struct AdminRequestDetailView: View {
     }
 
     private var request: BookRequest { viewModel.request }
+
+    /// Just the filename, not the full `books/…` relative path — that prefix is an
+    /// implementation detail, not something worth showing an admin.
+    private var currentFileName: String {
+        request.filePath.split(separator: "/").last.map(String.init) ?? request.filePath
+    }
+
+    private func downloadLinkGroupCaption(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(AppTheme.textSecondary)
+    }
 
     var body: some View {
         ZStack {
@@ -72,36 +83,71 @@ struct AdminRequestDetailView: View {
                 }
                 .listRowBackground(AppTheme.cardFill)
 
+                // A single `Section` (one card), each sub-group being ONE row (a `VStack` of
+                // its own caption + control) rather than its own `Section`/`Divider()` — either
+                // of those breaks a `Form` up into multiple visually separate cards, or (a bare
+                // `Divider()`) becomes its own blank-looking row. This is the same trick
+                // `settingsField`/the "Mot de passe" field already use elsewhere: a caption
+                // stacked directly above its control, together forming a single row.
                 Section("Lien de téléchargement") {
                     if !request.downloadLink.isEmpty {
-                        Text(request.downloadLink).font(.caption).foregroundStyle(AppTheme.textSecondary).lineLimit(2)
+                        Label(request.downloadLink, systemImage: "link")
+                            .foregroundStyle(AppTheme.brand)
+                            .lineLimit(2)
                     } else if !request.filePath.isEmpty {
-                        Label("Fichier hébergé sur le serveur", systemImage: "internaldrive")
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textSecondary)
+                        // Purely informational — "Sélectionner un fichier existant" below is
+                        // the one and only entry point into that picker now; this used to also
+                        // open it, which meant the exact same action was reachable two ways.
+                        Label(currentFileName, systemImage: "internaldrive")
+                            .foregroundStyle(AppTheme.brand)
+                    } else {
+                        Label("Aucun fichier ni lien pour le moment", systemImage: "questionmark.circle")
+                            .foregroundStyle(AppTheme.textTertiary)
                     }
 
-                    TextField("Lien externe (https://...)", text: $viewModel.downloadLinkDraft)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    Button("Enregistrer le lien") {
-                        Task { await viewModel.saveDownloadLink() }
-                    }
-                    .tint(AppTheme.brand)
-                    .disabled(viewModel.downloadLinkDraft.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSavingLink)
-
-                    Button {
-                        isPresentingFileImporter = true
-                    } label: {
-                        if viewModel.isUploadingFile {
-                            ProgressView().tint(.white)
-                        } else {
-                            Label("Téléverser un fichier", systemImage: "square.and.arrow.up")
+                    VStack(alignment: .leading, spacing: 8) {
+                        downloadLinkGroupCaption("Coller un lien")
+                        TextField("Lien externe (https://...)", text: $viewModel.downloadLinkDraft)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                        Button("Enregistrer le lien") {
+                            Task { await viewModel.saveDownloadLink() }
                         }
+                        .tint(AppTheme.brand)
+                        .disabled(viewModel.downloadLinkDraft.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSavingLink)
                     }
-                    .tint(AppTheme.brand)
-                    .disabled(viewModel.isUploadingFile)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        downloadLinkGroupCaption("Téléverser depuis l'appareil")
+                        Button {
+                            isPresentingFileImporter = true
+                        } label: {
+                            if viewModel.isUploadingFile {
+                                ProgressView().tint(.white)
+                            } else {
+                                Label("Téléverser un fichier", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                        .tint(AppTheme.brand)
+                        .disabled(viewModel.isUploadingFile)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        downloadLinkGroupCaption("Déjà présent sur le serveur")
+                        Button {
+                            isPresentingExistingFilePicker = true
+                            Task { await viewModel.loadExistingFilesIfNeeded() }
+                        } label: {
+                            if viewModel.isSelectingExistingFile {
+                                ProgressView().tint(AppTheme.brand)
+                            } else {
+                                Label("Sélectionner un fichier existant", systemImage: "folder")
+                            }
+                        }
+                        .tint(AppTheme.brand)
+                        .disabled(viewModel.isSelectingExistingFile)
+                    }
                 }
                 .listRowBackground(AppTheme.cardFill)
 
@@ -144,6 +190,11 @@ struct AdminRequestDetailView: View {
         .sheet(isPresented: $isPresentingMetadataPicker) {
             NavigationStack {
                 metadataPickerSheet
+            }
+        }
+        .sheet(isPresented: $isPresentingExistingFilePicker) {
+            NavigationStack {
+                existingFilePickerSheet
             }
         }
         .task {
@@ -289,6 +340,98 @@ struct AdminRequestDetailView: View {
                     Text(candidate.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
                     Text(candidate.authors).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
                 }
+            }
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 14, padding: 10)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    // MARK: Existing file picker
+
+    @State private var existingFileSearch = ""
+
+    private static let fileSizeFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+
+    private var filteredExistingFiles: [AdminUploadedFile] {
+        guard !existingFileSearch.isEmpty else { return viewModel.existingFiles }
+        return viewModel.existingFiles.filter { $0.name.localizedCaseInsensitiveContains(existingFileSearch) }
+    }
+
+    @ViewBuilder
+    private var existingFilePickerSheet: some View {
+        ZStack {
+            DashboardBackground()
+
+            Group {
+                if viewModel.isLoadingExistingFiles {
+                    ProgressView().tint(AppTheme.brand)
+                } else if let error = viewModel.existingFilesErrorMessage, viewModel.existingFiles.isEmpty {
+                    ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
+                } else if viewModel.existingFiles.isEmpty {
+                    ContentUnavailableView(
+                        "Aucun fichier",
+                        systemImage: "folder",
+                        description: Text("Aucun fichier n'a encore été téléversé sur le serveur.")
+                    )
+                } else {
+                    List {
+                        ForEach(filteredExistingFiles) { file in
+                            existingFileRow(file)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .searchable(text: $existingFileSearch, placement: .navigationBarDrawer(displayMode: .always), prompt: "Nom du fichier")
+                }
+            }
+        }
+        .navigationTitle("Fichier existant")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Fermer") { isPresentingExistingFilePicker = false }
+            }
+        }
+        .overlay {
+            if viewModel.isSelectingExistingFile {
+                ZStack {
+                    Color.black.opacity(0.3).ignoresSafeArea()
+                    ProgressView().tint(AppTheme.brand)
+                }
+            }
+        }
+    }
+
+    private func existingFileRow(_ file: AdminUploadedFile) -> some View {
+        Button {
+            Task {
+                await viewModel.selectExistingFile(file)
+                isPresentingExistingFilePicker = false
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.fill")
+                    .font(.title3)
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 28)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(file.name)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                    Text("\(Self.fileSizeFormatter.string(fromByteCount: Int64(file.size))) · \(file.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+
+                Spacer()
             }
         }
         .buttonStyle(.plain)

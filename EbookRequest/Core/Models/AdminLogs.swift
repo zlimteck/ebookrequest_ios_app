@@ -28,6 +28,46 @@ struct AdminLogEntry: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
+struct DownloadLogEntry: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let author: String
+    let username: String
+    let connector: String
+    let success: Bool
+    let error: String?
+    let triggeredBy: String
+    /// Missing entirely (not just `null`) on log entries created before this field existed —
+    /// Mongoose doesn't backfill schema defaults onto already-stored documents, only new ones.
+    let searchMode: String?
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id = "_id"
+        case title, author, username, connector, success, error, triggeredBy, searchMode, createdAt
+    }
+
+    var connectorDisplayName: String {
+        switch connector {
+        case "valentine": return "Valentine"
+        case "annasarchive": return "Anna's Archive"
+        case "fourtoutici": return "Fourtoutici"
+        case "manual": return "Manuel"
+        default: return connector.capitalized
+        }
+    }
+
+    var searchModeDisplayName: String {
+        switch searchMode {
+        case "detailed", nil: return "Recherche détaillée"
+        case "direct-valentine": return "Directe (Valentine)"
+        case "direct-fourtoutici": return "Directe (Fourtoutici)"
+        case "admin-manual": return "Manuelle (admin)"
+        case let other?: return other.capitalized
+        }
+    }
+}
+
 struct EmailLogEntry: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let provider: String

@@ -18,6 +18,13 @@ struct NotificationsView: View {
         }
         .navigationTitle(AppSection.notifications.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let viewModel {
+                ToolbarItem(placement: .primaryAction) {
+                    readFilterMenu(viewModel)
+                }
+            }
+        }
         .task {
             if viewModel == nil {
                 viewModel = NotificationsViewModel(client: session.apiClient)
@@ -29,6 +36,8 @@ struct NotificationsView: View {
 
     @ViewBuilder
     private func content(_ viewModel: NotificationsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
         List {
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
@@ -37,7 +46,7 @@ struct NotificationsView: View {
                     .listRowBackground(Color.clear)
             }
 
-            if viewModel.items.isEmpty && !viewModel.isLoading {
+            if viewModel.filteredItems.isEmpty && !viewModel.isLoading {
                 ContentUnavailableView(
                     "Aucune notification",
                     systemImage: "bell",
@@ -46,27 +55,78 @@ struct NotificationsView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } else {
-                ForEach(viewModel.items) { item in
-                    NotificationRow(item: item)
-                        .contentShape(.rect)
-                        .dashboardCard(cornerRadius: 16, padding: 12)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-                        .onTapGesture {
-                            Task {
-                                await viewModel.markSeen(item)
-                                await session.refreshUnseenNotificationsCount()
-                            }
+                ForEach(groupedItems(viewModel.filteredItems), id: \.day) { group in
+                    Section {
+                        ForEach(group.items) { item in
+                            NotificationRow(item: item)
+                                .contentShape(.rect)
+                                .dashboardCard(cornerRadius: 16, padding: 12)
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+                                .onTapGesture {
+                                    Task {
+                                        await viewModel.markSeen(item)
+                                        await session.refreshUnseenNotificationsCount()
+                                    }
+                                }
                         }
+                    } header: {
+                        Text(group.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .textCase(nil)
+                    }
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .searchable(text: $viewModel.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Titre ou message")
         .refreshable {
             await viewModel.load()
             await session.refreshUnseenNotificationsCount()
+        }
+    }
+
+    private struct NotificationGroup {
+        let day: Date
+        let label: String
+        let items: [NotificationItem]
+    }
+
+    /// Items with no `date` at all (server sends it as optional) fall into their own trailing
+    /// "Date inconnue" bucket via `.distantPast`, rather than being dropped or crashing the
+    /// grouping — same day-bucketing approach as `RequestListView.groupedRequests`.
+    private func groupedItems(_ items: [NotificationItem]) -> [NotificationGroup] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: items) { calendar.startOfDay(for: $0.date ?? .distantPast) }
+        return grouped.keys.sorted(by: >).map { day in
+            NotificationGroup(day: day, label: dayLabel(for: day), items: grouped[day] ?? [])
+        }
+    }
+
+    private func dayLabel(for day: Date) -> String {
+        guard day > .distantPast else { return "Date inconnue" }
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) { return "Aujourd'hui" }
+        if calendar.isDateInYesterday(day) { return "Hier" }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    private func readFilterMenu(_ viewModel: NotificationsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+        return Menu {
+            Picker("Statut", selection: $viewModel.readFilter) {
+                ForEach(NotificationReadFilter.allCases) { filter in
+                    Text(filter.displayName).tag(filter)
+                }
+            }
+        } label: {
+            Label(
+                "Filtrer",
+                systemImage: viewModel.readFilter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+            )
         }
     }
 }

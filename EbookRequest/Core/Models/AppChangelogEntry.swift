@@ -14,8 +14,22 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.5",
+            date: "17 septembre 2026",
+            highlights: [
+                "Cet écran « Quoi de neuf » s'affiche désormais automatiquement une fois après chaque mise à jour",
+                "Admin : possibilité de corriger les étagères Calibre-Web d'une demande déjà complétée, et de la pousser vers d'autres comptes",
+                "Admin : nouvel onglet « Téléchargements » dans les Logs, avec filtres (connecteur, résultat, mode de recherche)",
+                "Admin : possibilité de réutiliser un fichier déjà présent sur le serveur pour une demande, en plus du lien externe et du téléversement",
+                "Notifications et Admin → Logs : classement par jour, comme sur Mes demandes",
+                "Réglages : section Calibre-Web réorganisée (étagères en pastilles, groupes mieux séparés)",
+                "Admin : section « Lien de téléchargement » de la fiche demande réorganisée en 3 groupes clairs (lien, téléversement, fichier existant)",
+                "Correction : revenir sur un livre déjà téléchargé dans la Bibliothèque le retéléchargeait à chaque fois au lieu de proposer directement de l'ouvrir",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.4",
-            date: "Septembre 2026",
+            date: "17 septembre 2026",
             highlights: [
                 "Correction : se déconnecter puis se reconnecter avec un autre compte sur le même serveur pouvait afficher les données du compte précédent",
                 "Mode hors ligne léger : Mes demandes, Bibliothèque de lecture et Profil restent consultables (dernière version connue) sans réseau, avec un indicateur discret",
@@ -28,7 +42,7 @@ extension AppChangelogEntry {
         ),
         AppChangelogEntry(
             version: "0.1.3",
-            date: "Septembre 2026",
+            date: "15 septembre 2026",
             highlights: [
                 "Notifications push en temps réel via les serveurs Apple (si le serveur les prend en charge, sinon l'app continue de vérifier périodiquement en arrière-plan comme avant)",
                 "Deux nouveaux raccourcis Siri qui répondent directement sans ouvrir l'app : « Combien de demandes en attente ? » et « Qu'est-ce que je suis en train de lire ? »",
@@ -41,7 +55,7 @@ extension AppChangelogEntry {
         ),
         AppChangelogEntry(
             version: "0.1.2",
-            date: "Septembre 2026",
+            date: "13 septembre 2026",
             highlights: [
                 "Passkey (Face ID) disponible sur un domaine supplémentaire",
                 "Profil : statistiques complètes des demandes (en attente, annulées, téléchargées) avec barre de progression",
@@ -60,7 +74,7 @@ extension AppChangelogEntry {
         ),
         AppChangelogEntry(
             version: "0.1.1",
-            date: "Septembre 2026",
+            date: "13 septembre 2026",
             highlights: [
                 "Ajout de cet écran « Nouveautés »",
                 "Correction : le popup de confirmation de téléchargement direct (Valentine, recherche par auteur) n'apparaissait qu'au retour en arrière",
@@ -71,7 +85,7 @@ extension AppChangelogEntry {
         ),
         AppChangelogEntry(
             version: "0.1.0",
-            date: "Septembre 2026",
+            date: "12 septembre 2026",
             highlights: [
                 "Connexion et création de passkey (Face ID), build Full uniquement",
                 "Raccourcis Siri pour le téléchargement direct",

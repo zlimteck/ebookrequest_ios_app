@@ -1,10 +1,27 @@
 import Foundation
 import Observation
 
+/// Client-side-only filter — the server's `/history` doesn't take a `seen` query param, so this
+/// mirrors `LibraryFilter` (`ReadingLibraryViewModel`)'s pattern of filtering a fully-loaded list
+/// in memory rather than re-fetching per filter.
+enum NotificationReadFilter: String, CaseIterable, Identifiable, Sendable {
+    case all, unseen, seen
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .all: return "Toutes"
+        case .unseen: return "Non lues"
+        case .seen: return "Lues"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class NotificationsViewModel {
     var items: [NotificationItem] = []
+    var searchText: String = ""
+    var readFilter: NotificationReadFilter = .all
     var isLoading = false
     var errorMessage: String?
 
@@ -12,6 +29,18 @@ final class NotificationsViewModel {
 
     init(client: APIClient) {
         self.service = NotificationsService(client: client)
+    }
+
+    var filteredItems: [NotificationItem] {
+        items
+            .filter { item in
+                switch readFilter {
+                case .all: return true
+                case .unseen: return !item.seen
+                case .seen: return item.seen
+                }
+            }
+            .filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.subtitle.localizedCaseInsensitiveContains(searchText) }
     }
 
     func load() async {

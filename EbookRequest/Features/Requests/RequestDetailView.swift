@@ -5,10 +5,14 @@ struct RequestDetailView: View {
     @State private var showDeleteConfirmation = false
     @State private var isPresentingEdit = false
     @State private var isPresentingMetadataPicker = false
+    @State private var isPresentingFixShelves = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(SessionManager.self) private var session
+    private let client: APIClient
 
     init(request: BookRequest, client: APIClient) {
         _viewModel = State(initialValue: RequestDetailViewModel(request: request, client: client))
+        self.client = client
     }
 
     private var request: BookRequest { viewModel.request }
@@ -54,6 +58,15 @@ struct RequestDetailView: View {
                     }
                 }
             }
+            if request.status == .completed {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isPresentingFixShelves = true
+                    } label: {
+                        Label("Corriger les étagères", systemImage: "books.vertical")
+                    }
+                }
+            }
             if request.status == .pending || request.status == .canceled {
                 ToolbarItem(placement: .destructiveAction) {
                     Button(role: .destructive) {
@@ -62,6 +75,11 @@ struct RequestDetailView: View {
                         Label("Supprimer", systemImage: "trash")
                     }
                 }
+            }
+        }
+        .sheet(isPresented: $isPresentingFixShelves) {
+            NavigationStack {
+                FixShelvesView(requestId: request.id, isAdmin: session.currentUser?.isAdmin ?? false, client: client)
             }
         }
         .sheet(isPresented: $isPresentingEdit) {

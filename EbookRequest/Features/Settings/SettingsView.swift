@@ -252,7 +252,14 @@ struct SettingsView: View {
             }
 
             calibreFlavorPicker(viewModel)
+
+            Divider().overlay(AppTheme.cardBorder)
+
             calibreShelvesEditor(viewModel)
+
+            if viewModel.calibreTestResult != nil || viewModel.calibreSyncResult != nil || viewModel.calibreErrorMessage != nil || viewModel.calibreConfig?.lastSync != nil {
+                Divider().overlay(AppTheme.cardBorder)
+            }
 
             if let result = viewModel.calibreTestResult {
                 VStack(alignment: .leading, spacing: 4) {
@@ -274,7 +281,9 @@ struct SettingsView: View {
             }
 
             if let sync = viewModel.calibreSyncResult {
-                Text(sync.message ?? "\(sync.pushed) envoyé(s), \(sync.failed) échec(s), \(sync.skipped) ignoré(s).")
+                // The real push/fail/skip outcome is computed in the background and arrives
+                // later as a push notification — this response only confirms it started.
+                Text(sync.message ?? "Synchronisation démarrée pour \(sync.total) livre(s) — tu seras notifié une fois terminée.")
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
@@ -288,6 +297,8 @@ struct SettingsView: View {
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textTertiary)
             }
+
+            Divider().overlay(AppTheme.cardBorder)
 
             HStack(spacing: 10) {
                 Button {
@@ -364,33 +375,16 @@ struct SettingsView: View {
     }
 
     private func calibreShelvesEditor(_ viewModel: SettingsViewModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Étagères").font(.caption).foregroundStyle(AppTheme.textSecondary)
 
             if !viewModel.calibreShelves.isEmpty {
-                VStack(spacing: 6) {
+                // Wrapping pill chips read as a distinct "list of tags" — plain rows blended
+                // into the rest of the form and made this the most cluttered part of the
+                // section, especially once test/sync results stacked up right below.
+                FlowLayout(spacing: 8) {
                     ForEach(viewModel.calibreShelves) { shelf in
-                        HStack(spacing: 10) {
-                            Button {
-                                viewModel.toggleCalibreShelfDefault(shelf.name)
-                            } label: {
-                                Image(systemName: shelf.isDefault ? "star.fill" : "star")
-                                    .foregroundStyle(shelf.isDefault ? AppTheme.brand : AppTheme.textTertiary)
-                            }
-                            .buttonStyle(.plain)
-
-                            Text(shelf.name).foregroundStyle(AppTheme.textPrimary)
-                            Spacer()
-
-                            Button {
-                                viewModel.removeCalibreShelf(shelf.name)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(AppTheme.textTertiary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .font(.subheadline)
+                        calibreShelfChip(shelf, viewModel: viewModel)
                     }
                 }
             }
@@ -407,6 +401,9 @@ struct SettingsView: View {
                 }
                 .disabled(newCalibreShelfName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(AppTheme.pillFill, in: .rect(cornerRadius: 12))
 
             Button {
                 Task { await viewModel.discoverCalibreShelves() }
@@ -414,7 +411,7 @@ struct SettingsView: View {
                 if viewModel.isDiscoveringCalibreShelves {
                     ProgressView().tint(AppTheme.brand)
                 } else {
-                    Text("Découvrir les étagères existantes sur le serveur")
+                    Label("Découvrir les étagères existantes sur le serveur", systemImage: "magnifyingglass")
                 }
             }
             .font(.caption)
@@ -425,6 +422,33 @@ struct SettingsView: View {
                 Text(error).font(.caption2).foregroundStyle(AppTheme.statusRed)
             }
         }
+    }
+
+    private func calibreShelfChip(_ shelf: CalibreShelf, viewModel: SettingsViewModel) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                viewModel.toggleCalibreShelfDefault(shelf.name)
+            } label: {
+                Image(systemName: shelf.isDefault ? "star.fill" : "star")
+                    .foregroundStyle(shelf.isDefault ? AppTheme.brand : AppTheme.textTertiary)
+            }
+            .buttonStyle(.plain)
+
+            Text(shelf.name).foregroundStyle(AppTheme.textPrimary)
+
+            Button {
+                viewModel.removeCalibreShelf(shelf.name)
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(AppTheme.pillFill, in: .capsule)
+        .overlay(Capsule().stroke(AppTheme.cardBorder, lineWidth: 1))
     }
 
     private func addCalibreShelf(_ viewModel: SettingsViewModel) {

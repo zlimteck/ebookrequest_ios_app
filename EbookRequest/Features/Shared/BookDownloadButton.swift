@@ -30,12 +30,7 @@ struct BookDownloadButton: View {
             switch viewModel?.state ?? .idle {
             case .idle:
                 Button {
-                    Task {
-                        if viewModel == nil {
-                            viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, client: session.apiClient)
-                        }
-                        await viewModel?.start()
-                    }
+                    Task { await viewModel?.start() }
                 } label: {
                     Text("Lire").frame(maxWidth: .infinity)
                 }
@@ -80,6 +75,15 @@ struct BookDownloadButton: View {
                 Text("Le format \(format.displayName) n'est pas pris en charge nativement par Livres, une autre application pourra l'ouvrir depuis le menu de partage.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            }
+        }
+        .task {
+            // Created here rather than lazily on first tap — the initializer checks whether
+            // this request's file is already sitting in the Caches directory from a previous
+            // download, so returning to this screen shows "Ouvrir" immediately instead of
+            // "Lire" (which would otherwise silently re-download a file that's already there).
+            if viewModel == nil {
+                viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, client: session.apiClient)
             }
         }
     }

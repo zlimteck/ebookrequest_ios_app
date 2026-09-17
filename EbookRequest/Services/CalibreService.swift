@@ -54,4 +54,21 @@ struct CalibreService {
     func sync() async throws -> CalibreSyncResult {
         try await client.send(APIEndpoint(path: "/api/users/calibre/sync", method: .post, body: nil, contentType: nil))
     }
+
+    /// Live shelf membership for an already-completed request — a fresh check against
+    /// Calibre-Web itself, not whatever was selected at request-creation time.
+    func requestShelves(id: String) async throws -> [String]? {
+        let response: CalibreRequestShelvesResponse = try await client.send(APIEndpoint(path: "/api/users/calibre/requests/\(id)/shelves"))
+        return response.shelves
+    }
+
+    /// Corrects/pushes the shelf selection for an already-completed request. An admin may call
+    /// this for the request owner's account, not just their own.
+    func pushShelves(id: String, shelves: [String]) async throws -> CalibreShelfPushResult {
+        struct Payload: Encodable { let shelves: [String] }
+        let endpoint = try APIEndpoint.json(
+            "/api/users/calibre/requests/\(id)/shelves", method: .post, body: Payload(shelves: shelves), encoder: await client.jsonEncoder
+        )
+        return try await client.send(endpoint)
+    }
 }

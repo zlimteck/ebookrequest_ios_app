@@ -11,7 +11,12 @@ final class AdminRequestDetailViewModel {
     var isSavingComment = false
     var isSavingLink = false
     var isUploadingFile = false
+    var isSelectingExistingFile = false
     var errorMessage: String?
+
+    var existingFiles: [AdminUploadedFile] = []
+    var isLoadingExistingFiles = false
+    var existingFilesErrorMessage: String?
 
     var metadataCandidates: [MetadataCandidate] = []
     var isLoadingMetadataCandidates = false
@@ -87,6 +92,28 @@ final class AdminRequestDetailViewModel {
         await apply {
             try await self.service.uploadDownloadFile(id: self.request.id, filename: filename, mimeType: mimeType, fileData: data)
         }
+    }
+
+    /// Fetched lazily — only when the "Sélectionner un fichier existant" browser is actually
+    /// opened, not on every detail-screen load.
+    func loadExistingFilesIfNeeded() async {
+        guard existingFiles.isEmpty else { return }
+        isLoadingExistingFiles = true
+        existingFilesErrorMessage = nil
+        defer { isLoadingExistingFiles = false }
+        do {
+            existingFiles = try await service.uploadsList()
+        } catch let error as APIError {
+            existingFilesErrorMessage = error.errorDescription
+        } catch {
+            existingFilesErrorMessage = error.localizedDescription
+        }
+    }
+
+    func selectExistingFile(_ file: AdminUploadedFile) async {
+        isSelectingExistingFile = true
+        defer { isSelectingExistingFile = false }
+        await apply { try await self.service.selectExistingFile(id: self.request.id, filePath: file.filePath) }
     }
 
     private func apply(_ operation: () async throws -> BookRequest) async {
