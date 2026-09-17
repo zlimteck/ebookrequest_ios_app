@@ -54,6 +54,12 @@ struct ReadingLibraryView: View {
         @Bindable var viewModel = viewModel
 
         List {
+            if viewModel.isShowingCachedData, let updatedAt = viewModel.cacheUpdatedAt {
+                OfflineBanner(updatedAt: updatedAt)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+
             if let errorMessage = viewModel.errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(AppTheme.statusRed)

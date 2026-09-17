@@ -25,8 +25,11 @@ final class ReadingLibraryViewModel {
     var searchText: String = ""
     var isLoading = false
     var errorMessage: String?
+    var isShowingCachedData = false
+    var cacheUpdatedAt: Date?
 
     private let service: ReadingService
+    private static let cacheKey = "reading.entries"
 
     init(client: APIClient) {
         self.service = ReadingService(client: client)
@@ -50,10 +53,20 @@ final class ReadingLibraryViewModel {
         defer { isLoading = false }
         do {
             entries = try await service.list()
-        } catch let error as APIError {
-            errorMessage = error.errorDescription
+            isShowingCachedData = false
+            OfflineCache.save(entries, key: Self.cacheKey)
         } catch {
-            errorMessage = error.localizedDescription
+            guard let cached = OfflineCache.load([ReadingEntry].self, key: Self.cacheKey) else {
+                if let error = error as? APIError {
+                    errorMessage = error.errorDescription
+                } else {
+                    errorMessage = error.localizedDescription
+                }
+                return
+            }
+            entries = cached.value
+            isShowingCachedData = true
+            cacheUpdatedAt = cached.updatedAt
         }
     }
 
@@ -66,6 +79,7 @@ final class ReadingLibraryViewModel {
         do {
             try await service.delete(id: entry.id)
             entries.removeAll { $0.id == entry.id }
+            OfflineCache.save(entries, key: Self.cacheKey)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -84,6 +98,7 @@ final class ReadingLibraryViewModel {
             let updated = try await operation()
             if let index = entries.firstIndex(where: { $0.id == entry.id }) {
                 entries[index] = updated.mergingLinkedRequest(from: entries[index])
+                OfflineCache.save(entries, key: Self.cacheKey)
             }
         } catch let error as APIError {
             errorMessage = error.errorDescription

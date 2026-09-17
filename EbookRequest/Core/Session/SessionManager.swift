@@ -155,6 +155,16 @@ final class SessionManager {
         await disableRemotePush()
         try? credentialsStore.clear()
         await apiClient.clearConfiguration()
+        // Defensive cleanup for installs that already picked up a stray cookie before
+        // `APIClient` started disabling cookies/caching entirely on its `URLSession` — without
+        // this, a JWT cookie set by an unrelated flow (Passkey's `authenticate-verify`, which
+        // sets one alongside its token) would silently keep authenticating every future request
+        // as whoever that cookie belongs to, since server-side `requireAuth` prefers a cookie
+        // over the `Authorization` header when both are present. See `APIClient.init`.
+        if let cookies = HTTPCookieStorage.shared.cookies {
+            for cookie in cookies { HTTPCookieStorage.shared.deleteCookie(cookie) }
+        }
+        URLCache.shared.removeAllCachedResponses()
         state = .disconnected
         unseenNotificationsCount = 0
     }

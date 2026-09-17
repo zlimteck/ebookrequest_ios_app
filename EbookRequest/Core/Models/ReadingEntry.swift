@@ -25,7 +25,7 @@ enum ReadingSource: String, Codable, Hashable, Sendable {
 /// The book request behind an entry added automatically from a completed request.
 /// Populated (with `status`/`downloadLink`/`filePath`) on `GET /api/reading`; on `POST`/`PUT`
 /// responses it's only ever a plain id (or absent), so those fields are optional.
-struct LinkedRequest: Decodable, Hashable, Sendable {
+struct LinkedRequest: Codable, Hashable, Sendable {
     let id: String
     let status: RequestStatus?
     let downloadLink: String?
@@ -42,7 +42,7 @@ struct LinkedRequest: Decodable, Hashable, Sendable {
     }
 }
 
-struct ReadingEntry: Decodable, Identifiable, Hashable, Sendable {
+struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let author: String
@@ -89,6 +89,28 @@ struct ReadingEntry: Decodable, Identifiable, Hashable, Sendable {
         } else {
             linkedRequest = nil
         }
+    }
+
+    /// Hand-written because `linkedRequest`'s property name doesn't match its `CodingKeys` case
+    /// (`requestId`, kept for decoding server responses) — synthesis can't bridge that gap on
+    /// its own. Only used for `OfflineCache`'s own disk round-trip, never sent to the server.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(author, forKey: .author)
+        try container.encode(thumbnail, forKey: .thumbnail)
+        try container.encode(googleBooksId, forKey: .googleBooksId)
+        try container.encode(status, forKey: .status)
+        try container.encode(source, forKey: .source)
+        try container.encodeIfPresent(readAt, forKey: .readAt)
+        try container.encode(rating, forKey: .rating)
+        try container.encode(epubLocation, forKey: .epubLocation)
+        try container.encode(readingProgress, forKey: .readingProgress)
+        try container.encode(notes, forKey: .notes)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(linkedRequest, forKey: .requestId)
     }
 
     /// `PUT`/`POST` responses don't repopulate `linkedRequest` — carry forward what we already

@@ -14,10 +14,23 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.4",
+            date: "Septembre 2026",
+            highlights: [
+                "Correction : se déconnecter puis se reconnecter avec un autre compte sur le même serveur pouvait afficher les données du compte précédent",
+                "Mode hors ligne léger : Mes demandes, Bibliothèque de lecture et Profil restent consultables (dernière version connue) sans réseau, avec un indicateur discret",
+                "Recherche Valentine : affichage du quota restant sur le compte, et de ta part personnelle si un admin en a configuré une sur le compte partagé",
+                "Admin : quota Valentine configurable par utilisateur (défaut 5 téléchargements / 7 jours), depuis la même fiche que le quota de demandes",
+                "Nouveau raccourci Siri « Quel est mon quota de demandes ? », qui répond directement sans ouvrir l'app",
+                "Réglages → Commandes Siri : la liste reprend maintenant tous les raccourcis disponibles",
+                "Réglages : une icône distincte pour chaque section",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.3",
             date: "Septembre 2026",
             highlights: [
-                "Notifications push en temps réel via les serveurs Apple (si le serveur les prend en charge — sinon l'app continue de vérifier périodiquement en arrière-plan comme avant)",
+                "Notifications push en temps réel via les serveurs Apple (si le serveur les prend en charge, sinon l'app continue de vérifier périodiquement en arrière-plan comme avant)",
                 "Deux nouveaux raccourcis Siri qui répondent directement sans ouvrir l'app : « Combien de demandes en attente ? » et « Qu'est-ce que je suis en train de lire ? »",
                 "Nouveau mode de recherche « Manuel » : remplissez titre et auteur puis récupérez automatiquement les métadonnées (couverture, résumé, date…), ou saisissez tout à la main",
                 "Admin : possibilité de créer une demande pour le compte d'un autre utilisateur, depuis la sheet « Options avancées »",

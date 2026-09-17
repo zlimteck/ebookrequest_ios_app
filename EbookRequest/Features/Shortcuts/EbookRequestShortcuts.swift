@@ -133,5 +133,14 @@ struct EbookRequestShortcuts: AppShortcutsProvider {
             shortTitle: "Lecture en cours",
             systemImageName: "book"
         )
+        AppShortcut(
+            intent: RequestQuotaIntent(),
+            phrases: [
+                "Quel est mon quota de demandes dans \(.applicationName)",
+                "Mon quota dans \(.applicationName)"
+            ],
+            shortTitle: "Mon quota",
+            systemImageName: "gauge.with.dots.needle.50percent"
+        )
     }
 }

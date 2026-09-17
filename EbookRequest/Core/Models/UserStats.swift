@@ -1,6 +1,6 @@
 import Foundation
 
-struct UserStats: Decodable, Equatable, Sendable {
+struct UserStats: Codable, Equatable, Sendable {
     let total: Int
     let pending: Int
     let completed: Int

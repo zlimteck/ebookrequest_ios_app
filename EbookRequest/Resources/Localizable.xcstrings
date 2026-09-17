@@ -140,9 +140,6 @@
     "Commandes Siri" : {
 
     },
-    "Compte" : {
-
-    },
     "Configuration d'envoi, distincte des préférences de notification ci-dessous." : {
 
     },
@@ -239,9 +236,6 @@
     "Envoyer la demande" : {
 
     },
-    "Étagère Calibre" : {
-
-    },
     "Étagères" : {
 
     },
@@ -281,13 +275,13 @@
     "Hardcover" : {
 
     },
+    "Hors ligne — mis à jour à %@" : {
+
+    },
     "Impossible de vérifier les services pour l'instant." : {
 
     },
     "Informations" : {
-
-    },
-    "Kindle" : {
 
     },
     "La lecture de code-barres n'est pas prise en charge sur cet appareil." : {
@@ -324,9 +318,6 @@
 
     },
     "Mot de passe modifié." : {
-
-    },
-    "Notifications" : {
 
     },
     "Notifications email (admin)" : {
@@ -387,7 +378,10 @@
     "Proxy sortant" : {
 
     },
-    "Quota de demandes" : {
+    "Quota" : {
+
+    },
+    "Quota Valentine" : {
 
     },
     "Recherche sur Google Books…" : {
@@ -414,16 +408,13 @@
     "S'applique à la demande créée ensuite, quel que soit le mode de recherche." : {
 
     },
+    "S'applique uniquement quand cet utilisateur passe par le compte Valentine admin partagé (pas d'effet s'il a son propre compte)." : {
+
+    },
     "Santé des services" : {
 
     },
     "Se connecter" : {
-
-    },
-    "Sécurité" : {
-
-    },
-    "Serveur" : {
 
     },
     "Sessions actives" : {
@@ -439,6 +430,19 @@
 
     },
     "Synchroniser" : {
+
+    },
+    "Ta part sur le compte partagé : %@ / %@ sur %@ jours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ta part sur le compte partagé : %1$@ / %2$@ sur %3$@ jours"
+          }
+        }
+      }
+    },
+    "Ta part sur le compte partagé : illimitée" : {
 
     },
     "Taux de complétion" : {

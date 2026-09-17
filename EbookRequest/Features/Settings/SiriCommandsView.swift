@@ -49,6 +49,21 @@ struct SiriCommandsView: View {
             description: "Cherche l'auteur sur Valentine, puis propose ses livres un par un jusqu'à ce que vous en choisissiez un à télécharger.",
             systemImage: "person.text.rectangle"
         ),
+        Command(
+            phrases: ["Combien de demandes en attente dans EbookRequest", "Mes demandes en attente dans EbookRequest"],
+            description: "Répond directement le nombre de demandes en attente (et jusqu'à 3 titres), sans ouvrir l'app.",
+            systemImage: "clock"
+        ),
+        Command(
+            phrases: ["Qu'est-ce que je suis en train de lire dans EbookRequest", "Ma lecture en cours dans EbookRequest"],
+            description: "Répond directement le titre, l'auteur et la progression de votre lecture en cours, sans ouvrir l'app.",
+            systemImage: "book"
+        ),
+        Command(
+            phrases: ["Quel est mon quota de demandes dans EbookRequest", "Mon quota dans EbookRequest"],
+            description: "Répond directement votre quota de demandes restant (et votre part Valentine le cas échéant), sans ouvrir l'app.",
+            systemImage: "gauge.with.dots.needle.50percent"
+        ),
     ]
 
     var body: some View {
@@ -92,10 +107,19 @@ struct SiriCommandsView: View {
                 .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(command.phrases, id: \.self) { phrase in
-                    Text("« \(phrase) »")
+                // Only the first phrase is shown prominently — listing every alternate
+                // phrasing as its own bold line read as duplicate commands rather than
+                // different ways to trigger the same one.
+                if let primary = command.phrases.first {
+                    Text("« \(primary) »")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(AppTheme.textPrimary)
+                }
+                let alternates = command.phrases.dropFirst()
+                if !alternates.isEmpty {
+                    Text("ou : " + alternates.map { "« \($0) »" }.joined(separator: ", "))
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
                 }
                 Text(command.description)
                     .font(.caption)

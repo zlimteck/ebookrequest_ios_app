@@ -171,7 +171,7 @@ struct SettingsView: View {
         @Bindable var viewModel = viewModel
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text("Compte").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Compte", systemImage: "person.crop.circle")
 
             settingsField(title: "Email", text: $viewModel.email, placeholder: "email@exemple.fr", field: .email, keyboard: .emailAddress)
 
@@ -193,7 +193,7 @@ struct SettingsView: View {
         @Bindable var viewModel = viewModel
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text("Kindle").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Kindle", systemImage: "envelope")
 
             settingsField(title: "Email Kindle", text: $viewModel.kindleEmail, placeholder: "nom@kindle.com", field: .kindleEmail, keyboard: .emailAddress)
 
@@ -222,7 +222,7 @@ struct SettingsView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Étagère Calibre").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                sectionTitle("Étagère Calibre", systemImage: "books.vertical")
                 Spacer()
                 if viewModel.isLoadingCalibre {
                     ProgressView().tint(AppTheme.brand)
@@ -436,9 +436,7 @@ struct SettingsView: View {
 
     private func opdsSection(_ viewModel: SettingsViewModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Catalogue OPDS", systemImage: "books.vertical")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Catalogue OPDS", systemImage: "antenna.radiowaves.left.and.right")
 
             if let token = viewModel.opdsToken {
                 Text(isOpdsTokenRevealed ? token : String(repeating: "•", count: 12))
@@ -484,7 +482,7 @@ struct SettingsView: View {
         @Bindable var viewModel = viewModel
 
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Notifications").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Notifications", systemImage: "bell")
 
             Toggle("Notifications push", isOn: $viewModel.notificationPreferences.push.enabled)
                 .tint(AppTheme.brand)
@@ -525,6 +523,17 @@ struct SettingsView: View {
         .dashboardCard()
     }
 
+    /// A distinct icon per section (tinted `AppTheme.brand`, separate from the title's own
+    /// `textPrimary` color) — every section here now has one, rather than only "Catalogue
+    /// OPDS" standing out as the sole section with one.
+    private func sectionTitle(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage).foregroundStyle(AppTheme.brand)
+            Text(title).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+
     private func saveProfileButton(_ viewModel: SettingsViewModel) -> some View {
         Button {
             Task { await viewModel.saveProfile() }
@@ -546,7 +555,7 @@ struct SettingsView: View {
         @Bindable var viewModel = viewModel
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text("Sécurité").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Sécurité", systemImage: "lock.shield")
 
             VStack(alignment: .leading, spacing: 10) {
                 settingsSecureField(title: "Mot de passe actuel", text: $viewModel.currentPassword, field: .currentPassword)
@@ -658,7 +667,7 @@ struct SettingsView: View {
 
     private var serverSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Serveur").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+            sectionTitle("Serveur", systemImage: "server.rack")
 
             Button(role: .destructive) {
                 Task {

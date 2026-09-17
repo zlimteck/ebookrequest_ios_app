@@ -57,6 +57,12 @@ struct UserService {
         return UserStatsResult(stats: response.stats, calibreEnabled: response.calibreEnabled, hardcoverEnabled: response.hardcoverEnabled)
     }
 
+    /// Throws (400) if the user has no Valentine account at all — neither their own nor an
+    /// enabled shared admin one. Callers should treat that as "nothing to show" (`try?`).
+    func valentineQuota() async throws -> ValentineQuota {
+        try await client.send(APIEndpoint(path: "/api/users/valentine/quota"))
+    }
+
     func opdsToken() async throws -> String {
         let response: OpdsTokenResponse = try await client.send(APIEndpoint(path: "/api/users/opds-token"))
         return response.token

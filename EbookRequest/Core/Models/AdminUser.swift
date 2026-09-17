@@ -14,11 +14,17 @@ struct AdminUser: Codable, Identifiable, Hashable, Sendable {
     let lastActivity: Date?
     let requestLimit: Int?
     let requestLimitDays: Int?
+    /// Per-user limit on downloads via the shared admin Valentine account (`-1` = unlimited,
+    /// default 5/7 days) — has no effect for a user with their own configured Valentine
+    /// account, and never applies to admins. See `NewRequestViewModel`'s Valentine quota display.
+    let valentineDirectLimit: Int?
+    let valentineDirectLimitDays: Int?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case username, email, role, emailVerified, isActive, createdAt
         case lastLogin, lastActivity, requestLimit, requestLimitDays
+        case valentineDirectLimit, valentineDirectLimitDays
     }
 
     var isAdmin: Bool { role == .admin }

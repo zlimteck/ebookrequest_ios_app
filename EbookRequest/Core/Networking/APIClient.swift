@@ -26,8 +26,25 @@ actor APIClient {
     /// Set by `SessionManager`; kept `Sendable` since it's invoked from actor context.
     private var onUnauthorized: (@Sendable () -> Void)?
 
-    init(session: URLSession = .shared) {
-        self.session = session
+    init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+        } else {
+            // Never `.shared` — this client is Bearer-token-only, but `requireAuth` server-side
+            // prioritizes a `token` cookie over the `Authorization` header when both are
+            // present. `.shared`'s cookie jar is process-wide and outlives `clearConfiguration()`/
+            // logout (nothing here ever clears it), so a JWT cookie set by an unrelated flow
+            // (e.g. Passkey's `authenticate-verify`, which sets an httpOnly cookie alongside its
+            // token) would silently keep authenticating every future request as whoever that
+            // cookie belongs to — even after switching accounts with a fresh Bearer token. A
+            // dedicated session with cookies fully disabled removes this entire bug class rather
+            // than relying on remembering to clear cookies at every point that matters.
+            let configuration = URLSessionConfiguration.default
+            configuration.httpCookieAcceptPolicy = .never
+            configuration.httpShouldSetCookies = false
+            configuration.urlCache = nil
+            self.session = URLSession(configuration: configuration)
+        }
 
         let decoder = JSONDecoder()
         // The server (Node/MongoDB) serializes dates with milliseconds
@@ -146,6 +163,14 @@ actor APIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
+        // Every request here is authenticated, and `URLSession.shared`'s cache keys on the URL
+        // alone — it doesn't know the `Authorization` header changed (the server never sends
+        // `Vary: Authorization` or `Cache-Control: no-store`). Without this, logging out and
+        // back in as a *different* account on the same server could silently serve the
+        // previous account's cached response for an identical URL (e.g. `check-token`/`me`),
+        // signing the new session in as the wrong user. `OfflineCache` is the deliberate,
+        // purpose-built cache for offline viewing — this transparent HTTP one must stay off.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(appUserAgent, forHTTPHeaderField: "User-Agent")
         if let contentType = endpoint.contentType {

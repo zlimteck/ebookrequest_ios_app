@@ -58,10 +58,16 @@ struct RequestListView: View {
         @Bindable var viewModel = viewModel
 
         List {
-            if viewModel.quota != nil || horizontalSizeClass == .compact {
+            if viewModel.isShowingCachedData, let updatedAt = viewModel.cacheUpdatedAt {
+                OfflineBanner(updatedAt: updatedAt)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+
+            if viewModel.quota != nil || viewModel.valentineQuota != nil || horizontalSizeClass == .compact {
                 Section {
-                    if let quota = viewModel.quota {
-                        QuotaBanner(quota: quota)
+                    if viewModel.quota != nil || viewModel.valentineQuota != nil {
+                        quotaCard(quota: viewModel.quota, valentineQuota: viewModel.valentineQuota)
                     }
                     if horizontalSizeClass == .compact {
                         recommendationsLink
@@ -182,5 +188,97 @@ struct RequestListView: View {
         }
         .buttonStyle(.plain)
         .dashboardCard(cornerRadius: 20)
+    }
+
+    /// Single card, single header ("Quota" + one icon) — `QuotaBanner` and the Valentine row
+    /// used to each carry their own icon, which read as two unrelated things glued together
+    /// rather than one merged quota summary. Each sub-quota is now just a label/value row
+    /// (label bold-ish, value in `textSecondary`), matching `LabeledContent`-style rows used
+    /// elsewhere in the app.
+    private func quotaCard(quota: RequestQuota?, valentineQuota: ValentineQuota?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "gauge.with.dots.needle.50percent").foregroundStyle(AppTheme.brand)
+                Text("Quota").foregroundStyle(AppTheme.textPrimary)
+            }
+            .font(.subheadline.weight(.semibold))
+
+            if let quota {
+                requestQuotaSubRow(quota)
+            }
+
+            if quota != nil && valentineQuota != nil {
+                Divider().overlay(AppTheme.cardBorder)
+            }
+
+            if let valentineQuota {
+                valentineQuotaSubRow(valentineQuota)
+            }
+        }
+        .dashboardCard(cornerRadius: 20)
+    }
+
+    private func requestQuotaSubRow(_ quota: RequestQuota) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Demandes").foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Text(quota.unlimited ? "Illimité" : "\(quota.used) / \(quota.limit)")
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            .font(.subheadline.weight(.medium))
+
+            if !quota.unlimited {
+                ProgressView(value: quota.progress)
+                    .tint(quota.progress >= 1 ? AppTheme.statusRed : AppTheme.brand)
+                Text("Fenêtre glissante de \(quota.days) jours")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+        }
+    }
+
+    /// Only when the shared admin account is in use and an admin has set a personal limit does
+    /// `personalLimit` carry a second, indented line ("part personnelle") below the account-level
+    /// value — matches the web app's merged "quota du compte + part personnelle" display.
+    private func valentineQuotaSubRow(_ quota: ValentineQuota) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Valentine").foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Text(Self.valentineQuotaValueText(quota))
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            .font(.subheadline.weight(.medium))
+
+            if let personal = quota.personalLimit {
+                if personal.unlimited {
+                    Text("Ta part sur le compte partagé : illimitée")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                } else {
+                    ProgressView(value: personal.progress)
+                        .tint(personal.progress >= 1 ? AppTheme.statusRed : AppTheme.brand)
+                    Text("Ta part sur le compte partagé : \(personal.used) / \(personal.limit) sur \(personal.days) jours")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+        }
+    }
+
+    /// Prefers the server's own pre-formatted `label` (Valentine's home page tooltip text
+    /// as-is, e.g. "60 téléchargements restants") — `remaining` and `total` can each be `nil`
+    /// independently (this account's page only exposed a bare count, no "sur Y" total), so
+    /// building a "`remaining` / `total`" string ourselves would silently drop real data
+    /// whenever only one of the two came back.
+    /// Bare value only ("60", "60 / 100") — no "téléchargements restants" wording, since the
+    /// "Valentine" label to its left already says what it's counting. Falls back to the
+    /// server's full `label` text only when neither number is available at all.
+    private static func valentineQuotaValueText(_ quota: ValentineQuota) -> String {
+        if let remaining = quota.remaining, let total = quota.total { return "\(remaining) / \(total)" }
+        if let remaining = quota.remaining { return "\(remaining)" }
+        if let label = quota.label { return label }
+        return "Indisponible"
     }
 }

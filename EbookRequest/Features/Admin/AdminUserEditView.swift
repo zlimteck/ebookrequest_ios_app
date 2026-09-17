@@ -8,6 +8,8 @@ struct AdminUserEditView: View {
     @State private var role: User.Role
     @State private var requestLimitText: String
     @State private var requestLimitDaysText: String
+    @State private var valentineDirectLimitText: String
+    @State private var valentineDirectLimitDaysText: String
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -21,6 +23,8 @@ struct AdminUserEditView: View {
         _role = State(initialValue: user.role)
         _requestLimitText = State(initialValue: user.requestLimit.map(String.init) ?? "10")
         _requestLimitDaysText = State(initialValue: user.requestLimitDays.map(String.init) ?? "30")
+        _valentineDirectLimitText = State(initialValue: user.valentineDirectLimit.map(String.init) ?? "5")
+        _valentineDirectLimitDaysText = State(initialValue: user.valentineDirectLimitDays.map(String.init) ?? "7")
     }
 
     var body: some View {
@@ -64,6 +68,27 @@ struct AdminUserEditView: View {
                 }
                 .listRowBackground(AppTheme.cardFill)
 
+                Section {
+                    LabeledContent("Limite") {
+                        TextField("5", text: $valentineDirectLimitText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    Text("-1 = illimité").font(.caption).foregroundStyle(AppTheme.textTertiary)
+                    LabeledContent("Fenêtre (jours)") {
+                        TextField("7", text: $valentineDirectLimitDaysText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                } header: {
+                    Text("Quota Valentine")
+                } footer: {
+                    Text("S'applique uniquement quand cet utilisateur passe par le compte Valentine admin partagé (pas d'effet s'il a son propre compte).")
+                }
+                .listRowBackground(AppTheme.cardFill)
+
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(AppTheme.statusRed)
@@ -95,7 +120,9 @@ struct AdminUserEditView: View {
                 id: user.id,
                 role: role,
                 requestLimit: Int(requestLimitText),
-                requestLimitDays: Int(requestLimitDaysText)
+                requestLimitDays: Int(requestLimitDaysText),
+                valentineDirectLimit: Int(valentineDirectLimitText),
+                valentineDirectLimitDays: Int(valentineDirectLimitDaysText)
             )
             onSave(updated)
         } catch let error as APIError {

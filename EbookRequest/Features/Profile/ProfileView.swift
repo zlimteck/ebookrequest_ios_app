@@ -23,6 +23,10 @@ struct ProfileView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if let viewModel, viewModel.isShowingCachedData, let updatedAt = viewModel.cacheUpdatedAt {
+                        OfflineBanner(updatedAt: updatedAt)
+                    }
+
                     if let user = session.currentUser {
                         accountCard(user)
 
@@ -108,8 +112,7 @@ struct ProfileView: View {
             if viewModel == nil {
                 viewModel = ProfileViewModel(client: session.apiClient)
             }
-            await viewModel?.loadStats()
-            await viewModel?.loadReadingHighlights()
+            await viewModel?.load()
             viewModel?.updateWidgetSnapshot()
         }
     }
