@@ -558,6 +558,9 @@ struct NewRequestView: View {
                             Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
                         }
                     }
+                    if let description = book.volumeInfo.description, !description.isEmpty {
+                        ExpandableText(text: description)
+                    }
                     Button("Choisir un autre livre") { viewModel.step = .search }
                 }
                 .listRowBackground(AppTheme.cardFill)

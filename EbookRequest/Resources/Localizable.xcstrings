@@ -320,7 +320,13 @@
     "Les événements des 7 derniers jours apparaîtront ici." : {
 
     },
+    "Les livres déjà téléchargés devront être retéléchargés pour être relus hors ligne." : {
+
+    },
     "Les livres depuis vos demandes complétées sont ajoutés automatiquement, ou ajoutez-en un avec le bouton +." : {
+
+    },
+    "Les livres téléchargés depuis la Bibliothèque ou les Demandes s'affichent ici tant qu'ils restent sur l'appareil." : {
 
     },
     "Lire" : {
@@ -465,6 +471,9 @@
     "Source principale de recherche de métadonnées." : {
 
     },
+    "Supprimer" : {
+
+    },
     "Synchroniser" : {
 
     },
@@ -485,6 +494,9 @@
 
     },
     "Téléchargement…" : {
+
+    },
+    "Téléchargements" : {
 
     },
     "Tester" : {

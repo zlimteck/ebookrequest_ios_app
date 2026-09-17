@@ -25,17 +25,12 @@ struct RequestDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     if request.status == .completed && request.hasDownloadableContent {
-                        BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format)
+                        BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail)
                     }
                     if request.thumbnail.isEmpty {
                         metadataSuggestionCard
                     }
                     metadata
-                    if !request.description.isEmpty {
-                        Text(request.description)
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
                     if !request.userComment.isEmpty {
                         Label(request.userComment, systemImage: "text.bubble")
                             .font(.footnote)
@@ -290,6 +285,10 @@ struct RequestDetailView: View {
                 metadataRow("Pages", "\(request.pageCount)")
             }
             metadataRow("Demandé le", request.createdAt.formatted(date: .abbreviated, time: .omitted))
+            if !request.description.isEmpty {
+                Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
+                ExpandableText(text: request.description)
+            }
         }
         .dashboardCard(cornerRadius: 16)
     }

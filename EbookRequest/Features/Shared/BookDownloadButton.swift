@@ -7,6 +7,7 @@ struct BookDownloadButton: View {
     let requestId: String
     let suggestedTitle: String
     var format: RequestFormat = .unspecified
+    var thumbnail: String = ""
 
     @Environment(SessionManager.self) private var session
     @State private var viewModel: BookDownloadViewModel?
@@ -83,7 +84,7 @@ struct BookDownloadButton: View {
             // download, so returning to this screen shows "Ouvrir" immediately instead of
             // "Lire" (which would otherwise silently re-download a file that's already there).
             if viewModel == nil {
-                viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, client: session.apiClient)
+                viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, title: suggestedTitle, thumbnail: thumbnail, client: session.apiClient)
             }
         }
     }

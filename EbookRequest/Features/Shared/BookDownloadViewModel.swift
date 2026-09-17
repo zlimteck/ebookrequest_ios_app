@@ -18,6 +18,8 @@ final class BookDownloadViewModel {
     private let client: APIClient
     private let requestId: String
     private let fallbackFilename: String
+    private let title: String
+    private let thumbnail: String
 
     /// Keyed by `requestId` (not the server's dynamic `suggestedFilename`, only known *after* a
     /// download completes) so a previously-downloaded file can be found again without first
@@ -25,15 +27,14 @@ final class BookDownloadViewModel {
     /// at any time and was never actually checked before re-downloading, so returning to this
     /// screen always re-fetched the file over the network even when it was already on disk.
     private var destinationURL: URL {
-        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Downloads", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("\(requestId)-\(fallbackFilename)")
+        DownloadsCache.directory.appendingPathComponent("\(requestId)-\(fallbackFilename)")
     }
 
-    init(requestId: String, fallbackFilename: String, client: APIClient) {
+    init(requestId: String, fallbackFilename: String, title: String, thumbnail: String, client: APIClient) {
         self.requestId = requestId
         self.fallbackFilename = fallbackFilename
+        self.title = title
+        self.thumbnail = thumbnail
         self.client = client
         checkForExistingDownload()
     }
@@ -44,7 +45,14 @@ final class BookDownloadViewModel {
         guard case .idle = state else { return }
         if FileManager.default.fileExists(atPath: destinationURL.path) {
             state = .readyToOpen(destinationURL)
+            recordMetadata()
         }
+    }
+
+    /// `DownloadsCacheView` only has the cache directory's filenames to go on, so it can't show a
+    /// cover/title on its own — recorded here, at the one point that actually has both.
+    private func recordMetadata() {
+        DownloadsCache.recordMetadata(requestId: requestId, title: title, thumbnail: thumbnail)
     }
 
     func start() async {
@@ -69,6 +77,7 @@ final class BookDownloadViewModel {
             }
             let finalURL = try relocate(result.fileURL)
             state = .readyToOpen(finalURL)
+            recordMetadata()
         } catch let error as APIError {
             state = .failed(error.errorDescription ?? "Erreur de téléchargement")
         } catch {

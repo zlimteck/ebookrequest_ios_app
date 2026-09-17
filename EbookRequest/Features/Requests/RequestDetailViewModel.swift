@@ -73,7 +73,20 @@ final class RequestDetailViewModel {
     }
 
     func applyEdit(_ updated: BookRequest) {
+        let titleOrAuthorChanged = request.title != updated.title || request.author != updated.author
         request = updated
+        // A cached cover suggestion was searched under the old title/author — stale once either
+        // changes, so drop it and, if still relevant (no cover yet), search again right away
+        // rather than leaving a suggestion for the wrong book until the next screen visit.
+        if titleOrAuthorChanged {
+            metadataCandidates = []
+            Task {
+                await MetadataSearchCache.requestMetadataCandidates.invalidate(updated.id)
+                if updated.thumbnail.isEmpty {
+                    await loadMetadataCandidates()
+                }
+            }
+        }
     }
 
     func delete() async -> Bool {

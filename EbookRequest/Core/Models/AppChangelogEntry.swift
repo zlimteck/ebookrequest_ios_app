@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.6",
+            date: "17 septembre 2026",
+            highlights: [
+                "Bibliothèque : fiche livre étoffée avec résumé, catégorie, pages et date de publication récupérés automatiquement",
+                "Nouvelle demande : le résumé du livre s'affiche désormais aussi sur l'étape de confirmation, avant l'envoi",
+                "Les résumés longs sont repliés avec un bouton « Voir plus », dans Bibliothèque, Demandes et Nouvelle demande",
+                "Réglages : nouvel écran « Téléchargements » listant les livres en cache localement, avec taille occupée, suppression individuelle et bouton pour tout vider",
+                "Les recherches de résumé/couverture ne sont plus refaites inutilement en rouvrant la même fiche pendant la session",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.5",
             date: "17 septembre 2026",
             highlights: [

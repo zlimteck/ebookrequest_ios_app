@@ -15,6 +15,10 @@ final class ReadingLibraryDetailViewModel {
     var isApplyingMetadataCandidate = false
     var metadataErrorMessage: String?
 
+    /// Purely decorative (résumé, pages, catégorie...) — unlike `metadataCandidates`, never
+    /// drives an action, so failures stay silent rather than surfacing an error banner.
+    private(set) var enrichedVolumeInfo: GoogleBookResult.VolumeInfo?
+
     private let service: ReadingService
     private let booksSearchService: BooksSearchService
     private var notesCommitTask: Task<Void, Never>?
@@ -41,6 +45,23 @@ final class ReadingLibraryDetailViewModel {
             metadataErrorMessage = error.errorDescription
         } catch {
             metadataErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// No endpoint returns a single volume by id, so this re-runs the title/author search —
+    /// same approach (and same best-effort accuracy) as the existing missing-cover suggestion
+    /// below. `entry.googleBooksId` is unset for the vast majority of entries (auto-added from
+    /// a completed request, which never records it server-side), so this can't require an exact
+    /// id match; when the id IS set, prefer the matching result, otherwise fall back to the
+    /// top search hit like the cover flow already does.
+    func loadEnrichedMetadataIfNeeded() async {
+        guard enrichedVolumeInfo == nil else { return }
+        guard let results = try? await booksSearchService.search(query: entry.title, author: entry.author),
+              !results.isEmpty else { return }
+        if !entry.googleBooksId.isEmpty {
+            enrichedVolumeInfo = results.first { $0.id == entry.googleBooksId }?.volumeInfo ?? results.first?.volumeInfo
+        } else {
+            enrichedVolumeInfo = results.first?.volumeInfo
         }
     }
 

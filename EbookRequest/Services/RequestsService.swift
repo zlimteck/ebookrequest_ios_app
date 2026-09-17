@@ -141,8 +141,15 @@ struct RequestsService {
     private struct ApplyMetadataPayload: Encodable { let googleBooksId: String }
     private struct ApplyMetadataResponse: Decodable { let success: Bool; let request: BookRequest }
 
+    /// Cached for the app's lifetime (see `MetadataSearchCache`) — unlike `/api/books/search`,
+    /// this endpoint isn't cached server-side at all, and it fires several real Google Books
+    /// calls per request (title variants, author name order) every time this screen appears.
     func metadataCandidates(id: String) async throws -> [MetadataCandidate] {
+        if let cached = await MetadataSearchCache.requestMetadataCandidates.value(for: id) {
+            return cached
+        }
         let response: MetadataCandidatesResponse = try await client.send(APIEndpoint(path: "/api/requests/\(id)/metadata-candidates"))
+        await MetadataSearchCache.requestMetadataCandidates.store(response.candidates, for: id)
         return response.candidates
     }
 

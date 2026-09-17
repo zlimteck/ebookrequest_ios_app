@@ -16,116 +16,31 @@ struct ReadingEntryDetailView: View {
         ZStack {
             DashboardBackground()
 
-            Form {
-                Section {
-                    HStack(alignment: .top, spacing: 16) {
-                        AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
-                            if let image = phase.image {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }
-                        }
-                        .frame(width: 70, height: 96)
-                        .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 8))
-                        .clipShape(.rect(cornerRadius: 8))
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(entry.title).font(.headline).foregroundStyle(AppTheme.textPrimary)
-                            Text(entry.author).foregroundStyle(AppTheme.textSecondary)
-                        }
-                    }
-
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    header
                     if let linkedRequest = entry.linkedRequest, linkedRequest.hasDownloadableContent {
-                        BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title)
-                            .padding(.top, 4)
+                        BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail)
                     }
-                }
-                .listRowBackground(AppTheme.cardFill)
-
-                if entry.thumbnail.isEmpty {
-                    Section {
-                        metadataSuggestionContent
+                    if entry.thumbnail.isEmpty {
+                        metadataSuggestionCard
                     }
-                    .listRowBackground(AppTheme.cardFill)
-                }
-
-                Section("Statut") {
-                    Toggle("Lu", isOn: Binding(
-                        get: { entry.status == .read },
-                        set: { isRead in
-                            Task { await viewModel.updateStatus(isRead ? .read : .unread) }
-                        }
-                    ))
-                    .tint(AppTheme.brand)
-
-                    if entry.status == .unread {
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text("Progression")
-                                Spacer()
-                                Text("\(viewModel.readingProgress)%").foregroundStyle(AppTheme.textSecondary)
-                            }
-                            Slider(
-                                value: Binding(
-                                    get: { Double(viewModel.readingProgress) },
-                                    set: { viewModel.readingProgress = Int($0) }
-                                ),
-                                in: 0...100,
-                                step: 5,
-                                onEditingChanged: { editing in
-                                    if !editing { Task { await viewModel.commitProgress() } }
-                                }
-                            )
-                            .tint(AppTheme.brand)
-                        }
+                    if let volumeInfo = viewModel.enrichedVolumeInfo {
+                        enrichedMetadata(volumeInfo)
                     }
-                }
-                .listRowBackground(AppTheme.cardFill)
-
-                if entry.status == .read {
-                    Section("Note") {
-                        HStack {
-                            Spacer()
-                            RatingPicker(rating: Binding(
-                                get: { viewModel.rating },
-                                set: { newValue in
-                                    viewModel.rating = newValue
-                                    Task { await viewModel.commitRating() }
-                                }
-                            ))
-                            Spacer()
-                        }
+                    statusCard
+                    notesCard
+                    if let errorMessage = viewModel.errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(AppTheme.statusRed)
                     }
-                    .listRowBackground(AppTheme.cardFill)
-                }
-
-                Section("Notes personnelles") {
-                    TextEditor(text: $viewModel.notes)
-                        .frame(minHeight: 100)
-                        .scrollContentBackground(.hidden)
-                        .onChange(of: viewModel.notes) { _, _ in
-                            viewModel.scheduleNotesCommit()
-                        }
-                }
-                .listRowBackground(AppTheme.cardFill)
-
-                if let errorMessage = viewModel.errorMessage {
-                    Section {
-                        Text(errorMessage).foregroundStyle(AppTheme.statusRed)
-                    }
-                    .listRowBackground(AppTheme.cardFill)
-                }
-
-                Section {
                     Button("Retirer de la bibliothèque", role: .destructive) {
                         showDeleteConfirmation = true
                     }
+                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.bordered)
                 }
-                .listRowBackground(AppTheme.cardFill)
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
         }
         .navigationTitle(entry.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -147,10 +62,162 @@ struct ReadingEntryDetailView: View {
             if entry.thumbnail.isEmpty {
                 await viewModel.loadMetadataCandidates()
             }
+            await viewModel.loadEnrichedMetadataIfNeeded()
         }
     }
 
+    private var header: some View {
+        HStack(alignment: .top, spacing: 16) {
+            AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
+                if let image = phase.image {
+                    image.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: 84, height: 116)
+            .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 10))
+            .clipShape(.rect(cornerRadius: 10))
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(entry.title).font(.title3.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                Text(entry.author).foregroundStyle(AppTheme.textSecondary)
+                if entry.status == .read {
+                    RatingPicker(rating: Binding(
+                        get: { viewModel.rating },
+                        set: { newValue in
+                            viewModel.rating = newValue
+                            Task { await viewModel.commitRating() }
+                        }
+                    ), size: .small)
+                    .padding(.top, 4)
+                }
+            }
+        }
+    }
+
+    private func enrichedMetadata(_ volumeInfo: GoogleBookResult.VolumeInfo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let categories = volumeInfo.categories, let category = categories.first {
+                metadataRow("Catégorie", category)
+            }
+            if let pageCount = volumeInfo.pageCount, pageCount > 0 {
+                metadataRow("Pages", "\(pageCount)")
+            }
+            if let publishedDate = volumeInfo.publishedDate, let formatted = formattedPublishedDate(publishedDate) {
+                metadataRow("Publié le", formatted)
+            }
+            if let description = volumeInfo.description, !description.isEmpty {
+                Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
+                ExpandableText(text: description)
+            }
+        }
+        .dashboardCard(cornerRadius: 16)
+    }
+
+    private func metadataRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(AppTheme.textSecondary)
+            Spacer()
+            Text(value).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline)
+    }
+
+    /// Google Books' `publishedDate` comes back in varying precision (`"2025"`, `"2025-03"`,
+    /// `"2025-03-12"`, or a full ISO instant like `"2025-03-12T00:00:00Z"`) — falls back through
+    /// each format rather than showing the raw ISO string.
+    private func formattedPublishedDate(_ raw: String) -> String? {
+        guard !raw.isEmpty else { return nil }
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [.withInternetDateTime]
+        if let date = isoFormatter.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) {
+            return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+        }
+        let dateOnlyFormatter = DateFormatter()
+        dateOnlyFormatter.locale = Locale(identifier: "fr_FR")
+        for (inputFormat, outputTemplate) in [("yyyy-MM-dd", "d MMMM yyyy"), ("yyyy-MM", "MMMM yyyy"), ("yyyy", "yyyy")] {
+            dateOnlyFormatter.dateFormat = inputFormat
+            if let date = dateOnlyFormatter.date(from: raw) {
+                dateOnlyFormatter.dateFormat = outputTemplate
+                return dateOnlyFormatter.string(from: date)
+            }
+        }
+        return raw
+    }
+
+    private var statusCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionTitle("Statut", systemImage: "checkmark.circle")
+
+            Toggle("Lu", isOn: Binding(
+                get: { entry.status == .read },
+                set: { isRead in
+                    Task { await viewModel.updateStatus(isRead ? .read : .unread) }
+                }
+            ))
+            .tint(AppTheme.brand)
+
+            if entry.status == .unread {
+                Divider().overlay(AppTheme.cardBorder)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Progression").foregroundStyle(AppTheme.textSecondary)
+                        Spacer()
+                        Text("\(viewModel.readingProgress)%").foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .font(.subheadline)
+                    Slider(
+                        value: Binding(
+                            get: { Double(viewModel.readingProgress) },
+                            set: { viewModel.readingProgress = Int($0) }
+                        ),
+                        in: 0...100,
+                        step: 5,
+                        onEditingChanged: { editing in
+                            if !editing { Task { await viewModel.commitProgress() } }
+                        }
+                    )
+                    .tint(AppTheme.brand)
+                }
+            }
+        }
+        .dashboardCard()
+    }
+
+    private var notesCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionTitle("Notes personnelles", systemImage: "note.text")
+            TextEditor(text: $viewModel.notes)
+                .frame(minHeight: 100)
+                .scrollContentBackground(.hidden)
+                .onChange(of: viewModel.notes) { _, _ in
+                    viewModel.scheduleNotesCommit()
+                }
+        }
+        .dashboardCard()
+    }
+
+    private func sectionTitle(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage).foregroundStyle(AppTheme.brand)
+            Text(title).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+
     // MARK: Metadata recovery
+
+    @ViewBuilder
+    private var metadataSuggestionCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            metadataSuggestionContent
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCard()
+    }
 
     @ViewBuilder
     private var metadataSuggestionContent: some View {
@@ -284,13 +351,26 @@ struct ReadingEntryDetailView: View {
 }
 
 private struct RatingPicker: View {
+    enum Size {
+        case small
+        case regular
+
+        var font: Font {
+            switch self {
+            case .small: return .footnote
+            case .regular: return .title2
+            }
+        }
+    }
+
     @Binding var rating: Int
+    var size: Size = .regular
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: size == .small ? 3 : 8) {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: star <= rating ? "star.fill" : "star")
-                    .font(.title2)
+                    .font(size.font)
                     .foregroundStyle(.yellow)
                     .onTapGesture {
                         rating = (rating == star) ? 0 : star

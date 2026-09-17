@@ -3,7 +3,14 @@ import Foundation
 struct BooksSearchService {
     let client: APIClient
 
+    /// Cached for the app's lifetime (see `MetadataSearchCache`) — every request/reading detail
+    /// screen calls this with the same title/author on each appearance, and the result never
+    /// changes within a session.
     func search(query: String, author: String? = nil) async throws -> [GoogleBookResult] {
+        let cacheKey = "\(query.lowercased())|\(author?.lowercased() ?? "")"
+        if let cached = await MetadataSearchCache.googleBooksSearch.value(for: cacheKey) {
+            return cached
+        }
         var queryItems: [URLQueryItem] = [URLQueryItem(name: "q", value: query)]
         if let author, !author.isEmpty {
             queryItems.append(URLQueryItem(name: "author", value: author))
@@ -11,6 +18,7 @@ struct BooksSearchService {
         let response: GoogleBooksSearchResponse = try await client.send(
             APIEndpoint(path: "/api/books/search", queryItems: queryItems)
         )
+        await MetadataSearchCache.googleBooksSearch.store(response.results, for: cacheKey)
         return response.results
     }
 

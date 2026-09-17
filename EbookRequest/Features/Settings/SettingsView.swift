@@ -95,6 +95,7 @@ struct SettingsView: View {
                 calibreSection(viewModel)
                 opdsSection(viewModel)
                 siriCommandsLink
+                downloadsCacheLink
                 applicationLink
                 serverSection
             }
@@ -725,6 +726,29 @@ struct SettingsView: View {
                     .foregroundStyle(AppTheme.brand)
                     .frame(width: 24)
                 Text("Application")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    private var downloadsCacheLink: some View {
+        NavigationLink {
+            DownloadsCacheView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "internaldrive")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Téléchargements")
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")
