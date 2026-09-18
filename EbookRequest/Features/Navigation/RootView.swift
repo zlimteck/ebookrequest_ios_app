@@ -19,6 +19,7 @@ struct RootView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection: AppSection? = .requests
+    @State private var readingLibraryPath = NavigationPath()
     @State private var whatsNewEntry: AppChangelogEntry?
     @AppStorage("lastSeenChangelogVersion") private var lastSeenChangelogVersion = ""
 
@@ -39,10 +40,22 @@ struct RootView: View {
             guard let type = notification.object as? String else { return }
             handleShortcut(type)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openReadingEntry)) { _ in
+            selection = .readingLibrary
+        }
         .task {
             if let type = UserDefaults.standard.string(forKey: AppDelegate.pendingShortcutDefaultsKey) {
                 UserDefaults.standard.removeObject(forKey: AppDelegate.pendingShortcutDefaultsKey)
                 handleShortcut(type)
+            }
+            if let entryId = UserDefaults.standard.string(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey) {
+                UserDefaults.standard.removeObject(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey)
+                selection = .readingLibrary
+                // `ReadingLibraryView` isn't mounted yet on a cold launch — its own `.task` isn't
+                // registered to receive `.openReadingEntry` until after this `selection` change
+                // triggers SwiftUI to build it, hence the beat of delay before re-posting.
+                try? await Task.sleep(for: .milliseconds(300))
+                NotificationCenter.default.post(name: .openReadingEntry, object: entryId)
             }
         }
         .task { checkForWhatsNew() }
@@ -85,8 +98,17 @@ struct RootView: View {
 
     private func tab(for section: AppSection) -> some TabContent<AppSection> {
         Tab(section.tabTitle, systemImage: section.symbolName, value: section) {
-            NavigationStack {
-                SectionDetailView(section: section)
+            if section == .readingLibrary {
+                // Only this tab needs a controllable `path` — a Spotlight tap pushes straight
+                // to a `ReadingEntry`'s detail, which `ReadingLibraryView` does itself once it
+                // has the matching entry loaded (see its own `.onReceive(.openReadingEntry)`).
+                NavigationStack(path: $readingLibraryPath) {
+                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath)
+                }
+            } else {
+                NavigationStack {
+                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath)
+                }
             }
         }
         .badge(badgeCount(for: section))
@@ -101,6 +123,7 @@ struct RootView: View {
 /// Resolves an `AppSection` to its root feature view.
 struct SectionDetailView: View {
     let section: AppSection
+    var readingLibraryPath: Binding<NavigationPath>
 
     var body: some View {
         switch section {
@@ -109,7 +132,7 @@ struct SectionDetailView: View {
         case .newRequest:
             NewRequestView()
         case .readingLibrary:
-            ReadingLibraryView()
+            ReadingLibraryView(path: readingLibraryPath)
         case .notifications:
             NotificationsView()
         case .recommendations:

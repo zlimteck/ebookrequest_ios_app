@@ -8,9 +8,12 @@ struct AdminRequestDetailView: View {
     @State private var showCancelReasonPrompt = false
     @State private var cancelReason = ""
     @State private var isPresentingMetadataPicker = false
+    @State private var isPresentingConnectorsSearch = false
+    private let client: APIClient
 
     init(request: BookRequest, client: APIClient) {
         _viewModel = State(initialValue: AdminRequestDetailViewModel(request: request, client: client))
+        self.client = client
     }
 
     private var request: BookRequest { viewModel.request }
@@ -148,6 +151,16 @@ struct AdminRequestDetailView: View {
                         .tint(AppTheme.brand)
                         .disabled(viewModel.isSelectingExistingFile)
                     }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        downloadLinkGroupCaption("Recherche manuelle")
+                        Button {
+                            isPresentingConnectorsSearch = true
+                        } label: {
+                            Label("Rechercher sur les connecteurs", systemImage: "magnifyingglass")
+                        }
+                        .tint(AppTheme.brand)
+                    }
                 }
                 .listRowBackground(AppTheme.cardFill)
 
@@ -195,6 +208,13 @@ struct AdminRequestDetailView: View {
         .sheet(isPresented: $isPresentingExistingFilePicker) {
             NavigationStack {
                 existingFilePickerSheet
+            }
+        }
+        .sheet(isPresented: $isPresentingConnectorsSearch) {
+            NavigationStack {
+                ConnectorsSearchView(requestId: request.id, initialQuery: request.title, client: client) {
+                    Task { await viewModel.refresh() }
+                }
             }
         }
         .task {

@@ -6,6 +6,7 @@ struct RequestDetailView: View {
     @State private var isPresentingEdit = false
     @State private var isPresentingMetadataPicker = false
     @State private var isPresentingFixShelves = false
+    @State private var isPresentingSendByEmail = false
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionManager.self) private var session
     private let client: APIClient
@@ -26,6 +27,12 @@ struct RequestDetailView: View {
                     header
                     if request.status == .completed && request.hasDownloadableContent {
                         BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail)
+                        Button {
+                            isPresentingSendByEmail = true
+                        } label: {
+                            Label("Envoyer par email", systemImage: "envelope").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
                     }
                     if request.thumbnail.isEmpty {
                         metadataSuggestionCard
@@ -75,6 +82,11 @@ struct RequestDetailView: View {
         .sheet(isPresented: $isPresentingFixShelves) {
             NavigationStack {
                 FixShelvesView(requestId: request.id, isAdmin: session.currentUser?.isAdmin ?? false, client: client)
+            }
+        }
+        .sheet(isPresented: $isPresentingSendByEmail) {
+            NavigationStack {
+                SendByEmailSheet(requestId: request.id, client: client)
             }
         }
         .sheet(isPresented: $isPresentingEdit) {

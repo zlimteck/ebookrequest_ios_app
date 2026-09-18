@@ -22,6 +22,7 @@ struct SettingsView: View {
     private enum Field {
         case email, kindleEmail, currentPassword, newPassword, confirmPassword
         case calibreURL, calibreUsername, calibrePassword, newCalibreShelf
+        case hardcoverApiKey
     }
 
     var body: some View {
@@ -48,6 +49,7 @@ struct SettingsView: View {
                 viewModel = SettingsViewModel(client: session.apiClient, user: user)
             }
             await viewModel?.loadCalibreConfig()
+            await viewModel?.loadHardcoverConfig()
             await viewModel?.loadOpdsToken()
         }
         .photosPicker(isPresented: $isPresentingPhotoPicker, selection: $selectedPhoto, matching: .images)
@@ -93,6 +95,7 @@ struct SettingsView: View {
                 notificationsSection(viewModel)
                 kindleSection(viewModel)
                 calibreSection(viewModel)
+                hardcoverSection(viewModel)
                 opdsSection(viewModel)
                 siriCommandsLink
                 downloadsCacheLink
@@ -284,7 +287,7 @@ struct SettingsView: View {
             if let sync = viewModel.calibreSyncResult {
                 // The real push/fail/skip outcome is computed in the background and arrives
                 // later as a push notification — this response only confirms it started.
-                Text(sync.message ?? "Synchronisation démarrée pour \(sync.total) livre(s) — tu seras notifié une fois terminée.")
+                Text(sync.message ?? "Synchronisation démarrée pour \(sync.total) livre(s). Tu seras notifié une fois terminée.")
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
@@ -341,6 +344,125 @@ struct SettingsView: View {
             .buttonStyle(.borderedProminent)
             .tint(AppTheme.brand)
             .disabled(viewModel.isSavingCalibre)
+        }
+        .dashboardCard()
+    }
+
+    // MARK: Hardcover
+
+    private func hardcoverSection(_ viewModel: SettingsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                sectionTitle("Hardcover", systemImage: "book.closed")
+                Spacer()
+                if viewModel.isLoadingHardcover {
+                    ProgressView().tint(AppTheme.brand)
+                } else {
+                    Toggle("", isOn: Binding(
+                        get: { viewModel.hardcoverConfig?.enabled ?? false },
+                        set: { newValue in Task { await viewModel.saveHardcoverConfig(enabled: newValue) } }
+                    ))
+                    .labelsHidden()
+                    .tint(AppTheme.brand)
+                }
+            }
+
+            Text("Synchronise le statut et la note de vos livres avec votre bibliothèque Hardcover.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Clé API").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                SecureField(viewModel.hardcoverConfig?.hasApiKey == true ? "Inchangée" : "Clé API Hardcover", text: $viewModel.hardcoverApiKey)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .textFieldStyle(.plain)
+                    .focused($focusedField, equals: .hardcoverApiKey)
+            }
+
+            if viewModel.hardcoverTestResult != nil || viewModel.hardcoverSyncMessage != nil || viewModel.hardcoverImportMessage != nil || viewModel.hardcoverErrorMessage != nil {
+                Divider().overlay(AppTheme.cardBorder)
+            }
+
+            if let result = viewModel.hardcoverTestResult {
+                Label(result.message ?? (result.success ? "Clé valide" : "Clé invalide"), systemImage: result.success ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(result.success ? AppTheme.statusGreen : AppTheme.statusRed)
+            }
+
+            if let message = viewModel.hardcoverSyncMessage {
+                Text(message).font(.caption).foregroundStyle(AppTheme.textSecondary)
+            }
+
+            if let message = viewModel.hardcoverImportMessage {
+                Text(message).font(.caption).foregroundStyle(AppTheme.textSecondary)
+            }
+
+            if let errorMessage = viewModel.hardcoverErrorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            if let lastSync = viewModel.hardcoverConfig?.lastSync {
+                Text("Dernière synchronisation : \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+
+            Divider().overlay(AppTheme.cardBorder)
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await viewModel.testHardcoverKey() }
+                } label: {
+                    if viewModel.isTestingHardcover {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Tester")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isTestingHardcover || (viewModel.hardcoverApiKey.isEmpty && viewModel.hardcoverConfig?.hasApiKey != true))
+
+                Button {
+                    Task { await viewModel.syncHardcoverNow() }
+                } label: {
+                    if viewModel.isSyncingHardcoverNow {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Synchroniser")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSyncingHardcoverNow || viewModel.hardcoverConfig?.enabled != true)
+
+                Button {
+                    Task { await viewModel.importHardcoverLibrary() }
+                } label: {
+                    if viewModel.isImportingHardcoverLibrary {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Importer")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isImportingHardcoverLibrary || viewModel.hardcoverConfig?.enabled != true)
+
+                Spacer()
+            }
+
+            Button {
+                Task { await viewModel.saveHardcoverConfig(enabled: viewModel.hardcoverConfig?.enabled ?? false) }
+            } label: {
+                if viewModel.isSavingHardcover {
+                    ProgressView().tint(.white).frame(maxWidth: .infinity)
+                } else {
+                    Text("Enregistrer").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isSavingHardcover)
         }
         .dashboardCard()
     }

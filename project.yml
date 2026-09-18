@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.6"
+    MARKETING_VERSION: "0.1.7"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
@@ -67,11 +67,14 @@ targets:
     dependencies:
       - target: EbookRequestWidgetExtension
         embed: true
+      - target: EbookRequestShare
+        embed: true
     entitlements:
       path: EbookRequest/EbookRequestFull.entitlements
       properties:
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.ebookrequest.ios.full
+          - $(AppIdentifierPrefix)group.com.ebookrequest.ios
         com.apple.developer.associated-domains:
           - webcredentials:app.ebookrequest.fr
           - webcredentials:ebooks.cgus.ovh
@@ -111,6 +114,55 @@ targets:
     entitlements:
       path: EbookRequestWidget/EbookRequestWidget.entitlements
       properties:
+        com.apple.security.application-groups:
+          - group.com.ebookrequest.ios
+
+  # Share Sheet extension — "share a link from Safari/Amazon/etc. → create a request" without
+  # first opening the app. Reuses `APIClient`/`RequestsService`/models from the app target (all
+  # pure Foundation, no UIKit/SwiftUI dependency) rather than duplicating request-creation logic;
+  # deliberately does NOT reuse `SessionManager` (push/logout side effects, SwiftUI-environment
+  # coupling not needed here) — just reads the already-saved session via `CredentialsStore`,
+  # which now lives in the `group.com.ebookrequest.ios` shared Keychain group for this reason.
+  EbookRequestShare:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: EbookRequestShare
+      - path: EbookRequest/Core/Models
+      - path: EbookRequest/Core/Networking
+      - path: EbookRequest/Core/Keychain
+      - path: EbookRequest/Core/Session/ServerCredentials.swift
+      - path: EbookRequest/Services/RequestsService.swift
+      - path: EbookRequest/Services/BooksSearchService.swift
+    info:
+      path: EbookRequestShare/Info.plist
+      properties:
+        CFBundleDisplayName: EbookRequest
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # Safari shares a "web page" (URL + preprocessed page content); most third-party
+            # apps (Amazon, Fnac...) instead share a plain URL or even plain text containing
+            # one — all three need to be accepted separately, "web page" alone only covers Safari.
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebookrequest.ios.full.share
+        PRODUCT_NAME: EbookRequestShare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+    entitlements:
+      path: EbookRequestShare/EbookRequestShare.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)group.com.ebookrequest.ios
         com.apple.security.application-groups:
           - group.com.ebookrequest.ios
 

@@ -131,6 +131,9 @@
     "Aucun fichier n'a encore été téléversé sur le serveur." : {
 
     },
+    "Autre adresse" : {
+
+    },
     "Ça peut prendre quelques secondes, merci de patienter." : {
 
     },
@@ -146,10 +149,16 @@
     "Changer le mot de passe" : {
 
     },
+    "Clé API" : {
+
+    },
     "Commandes Siri" : {
 
     },
     "Configuration d'envoi, distincte des préférences de notification ci-dessous." : {
+
+    },
+    "Connecteur désactivé" : {
 
     },
     "Connecteur premium avec identifiants, téléchargement automatique via cron." : {
@@ -299,6 +308,9 @@
     "Hors ligne — mis à jour à %@" : {
 
     },
+    "Importer" : {
+
+    },
     "Impossible de vérifier les services pour l'instant." : {
 
     },
@@ -327,6 +339,9 @@
 
     },
     "Les livres téléchargés depuis la Bibliothèque ou les Demandes s'affichent ici tant qu'ils restent sur l'appareil." : {
+
+    },
+    "Limite le nombre de livres qu'il peut envoyer par email (vers une adresse quelconque), pour protéger le serveur mail partagé de l'instance. Ne s'applique jamais aux admins." : {
 
     },
     "Lire" : {
@@ -417,6 +432,9 @@
     "Quota" : {
 
     },
+    "Quota d'envois par email" : {
+
+    },
     "Quota Valentine" : {
 
     },
@@ -468,10 +486,16 @@
     "Source de repli si Google Books ne trouve rien." : {
 
     },
+    "Source inaccessible" : {
+
+    },
     "Source principale de recherche de métadonnées." : {
 
     },
     "Supprimer" : {
+
+    },
+    "Synchronise le statut et la note de vos livres avec votre bibliothèque Hardcover." : {
 
     },
     "Synchroniser" : {

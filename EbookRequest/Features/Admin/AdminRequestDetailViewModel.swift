@@ -116,6 +116,14 @@ final class AdminRequestDetailViewModel {
         await apply { try await self.service.selectExistingFile(id: self.request.id, filePath: file.filePath) }
     }
 
+    /// Called after a connector search's download completes (`ConnectorsSearchView`) — there's
+    /// no single-request GET endpoint, so this refetches the admin list and picks the matching
+    /// one back out, same cost as the initial list load this screen was opened from.
+    func refresh() async {
+        guard let refreshed = try? await service.allRequests().first(where: { $0.id == request.id }) else { return }
+        request = refreshed
+    }
+
     private func apply(_ operation: () async throws -> BookRequest) async {
         do {
             request = try await operation()

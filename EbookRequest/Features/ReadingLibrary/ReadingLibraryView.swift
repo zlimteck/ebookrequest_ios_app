@@ -2,8 +2,13 @@ import SwiftUI
 
 struct ReadingLibraryView: View {
     @Environment(SessionManager.self) private var session
+    @Binding var path: NavigationPath
     @State private var viewModel: ReadingLibraryViewModel?
     @State private var isPresentingAddBook = false
+    /// Set by `.onReceive(.openReadingEntry)` when the matching entry isn't loaded yet — applied
+    /// as soon as `viewModel.entries` comes in, since a cold launch races the Spotlight handoff
+    /// against this view's own `load()`.
+    @State private var pendingSpotlightEntryId: String?
 
     var body: some View {
         ZStack {
@@ -46,7 +51,23 @@ struct ReadingLibraryView: View {
                 viewModel = ReadingLibraryViewModel(client: session.apiClient)
             }
             await viewModel?.load()
+            pushPendingSpotlightEntryIfNeeded()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openReadingEntry)) { notification in
+            guard let entryId = notification.object as? String else { return }
+            pendingSpotlightEntryId = entryId
+            pushPendingSpotlightEntryIfNeeded()
+        }
+    }
+
+    /// A Spotlight tap can arrive before `viewModel.entries` is loaded (cold launch) or after
+    /// (app already running, tab already visited) — this covers both, retrying once `load()`
+    /// finishes if the entry wasn't found yet.
+    private func pushPendingSpotlightEntryIfNeeded() {
+        guard let entryId = pendingSpotlightEntryId,
+              let entry = viewModel?.entries.first(where: { $0.id == entryId }) else { return }
+        pendingSpotlightEntryId = nil
+        path.append(entry)
     }
 
     @ViewBuilder

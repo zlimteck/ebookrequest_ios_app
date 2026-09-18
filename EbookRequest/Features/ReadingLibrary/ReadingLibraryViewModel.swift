@@ -55,6 +55,7 @@ final class ReadingLibraryViewModel {
             entries = try await service.list()
             isShowingCachedData = false
             OfflineCache.save(entries, key: Self.cacheKey)
+            SpotlightIndexer.reindex(entries)
         } catch {
             guard let cached = OfflineCache.load([ReadingEntry].self, key: Self.cacheKey) else {
                 if let error = error as? APIError {
@@ -80,6 +81,7 @@ final class ReadingLibraryViewModel {
             try await service.delete(id: entry.id)
             entries.removeAll { $0.id == entry.id }
             OfflineCache.save(entries, key: Self.cacheKey)
+            SpotlightIndexer.deindex(entry.id)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

@@ -1,5 +1,6 @@
 import UIKit
 import AppIntents
+import CoreSpotlight
 // Not yet audited for Swift concurrency (see the same workaround in `BackgroundRefreshService.swift`
 // for `BackgroundTasks`) — without this, the async `UNUserNotificationCenterDelegate` methods below
 // fail to compile under strict concurrency with a false-positive Sendable error.
@@ -14,6 +15,10 @@ extension Notification.Name {
     /// `SessionManager` listens for this to register it with the server, since `AppDelegate`
     /// has no direct access to the authenticated `APIClient`.
     static let apnsDeviceTokenReceived = Notification.Name("com.ebookrequest.apnsDeviceTokenReceived")
+    /// Posted when a Spotlight search result is tapped (`object` is the `ReadingEntry.id`) —
+    /// both `RootView` (switches to the Bibliothèque tab) and `ReadingLibraryView` (pushes the
+    /// matching entry's detail, once loaded) react to it independently.
+    static let openReadingEntry = Notification.Name("com.ebookrequest.openReadingEntry")
 }
 
 enum ShortcutType {
@@ -30,6 +35,10 @@ enum ShortcutType {
 /// the same `.shortcutAction` notification so the rest of the app only has one thing to listen to.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static let pendingShortcutDefaultsKey = "pendingShortcutType"
+    /// Same cold-launch handoff as `pendingShortcutDefaultsKey`, for a Spotlight tap instead of
+    /// a Home Screen quick action — `RootView` isn't mounted yet when `configurationForConnecting`
+    /// runs, so the entry id waits here until its own `.task` picks it up.
+    static let pendingSpotlightEntryDefaultsKey = "pendingSpotlightEntryId"
 
     func application(
         _ application: UIApplication,
@@ -75,6 +84,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> UISceneConfiguration {
         if let shortcut = options.shortcutItem {
             UserDefaults.standard.set(shortcut.type, forKey: Self.pendingShortcutDefaultsKey)
+        }
+        if let activity = options.userActivities.first(where: { $0.activityType == CSSearchableItemActionType }),
+           let entryId = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+            UserDefaults.standard.set(entryId, forKey: Self.pendingSpotlightEntryDefaultsKey)
         }
         let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
@@ -147,5 +160,14 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     ) {
         NotificationCenter.default.post(name: .shortcutAction, object: shortcutItem.type)
         completionHandler(true)
+    }
+
+    /// Warm-launch path for a Spotlight tap (app already running) — the cold-launch path goes
+    /// through `AppDelegate.configurationForConnecting` instead, since this method isn't called
+    /// until after a scene already exists.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let entryId = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+        NotificationCenter.default.post(name: .openReadingEntry, object: entryId)
     }
 }

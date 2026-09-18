@@ -15,6 +15,8 @@ struct AdminUsersService {
         let requestLimitDays: Int?
         let valentineDirectLimit: Int?
         let valentineDirectLimitDays: Int?
+        let emailSendLimit: Int?
+        let emailSendLimitDays: Int?
     }
     private struct UserEnvelope: Decodable { let success: Bool; let message: String?; let user: AdminUser }
     private struct ToggleActiveResponse: Decodable { let isActive: Bool; let message: String? }
@@ -39,11 +41,14 @@ struct AdminUsersService {
         requestLimit: Int?,
         requestLimitDays: Int?,
         valentineDirectLimit: Int? = nil,
-        valentineDirectLimitDays: Int? = nil
+        valentineDirectLimitDays: Int? = nil,
+        emailSendLimit: Int? = nil,
+        emailSendLimitDays: Int? = nil
     ) async throws -> AdminUser {
         let payload = UpdateUserPayload(
             role: role, requestLimit: requestLimit, requestLimitDays: requestLimitDays,
-            valentineDirectLimit: valentineDirectLimit, valentineDirectLimitDays: valentineDirectLimitDays
+            valentineDirectLimit: valentineDirectLimit, valentineDirectLimitDays: valentineDirectLimitDays,
+            emailSendLimit: emailSendLimit, emailSendLimitDays: emailSendLimitDays
         )
         let endpoint = try APIEndpoint.json("/api/admin/users/\(id)", method: .put, body: payload, encoder: await client.jsonEncoder)
         let response: UserEnvelope = try await client.send(endpoint)

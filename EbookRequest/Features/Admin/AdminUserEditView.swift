@@ -10,6 +10,8 @@ struct AdminUserEditView: View {
     @State private var requestLimitDaysText: String
     @State private var valentineDirectLimitText: String
     @State private var valentineDirectLimitDaysText: String
+    @State private var emailSendLimitText: String
+    @State private var emailSendLimitDaysText: String
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -25,6 +27,8 @@ struct AdminUserEditView: View {
         _requestLimitDaysText = State(initialValue: user.requestLimitDays.map(String.init) ?? "30")
         _valentineDirectLimitText = State(initialValue: user.valentineDirectLimit.map(String.init) ?? "5")
         _valentineDirectLimitDaysText = State(initialValue: user.valentineDirectLimitDays.map(String.init) ?? "7")
+        _emailSendLimitText = State(initialValue: user.emailSendLimit.map(String.init) ?? "10")
+        _emailSendLimitDaysText = State(initialValue: user.emailSendLimitDays.map(String.init) ?? "7")
     }
 
     var body: some View {
@@ -89,6 +93,27 @@ struct AdminUserEditView: View {
                 }
                 .listRowBackground(AppTheme.cardFill)
 
+                Section {
+                    LabeledContent("Limite") {
+                        TextField("10", text: $emailSendLimitText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    Text("-1 = illimité").font(.caption).foregroundStyle(AppTheme.textTertiary)
+                    LabeledContent("Fenêtre (jours)") {
+                        TextField("7", text: $emailSendLimitDaysText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                } header: {
+                    Text("Quota d'envois par email")
+                } footer: {
+                    Text("Limite le nombre de livres qu'il peut envoyer par email (vers une adresse quelconque), pour protéger le serveur mail partagé de l'instance. Ne s'applique jamais aux admins.")
+                }
+                .listRowBackground(AppTheme.cardFill)
+
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(AppTheme.statusRed)
@@ -122,7 +147,9 @@ struct AdminUserEditView: View {
                 requestLimit: Int(requestLimitText),
                 requestLimitDays: Int(requestLimitDaysText),
                 valentineDirectLimit: Int(valentineDirectLimitText),
-                valentineDirectLimitDays: Int(valentineDirectLimitDaysText)
+                valentineDirectLimitDays: Int(valentineDirectLimitDaysText),
+                emailSendLimit: Int(emailSendLimitText),
+                emailSendLimitDays: Int(emailSendLimitDaysText)
             )
             onSave(updated)
         } catch let error as APIError {

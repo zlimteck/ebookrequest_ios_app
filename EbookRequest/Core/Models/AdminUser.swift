@@ -19,12 +19,18 @@ struct AdminUser: Codable, Identifiable, Hashable, Sendable {
     /// account, and never applies to admins. See `NewRequestViewModel`'s Valentine quota display.
     let valentineDirectLimit: Int?
     let valentineDirectLimitDays: Int?
+    /// Per-user limit on `POST /api/requests/:id/send-email` (any address, `-1` = unlimited,
+    /// default 10/7 days) — protects the instance's shared mail server from abuse, never applies
+    /// to admins.
+    let emailSendLimit: Int?
+    let emailSendLimitDays: Int?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case username, email, role, emailVerified, isActive, createdAt
         case lastLogin, lastActivity, requestLimit, requestLimitDays
         case valentineDirectLimit, valentineDirectLimitDays
+        case emailSendLimit, emailSendLimitDays
     }
 
     var isAdmin: Bool { role == .admin }

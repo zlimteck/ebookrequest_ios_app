@@ -14,6 +14,18 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.7",
+            date: "18 septembre 2026",
+            highlights: [
+                "Nouveau : partage depuis Safari ou une autre app (Amazon, Fnac...) pour créer une demande directement, sans ouvrir EbookRequest",
+                "La Bibliothèque est désormais indexée dans la recherche iOS (Spotlight) : un tap sur un résultat ouvre directement la fiche du livre",
+                "Nouveau : envoyer le livre d'une demande complétée par email (vers son adresse ou une adresse libre), depuis Demandes et Bibliothèque",
+                "Admin : recherche manuelle sur les connecteurs (Valentine, Anna's Archive, LibGen, Fourtoutici) directement depuis une demande, avec téléchargement en un tap",
+                "Réglages : nouvelle section Hardcover (activation, clé API, test, synchronisation manuelle et import de la bibliothèque)",
+                "Admin : quota d'envois par email configurable par utilisateur",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.6",
             date: "17 septembre 2026",
             highlights: [

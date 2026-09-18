@@ -3,8 +3,10 @@ import SwiftUI
 struct ReadingEntryDetailView: View {
     @State private var viewModel: ReadingLibraryDetailViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(SessionManager.self) private var session
     @State private var showDeleteConfirmation = false
     @State private var isPresentingMetadataPicker = false
+    @State private var isPresentingSendByEmail = false
 
     init(entry: ReadingEntry, client: APIClient) {
         _viewModel = State(initialValue: ReadingLibraryDetailViewModel(entry: entry, client: client))
@@ -21,6 +23,12 @@ struct ReadingEntryDetailView: View {
                     header
                     if let linkedRequest = entry.linkedRequest, linkedRequest.hasDownloadableContent {
                         BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail)
+                        Button {
+                            isPresentingSendByEmail = true
+                        } label: {
+                            Label("Envoyer par email", systemImage: "envelope").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
                     }
                     if entry.thumbnail.isEmpty {
                         metadataSuggestionCard
@@ -54,6 +62,13 @@ struct ReadingEntryDetailView: View {
         .sheet(isPresented: $isPresentingMetadataPicker) {
             NavigationStack {
                 metadataPickerSheet
+            }
+        }
+        .sheet(isPresented: $isPresentingSendByEmail) {
+            if let linkedRequestId = entry.linkedRequest?.id {
+                NavigationStack {
+                    SendByEmailSheet(requestId: linkedRequestId, client: session.apiClient)
+                }
             }
         }
         .task {

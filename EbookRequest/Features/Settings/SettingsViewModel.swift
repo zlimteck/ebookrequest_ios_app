@@ -44,8 +44,22 @@ final class SettingsViewModel {
     var calibreErrorMessage: String?
     var calibreDiscoverErrorMessage: String?
 
+    var hardcoverConfig: HardcoverConfig?
+    var hardcoverEnabled = false
+    var hardcoverApiKey = ""
+    var isLoadingHardcover = false
+    var isSavingHardcover = false
+    var isTestingHardcover = false
+    var isSyncingHardcoverNow = false
+    var isImportingHardcoverLibrary = false
+    var hardcoverTestResult: HardcoverTestResult?
+    var hardcoverSyncMessage: String?
+    var hardcoverImportMessage: String?
+    var hardcoverErrorMessage: String?
+
     private let userService: UserService
     private let calibreService: CalibreService
+    private let hardcoverService: HardcoverService
     let client: APIClient
 
     var isEmailVerified = false
@@ -54,6 +68,7 @@ final class SettingsViewModel {
         self.client = client
         self.userService = UserService(client: client)
         self.calibreService = CalibreService(client: client)
+        self.hardcoverService = HardcoverService(client: client)
         apply(user)
     }
 
@@ -302,6 +317,88 @@ final class SettingsViewModel {
             calibreErrorMessage = error.errorDescription
         } catch {
             calibreErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Hardcover
+
+    func loadHardcoverConfig() async {
+        guard hardcoverConfig == nil else { return }
+        isLoadingHardcover = true
+        defer { isLoadingHardcover = false }
+        do {
+            apply(try await hardcoverService.config())
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func apply(_ config: HardcoverConfig) {
+        hardcoverConfig = config
+        hardcoverEnabled = config.enabled
+        hardcoverApiKey = ""
+    }
+
+    func saveHardcoverConfig(enabled: Bool) async {
+        isSavingHardcover = true
+        hardcoverErrorMessage = nil
+        defer { isSavingHardcover = false }
+        do {
+            let updated = try await hardcoverService.update(
+                enabled: enabled,
+                apiKey: hardcoverApiKey.isEmpty ? nil : hardcoverApiKey,
+                hasApiKey: hardcoverConfig?.hasApiKey ?? false
+            )
+            apply(updated)
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
+        }
+    }
+
+    func testHardcoverKey() async {
+        isTestingHardcover = true
+        hardcoverErrorMessage = nil
+        hardcoverTestResult = nil
+        defer { isTestingHardcover = false }
+        do {
+            hardcoverTestResult = try await hardcoverService.test(apiKey: hardcoverApiKey.isEmpty ? nil : hardcoverApiKey)
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
+        }
+    }
+
+    func syncHardcoverNow() async {
+        isSyncingHardcoverNow = true
+        hardcoverErrorMessage = nil
+        hardcoverSyncMessage = nil
+        defer { isSyncingHardcoverNow = false }
+        do {
+            hardcoverSyncMessage = try await hardcoverService.syncNow().message
+            apply(try await hardcoverService.config())
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
+        }
+    }
+
+    func importHardcoverLibrary() async {
+        isImportingHardcoverLibrary = true
+        hardcoverErrorMessage = nil
+        hardcoverImportMessage = nil
+        defer { isImportingHardcoverLibrary = false }
+        do {
+            hardcoverImportMessage = try await hardcoverService.importLibrary().message
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
         }
     }
 }

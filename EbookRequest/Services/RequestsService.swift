@@ -86,6 +86,27 @@ struct RequestsService {
         try await client.send(APIEndpoint(path: "/api/requests/\(id)", method: .delete, contentType: nil))
     }
 
+    /// Sends the completed request's file by email — either to the caller's own account email
+    /// (`useOwnEmail: true`) or to an arbitrary address. Server-side quota (`emailSendLimit`,
+    /// admin-configurable, never applied to admins) surfaces as a plain 429 `APIError` with no
+    /// dedicated endpoint to check it ahead of time.
+    struct SendByEmailPayload: Encodable {
+        var email: String?
+        var useOwnEmail: Bool?
+    }
+
+    func sendByEmail(id: String, useOwnEmail: Bool) async throws {
+        let payload = SendByEmailPayload(email: nil, useOwnEmail: useOwnEmail)
+        let endpoint = try APIEndpoint.json("/api/requests/\(id)/send-email", method: .post, body: payload, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    func sendByEmail(id: String, email: String) async throws {
+        let payload = SendByEmailPayload(email: email, useOwnEmail: nil)
+        let endpoint = try APIEndpoint.json("/api/requests/\(id)/send-email", method: .post, body: payload, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
     @discardableResult
     func updateRequestDetails(
         id: String,
