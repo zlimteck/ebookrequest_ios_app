@@ -116,6 +116,19 @@ struct ConnectorsService {
         return try await client.send(endpoint)
     }
 
+    /// Live model list straight from OpenAI/Claude (400 for Ollama). `apiKey` empty or masked
+    /// makes the server use the already-saved key.
+    func aiProviderModels(provider: AIProviderConfig.Provider, apiKey: String) async throws -> [String] {
+        struct Payload: Encodable { let provider: String; let apiKey: String }
+        struct Response: Decodable { let models: [String] }
+        let endpoint = try APIEndpoint.json(
+            "/api/connectors/aiprovider/models", method: .post,
+            body: Payload(provider: provider.rawValue, apiKey: apiKey), encoder: await client.jsonEncoder
+        )
+        let response: Response = try await client.send(endpoint)
+        return response.models
+    }
+
     func testAIProvider(_ config: AIProviderConfig) async throws -> String {
         let endpoint = try APIEndpoint.json("/api/connectors/aiprovider/test", method: .post, body: config, encoder: await client.jsonEncoder)
         let response: TestResponse = try await client.send(endpoint)

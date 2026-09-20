@@ -20,6 +20,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection: AppSection? = .requests
     @State private var readingLibraryPath = NavigationPath()
+    @State private var requestsPath = NavigationPath()
     @State private var whatsNewEntry: AppChangelogEntry?
     @AppStorage("lastSeenChangelogVersion") private var lastSeenChangelogVersion = ""
 
@@ -42,6 +43,9 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openReadingEntry)) { _ in
             selection = .readingLibrary
+        }
+        .onOpenURL { url in
+            handleWidgetURL(url)
         }
         .task {
             if let type = UserDefaults.standard.string(forKey: AppDelegate.pendingShortcutDefaultsKey) {
@@ -80,6 +84,18 @@ struct RootView: View {
         lastSeenChangelogVersion = currentVersion
     }
 
+    /// Widget taps: `ebookrequest://request/<id>` opens that request's detail. The short delay
+    /// lets the Demandes tab mount (when the app was on another tab) before it starts listening.
+    private func handleWidgetURL(_ url: URL) {
+        guard url.scheme == "ebookrequest" else { return }
+        selection = .requests
+        guard url.host == "request", let requestId = url.pathComponents.last, requestId != "/" else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            NotificationCenter.default.post(name: .openRequest, object: requestId)
+        }
+    }
+
     private func handleShortcut(_ type: String) {
         switch type {
         case ShortcutType.requests:
@@ -98,16 +114,20 @@ struct RootView: View {
 
     private func tab(for section: AppSection) -> some TabContent<AppSection> {
         Tab(section.tabTitle, systemImage: section.symbolName, value: section) {
-            if section == .readingLibrary {
+            if section == .requests {
+                NavigationStack(path: $requestsPath) {
+                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath, requestsPath: $requestsPath)
+                }
+            } else if section == .readingLibrary {
                 // Only this tab needs a controllable `path` — a Spotlight tap pushes straight
                 // to a `ReadingEntry`'s detail, which `ReadingLibraryView` does itself once it
                 // has the matching entry loaded (see its own `.onReceive(.openReadingEntry)`).
                 NavigationStack(path: $readingLibraryPath) {
-                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath)
+                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath, requestsPath: $requestsPath)
                 }
             } else {
                 NavigationStack {
-                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath)
+                    SectionDetailView(section: section, readingLibraryPath: $readingLibraryPath, requestsPath: $requestsPath)
                 }
             }
         }
@@ -124,11 +144,12 @@ struct RootView: View {
 struct SectionDetailView: View {
     let section: AppSection
     var readingLibraryPath: Binding<NavigationPath>
+    var requestsPath: Binding<NavigationPath>
 
     var body: some View {
         switch section {
         case .requests:
-            RequestListView()
+            RequestListView(path: requestsPath)
         case .newRequest:
             NewRequestView()
         case .readingLibrary:

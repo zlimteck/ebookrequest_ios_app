@@ -47,6 +47,14 @@ struct UserService {
         let newPassword: String
     }
 
+    private struct DeleteAccountPayload: Encodable { let confirmation: String }
+
+    /// Non-admin accounts only (403 otherwise). `confirmation` must be the word "confirme".
+    func deleteAccount(confirmation: String) async throws {
+        let endpoint = try APIEndpoint.json("/api/users/me", method: .delete, body: DeleteAccountPayload(confirmation: confirmation), encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
     func me() async throws -> User {
         let response: MeResponse = try await client.send(APIEndpoint(path: "/api/users/me"))
         return response.user

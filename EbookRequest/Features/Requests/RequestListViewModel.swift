@@ -53,6 +53,8 @@ final class RequestListViewModel {
             isShowingCachedData = false
             OfflineCache.save(requests, key: Self.requestsCacheKey)
             if let quota { OfflineCache.save(quota, key: Self.quotaCacheKey) }
+            let latest = requests
+            Task { await WidgetSnapshotUpdater.update(with: latest) }
         } catch {
             guard loadFromCache() else {
                 if let error = error as? APIError {

@@ -14,6 +14,23 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.8",
+            date: "20 septembre 2026",
+            highlights: [
+                "Partage de lien renforcé : le titre est nettoyé (Amazon, Fnac, Babelio...), l'ISBN est utilisé quand il est présent, et l'auteur, la couverture, le résumé, le nombre de pages et la date de publication sont récupérés automatiquement",
+                "Partage de lien : un menu « Autres correspondances » permet de choisir un autre livre si le premier résultat n'est pas le bon",
+                "Réglages : nouvelle section « Mes données » pour exporter toutes vos données (JSON) ou votre bibliothèque de lecture (CSV)",
+                "Réglages : possibilité de supprimer son compte (non disponible pour les comptes administrateur)",
+                "Réglages → Application : consultation des conditions d'utilisation et de la politique de confidentialité",
+                "Nouvelle notification « Date de sortie atteinte » (push et email, avec un réglage dans les préférences email) quand un livre demandé est enfin sorti",
+                "Réglages → Hardcover : affichage de la date de dernière synchronisation",
+                "Widget moyen et grand format : il affiche maintenant vos derniers livres prêts à lire (couverture et titre) en plus des demandes en attente, et un tap ouvre directement la fiche du livre",
+                "Bibliothèque : la couverture d'un livre issu d'une demande est récupérée automatiquement depuis la demande, et la recherche de couverture manquante est plus fiable",
+                "Admin → Logs : les nouvelles actions (modification de réglage, compte supprimé, tâche automatique) sont traduites",
+                "Admin → Fournisseur IA : liste des modèles OpenAI et Claude disponibles chargée en direct, et réglages de la génération mensuelle des bestsellers et du rafraîchissement hebdomadaire des recommandations",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.7",
             date: "18 septembre 2026",
             highlights: [

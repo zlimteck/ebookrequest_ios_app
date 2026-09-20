@@ -17,6 +17,10 @@ struct SettingsView: View {
     @State private var isOpdsTokenRevealed = false
     @State private var didCopyOpdsToken = false
     @State private var newCalibreShelfName = ""
+    @State private var personalData: PersonalDataViewModel?
+    @State private var sharedExport: ShareableFile?
+    @State private var isPresentingDeleteAccount = false
+    @State private var deleteConfirmation = ""
     @FocusState private var focusedField: Field?
 
     private enum Field {
@@ -48,6 +52,7 @@ struct SettingsView: View {
             if viewModel == nil, let user = session.currentUser {
                 viewModel = SettingsViewModel(client: session.apiClient, user: user)
             }
+            if personalData == nil { personalData = PersonalDataViewModel(client: session.apiClient) }
             await viewModel?.loadCalibreConfig()
             await viewModel?.loadHardcoverConfig()
             await viewModel?.loadOpdsToken()
@@ -71,6 +76,25 @@ struct SettingsView: View {
                     Task { await session.refreshCurrentUser() }
                 }
             }
+        }
+        .sheet(item: $sharedExport) { file in
+            ActivityShareSheet(items: [file.url])
+        }
+        .alert("Supprimer mon compte", isPresented: $isPresentingDeleteAccount) {
+            TextField("confirme", text: $deleteConfirmation)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Annuler", role: .cancel) { deleteConfirmation = "" }
+            Button("Supprimer", role: .destructive) {
+                Task {
+                    if await personalData?.deleteAccount(confirmation: deleteConfirmation) == true {
+                        await session.logout()
+                    }
+                    deleteConfirmation = ""
+                }
+            }
+        } message: {
+            Text("Toutes vos demandes, votre bibliothèque et vos sessions seront supprimées définitivement. Tapez « confirme » pour valider.")
         }
         .alert("Désactiver la double authentification", isPresented: $isPresentingDisable2FA) {
             SecureField("Mot de passe", text: $disable2FAPassword)
@@ -99,6 +123,7 @@ struct SettingsView: View {
                 opdsSection(viewModel)
                 siriCommandsLink
                 downloadsCacheLink
+                personalDataSection
                 applicationLink
                 serverSection
             }
@@ -659,6 +684,7 @@ struct SettingsView: View {
                     Toggle("Demande annulée", isOn: $viewModel.notificationPreferences.email.bookCanceled)
                     Toggle("Commentaire admin", isOn: $viewModel.notificationPreferences.email.adminComment)
                     Toggle("Alerte de connexion", isOn: $viewModel.notificationPreferences.email.loginAlert)
+                    Toggle("Date de sortie atteinte", isOn: $viewModel.notificationPreferences.email.bookReleased)
                 }
                 .tint(AppTheme.brand)
                 .foregroundStyle(AppTheme.textSecondary)
@@ -807,6 +833,72 @@ struct SettingsView: View {
             disable2FAErrorMessage = error.errorDescription
         } catch {
             disable2FAErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Personal data
+
+    private var personalDataSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionTitle("Mes données", systemImage: "square.and.arrow.up")
+
+            Text("Exportez vos données personnelles ou votre bibliothèque de lecture.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await exportAndShare(.accountJSON) }
+                } label: {
+                    Text("Données (JSON)")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .tint(AppTheme.brand)
+
+                Button {
+                    Task { await exportAndShare(.readingLibraryCSV) }
+                } label: {
+                    Text("Bibliothèque (CSV)")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .tint(AppTheme.brand)
+
+                if personalData?.isExporting == true {
+                    ProgressView().tint(AppTheme.brand)
+                }
+                Spacer()
+            }
+            .disabled(personalData?.isExporting == true)
+
+            if let error = personalData?.errorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            if session.currentUser?.isAdmin != true {
+                Divider().overlay(AppTheme.cardBorder)
+
+                Button(role: .destructive) {
+                    isPresentingDeleteAccount = true
+                } label: {
+                    if personalData?.isDeleting == true {
+                        ProgressView().tint(AppTheme.statusRed)
+                    } else {
+                        Label("Supprimer mon compte", systemImage: "person.crop.circle.badge.minus")
+                    }
+                }
+                .tint(AppTheme.statusRed)
+                .disabled(personalData?.isDeleting == true)
+            }
+        }
+        .dashboardCard()
+    }
+
+    private func exportAndShare(_ kind: DataExportService.Kind) async {
+        await personalData?.export(kind)
+        if let url = personalData?.exportedFileURL {
+            sharedExport = ShareableFile(url: url)
         }
     }
 

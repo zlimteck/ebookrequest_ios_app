@@ -12,7 +12,18 @@ struct WidgetSnapshot: Codable {
         let progress: Int
     }
 
+    /// A completed request the user can open right away. `coverFilename` points at a small JPEG
+    /// in the App Group container (`WidgetCoverStore`) — a widget can't load remote images itself.
+    struct CompletedBook: Codable, Identifiable {
+        let id: String
+        let title: String
+        let author: String
+        let coverFilename: String?
+    }
+
     let pendingRequestsCount: Int
     let currentlyReading: CurrentlyReading?
     let updatedAt: Date
+    /// Newest first. Optional so a snapshot written by an older app version still decodes.
+    var recentCompleted: [CompletedBook]? = nil
 }

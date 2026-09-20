@@ -69,10 +69,39 @@ struct AIProviderConfig: Codable, Equatable, Sendable {
     var url: String
     var apiKey: String
     var hasApiKey: Bool
+    /// Monthly automatic bestseller generation / weekly automatic recommendations refresh
+    /// (newer server versions, both on by default) — absent on older instances, hence the lenient decode.
+    var bestsellerAutoGenerate: Bool
+    var recommendationsAutoRefresh: Bool
 
     enum CodingKeys: String, CodingKey {
         case enabled, provider, model, url, apiKey
         case hasApiKey = "_hasApiKey"
+        case bestsellerAutoGenerate, recommendationsAutoRefresh
+    }
+
+    init(enabled: Bool, provider: Provider, model: String, url: String, apiKey: String, hasApiKey: Bool,
+         bestsellerAutoGenerate: Bool = true, recommendationsAutoRefresh: Bool = true) {
+        self.enabled = enabled
+        self.provider = provider
+        self.model = model
+        self.url = url
+        self.apiKey = apiKey
+        self.hasApiKey = hasApiKey
+        self.bestsellerAutoGenerate = bestsellerAutoGenerate
+        self.recommendationsAutoRefresh = recommendationsAutoRefresh
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        provider = try container.decode(Provider.self, forKey: .provider)
+        model = try container.decode(String.self, forKey: .model)
+        url = try container.decode(String.self, forKey: .url)
+        apiKey = try container.decode(String.self, forKey: .apiKey)
+        hasApiKey = try container.decode(Bool.self, forKey: .hasApiKey)
+        bestsellerAutoGenerate = try container.decodeIfPresent(Bool.self, forKey: .bestsellerAutoGenerate) ?? true
+        recommendationsAutoRefresh = try container.decodeIfPresent(Bool.self, forKey: .recommendationsAutoRefresh) ?? true
     }
 }
 

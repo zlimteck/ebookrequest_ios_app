@@ -29,10 +29,12 @@ final class ReadingLibraryViewModel {
     var cacheUpdatedAt: Date?
 
     private let service: ReadingService
+    private let requestsService: RequestsService
     private static let cacheKey = "reading.entries"
 
     init(client: APIClient) {
         self.service = ReadingService(client: client)
+        self.requestsService = RequestsService(client: client)
     }
 
     var filteredEntries: [ReadingEntry] {
@@ -55,6 +57,7 @@ final class ReadingLibraryViewModel {
             entries = try await service.list()
             isShowingCachedData = false
             OfflineCache.save(entries, key: Self.cacheKey)
+            await backfillMissingCovers()
             SpotlightIndexer.reindex(entries)
         } catch {
             guard let cached = OfflineCache.load([ReadingEntry].self, key: Self.cacheKey) else {
@@ -69,6 +72,22 @@ final class ReadingLibraryViewModel {
             isShowingCachedData = true
             cacheUpdatedAt = cached.updatedAt
         }
+    }
+
+    /// An entry created from a request copies the request's cover only at creation time, so one
+    /// whose cover was fixed (or first set) on the request afterwards stays blank here. The
+    /// linked request is the source of truth: copy its cover over and persist it on the entry.
+    private func backfillMissingCovers() async {
+        let missing = entries.filter { $0.thumbnail.isEmpty && $0.linkedRequest != nil }
+        guard !missing.isEmpty, let requests = try? await requestsService.myRequests() else { return }
+        for entry in missing {
+            guard let requestId = entry.linkedRequest?.id,
+                  let cover = requests.first(where: { $0.id == requestId })?.thumbnail, !cover.isEmpty,
+                  let updated = try? await service.update(id: entry.id, thumbnail: cover),
+                  let index = entries.firstIndex(where: { $0.id == entry.id }) else { continue }
+            entries[index] = updated.mergingLinkedRequest(from: entries[index])
+        }
+        OfflineCache.save(entries, key: Self.cacheKey)
     }
 
     func toggleStatus(_ entry: ReadingEntry) async {

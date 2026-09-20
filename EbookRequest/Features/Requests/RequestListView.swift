@@ -3,6 +3,10 @@ import SwiftUI
 struct RequestListView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Binding var path: NavigationPath
+    /// Set when a widget tap arrives before `viewModel.requests` has loaded — applied right
+    /// after `load()` finishes.
+    @State private var pendingOpenRequestId: String?
     @State private var viewModel: RequestListViewModel?
     @State private var isPresentingNewRequest = false
 
@@ -47,9 +51,15 @@ struct RequestListView: View {
                 viewModel = RequestListViewModel(client: session.apiClient)
             }
             await viewModel?.load()
+            pushPendingRequestIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .presentNewRequest)) { _ in
             isPresentingNewRequest = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openRequest)) { notification in
+            guard let requestId = notification.object as? String else { return }
+            pendingOpenRequestId = requestId
+            pushPendingRequestIfNeeded()
         }
     }
 
@@ -130,6 +140,13 @@ struct RequestListView: View {
         .navigationDestination(for: BookRequest.self) { request in
             RequestDetailView(request: request, client: session.apiClient)
         }
+    }
+
+    private func pushPendingRequestIfNeeded() {
+        guard let requestId = pendingOpenRequestId,
+              let request = viewModel?.requests.first(where: { $0.id == requestId }) else { return }
+        pendingOpenRequestId = nil
+        path.append(request)
     }
 
     private struct RequestGroup {

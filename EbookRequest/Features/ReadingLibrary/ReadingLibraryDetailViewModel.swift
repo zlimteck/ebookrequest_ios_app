@@ -21,6 +21,7 @@ final class ReadingLibraryDetailViewModel {
 
     private let service: ReadingService
     private let booksSearchService: BooksSearchService
+    private let requestsService: RequestsService
     private var notesCommitTask: Task<Void, Never>?
 
     init(entry: ReadingEntry, client: APIClient) {
@@ -30,6 +31,7 @@ final class ReadingLibraryDetailViewModel {
         self.notes = entry.notes
         self.service = ReadingService(client: client)
         self.booksSearchService = BooksSearchService(client: client)
+        self.requestsService = RequestsService(client: client)
     }
 
     /// No dedicated `metadata-candidates` endpoint exists for reading-list entries (unlike
@@ -40,7 +42,15 @@ final class ReadingLibraryDetailViewModel {
         metadataCandidates = []
         defer { isLoadingMetadataCandidates = false }
         do {
-            metadataCandidates = try await booksSearchService.search(query: entry.title, author: entry.author)
+            // A request-backed entry can use the server's own candidate search for that request
+            // (several title/author-order variants, cleaned titles) — far more forgiving than a
+            // plain title/author search, which is all a manually-added entry can fall back to.
+            if let requestId = entry.linkedRequest?.id,
+               let requestCandidates = try? await requestsService.metadataCandidates(id: requestId), !requestCandidates.isEmpty {
+                metadataCandidates = requestCandidates.map(Self.googleBookResult(from:))
+            } else {
+                metadataCandidates = try await booksSearchService.search(query: entry.title, author: entry.author)
+            }
         } catch let error as APIError {
             metadataErrorMessage = error.errorDescription
         } catch {
@@ -63,6 +73,22 @@ final class ReadingLibraryDetailViewModel {
         } else {
             enrichedVolumeInfo = results.first?.volumeInfo
         }
+    }
+
+    private static func googleBookResult(from candidate: MetadataCandidate) -> GoogleBookResult {
+        GoogleBookResult(
+            id: candidate.googleBooksId,
+            volumeInfo: .init(
+                title: candidate.title,
+                authors: candidate.authors.isEmpty ? nil : [candidate.authors],
+                publishedDate: candidate.publishedDate,
+                description: candidate.description.isEmpty ? nil : candidate.description,
+                pageCount: candidate.pageCount,
+                categories: nil,
+                imageLinks: candidate.thumbnail.map { .init(thumbnail: $0, smallThumbnail: nil) },
+                language: nil, previewLink: nil, infoLink: nil
+            )
+        )
     }
 
     func applyMetadataCandidate(_ candidate: GoogleBookResult) async -> Bool {

@@ -8,9 +8,14 @@ final class ShareViewModel {
     var author = ""
     var link = ""
     var thumbnail: String?
+    var bookDescription: String?
+    var pageCount: Int?
+    var publishedDate: String?
+    var candidates: [GoogleBookResult] = []
+    var appliedCandidateId: String?
+    var isMatching = false
     var isSubmitting = false
     var isSubmitted = false
-    var isLookingUpAuthor = false
     var errorMessage: String?
 
     /// `false` when no session was found in the shared Keychain group — the user needs to open
@@ -37,22 +42,58 @@ final class ShareViewModel {
         await client.configure(baseURL: credentials.serverURL, accessToken: credentials.accessToken)
     }
 
-    /// The share sheet never hands over an author — only a title/link at best — so `canSubmit`
-    /// would otherwise always require typing it by hand. Best-effort: search Google Books by the
-    /// shared title and take the top hit's author(s)/cover if there's exactly one unambiguous
-    /// candidate to work with; stays silent on failure (decorative, like the missing-cover
-    /// suggestion elsewhere in the app) since the field is editable regardless.
-    func lookUpAuthorIfNeeded() async {
-        let trimmedTitle = title.trimmingCharacters(in: .whitespaces)
-        guard isAuthenticated, !trimmedTitle.isEmpty, author.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        isLookingUpAuthor = true
-        defer { isLookingUpAuthor = false }
-        guard let results = try? await BooksSearchService(client: client).search(query: trimmedTitle),
-              let topResult = results.first else { return }
-        author = topResult.authorsText
-        if let thumbnailURL = topResult.volumeInfo.imageLinks?.thumbnail {
-            thumbnail = thumbnailURL
+    /// The share sheet never hands over a clean title or an author, only whatever text the
+    /// source app or page put there (retailer names, format labels...). So: prefer an exact ISBN
+    /// found in the URL/text, otherwise search the catalogue (Google Books, with the server's
+    /// own Hardcover fallback) with a cleaned-up title and take the best-ranked match. Stays
+    /// silent on failure since every field remains editable.
+    func matchSharedContent(rawText: String, link: String) async {
+        let cleaned = CatalogQueryNormalizer.cleanedTitle(rawText)
+        if title.trimmingCharacters(in: .whitespaces).isEmpty || title == rawText { title = cleaned }
+        guard isAuthenticated else { return }
+
+        isMatching = true
+        defer { isMatching = false }
+        let service = BooksSearchService(client: client)
+
+        if let isbn = CatalogQueryNormalizer.isbn(in: [link, rawText]),
+           let results = try? await service.search(query: isbn), let first = results.first {
+            candidates = results
+            apply(first)
+            return
         }
+        await search(query: cleaned, service: service)
+    }
+
+    /// Explicit re-search from the title field (user edited it and pressed return).
+    func searchFromTitleField() async {
+        let query = title.trimmingCharacters(in: .whitespaces)
+        guard isAuthenticated, !query.isEmpty else { return }
+        isMatching = true
+        defer { isMatching = false }
+        await search(query: query, service: BooksSearchService(client: client))
+    }
+
+    private func search(query: String, service: BooksSearchService) async {
+        guard !query.isEmpty, let results = try? await service.search(query: query), !results.isEmpty else { return }
+        let ranked = results
+            .map { ($0, CatalogQueryNormalizer.score(shared: query, title: $0.volumeInfo.title, authors: $0.volumeInfo.authors ?? [])) }
+            .sorted { $0.1 > $1.1 }
+        candidates = Array(ranked.prefix(6).map(\.0))
+        if let best = ranked.first, best.1 >= CatalogQueryNormalizer.confidentScore {
+            apply(best.0)
+        }
+    }
+
+    func apply(_ candidate: GoogleBookResult) {
+        let info = candidate.volumeInfo
+        title = info.title
+        if !candidate.authorsText.isEmpty { author = candidate.authorsText }
+        thumbnail = info.imageLinks?.thumbnail
+        bookDescription = info.description
+        pageCount = info.pageCount
+        publishedDate = info.publishedDate
+        appliedCandidateId = candidate.id
     }
 
     func submit() async {
@@ -66,9 +107,9 @@ final class ShareViewModel {
             author: author.trimmingCharacters(in: .whitespaces),
             link: link.trimmingCharacters(in: .whitespacesAndNewlines),
             thumbnail: thumbnail,
-            description: nil,
-            pageCount: nil,
-            publishedDate: nil,
+            description: bookDescription,
+            pageCount: pageCount,
+            publishedDate: publishedDate,
             format: .unspecified,
             category: .ebook
         )

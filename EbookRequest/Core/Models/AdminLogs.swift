@@ -23,6 +23,9 @@ struct AdminLogEntry: Decodable, Identifiable, Hashable, Sendable {
         case "status_change": return "Changement de statut"
         case "upload": return "Envoi de fichier"
         case "resolve_report": return "Signalement résolu"
+        case "settings_change": return "Modification de réglage"
+        case "account_deleted": return "Compte supprimé"
+        case "cron_run": return "Tâche automatique"
         default: return action.capitalized
         }
     }

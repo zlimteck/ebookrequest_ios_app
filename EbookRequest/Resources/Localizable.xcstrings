@@ -80,6 +80,9 @@
     "%@%% lu" : {
 
     },
+    "•" : {
+
+    },
     "→ %@" : {
 
     },
@@ -134,6 +137,9 @@
     "Autre adresse" : {
 
     },
+    "Bibliothèque (CSV)" : {
+
+    },
     "Ça peut prendre quelques secondes, merci de patienter." : {
 
     },
@@ -153,6 +159,9 @@
 
     },
     "Commandes Siri" : {
+
+    },
+    "Conditions d'utilisation" : {
 
     },
     "Configuration d'envoi, distincte des préférences de notification ci-dessous." : {
@@ -233,6 +242,9 @@
     "Discussion" : {
 
     },
+    "Données (JSON)" : {
+
+    },
     "Double authentification" : {
 
     },
@@ -273,6 +285,9 @@
 
     },
     "Expire le %@" : {
+
+    },
+    "Exportez vos données personnelles ou votre bibliothèque de lecture." : {
 
     },
     "Fenêtre glissante de %@ jours" : {
@@ -399,6 +414,9 @@
 
     },
     "Passkeys" : {
+
+    },
+    "Politique de confidentialité" : {
 
     },
     "Pourquoi ce livre ?" : {
@@ -536,6 +554,9 @@
 
     },
     "Toutes" : {
+
+    },
+    "Toutes vos demandes, votre bibliothèque et vos sessions seront supprimées définitivement. Tapez « confirme » pour valider." : {
 
     },
     "Un email vérifié est requis pour activer la livraison Kindle." : {

@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.7"
+    MARKETING_VERSION: "0.1.8"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
@@ -50,6 +50,10 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ebookrequest.ios.widget
+            CFBundleURLSchemes:
+              - ebookrequest
         NSCameraUsageDescription: Utilisée pour scanner le code-barres ISBN d'un livre.
         UIBackgroundModes:
           - fetch
@@ -135,6 +139,7 @@ targets:
       - path: EbookRequest/Core/Session/ServerCredentials.swift
       - path: EbookRequest/Services/RequestsService.swift
       - path: EbookRequest/Services/BooksSearchService.swift
+      - path: EbookRequest/Core/Text/CatalogQueryNormalizer.swift
     info:
       path: EbookRequestShare/Info.plist
       properties:

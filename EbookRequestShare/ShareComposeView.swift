@@ -26,11 +26,24 @@ struct ShareComposeView: View {
                 } else {
                     Section("Livre") {
                         TextField("Titre", text: $viewModel.title)
-                            .onSubmit { Task { await viewModel.lookUpAuthorIfNeeded() } }
+                            .onSubmit { Task { await viewModel.searchFromTitleField() } }
                         HStack {
                             TextField("Auteur", text: $viewModel.author)
-                            if viewModel.isLookingUpAuthor {
+                            if viewModel.isMatching {
                                 ProgressView()
+                            }
+                        }
+                        if viewModel.candidates.count > 1 {
+                            Menu {
+                                ForEach(viewModel.candidates) { candidate in
+                                    Button {
+                                        viewModel.apply(candidate)
+                                    } label: {
+                                        Text(candidateLabel(candidate))
+                                    }
+                                }
+                            } label: {
+                                Label("Autres correspondances", systemImage: "books.vertical")
                             }
                         }
                     }
@@ -80,7 +93,11 @@ struct ShareComposeView: View {
             viewModel.link = initialLink
             viewModel.title = initialTitle
             await viewModel.prepare()
-            await viewModel.lookUpAuthorIfNeeded()
+            await viewModel.matchSharedContent(rawText: initialTitle, link: initialLink)
         }
+    }
+
+    private func candidateLabel(_ candidate: GoogleBookResult) -> String {
+        candidate.authorsText.isEmpty ? candidate.volumeInfo.title : "\(candidate.volumeInfo.title) (\(candidate.authorsText))"
     }
 }

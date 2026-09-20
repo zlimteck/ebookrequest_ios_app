@@ -94,7 +94,10 @@ final class ProfileViewModel {
         let reading = currentlyReading.map {
             WidgetSnapshot.CurrentlyReading(title: $0.title, author: $0.author, progress: $0.readingProgress)
         }
-        let snapshot = WidgetSnapshot(pendingRequestsCount: stats?.pending ?? 0, currentlyReading: reading, updatedAt: Date())
+        let snapshot = WidgetSnapshot(
+            pendingRequestsCount: stats?.pending ?? 0, currentlyReading: reading, updatedAt: Date(),
+            recentCompleted: WidgetSharedStore.loadSnapshot()?.recentCompleted
+        )
         WidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
     }

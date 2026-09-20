@@ -59,6 +59,11 @@ final class ConnectorsViewModel {
     var aiURL = ""
     var aiApiKey = ""
     var aiHasApiKey = false
+    var aiBestsellerAutoGenerate = true
+    var aiRecommendationsAutoRefresh = true
+    var aiAvailableModels: [String] = []
+    var isLoadingAIModels = false
+    var aiModelsError: String?
     var aiTestResult: String?
     var isSavingAI = false
     var isTestingAI = false
@@ -170,6 +175,8 @@ final class ConnectorsViewModel {
             aiURL = aiConfig.url
             aiApiKey = aiConfig.apiKey
             aiHasApiKey = aiConfig.hasApiKey
+            aiBestsellerAutoGenerate = aiConfig.bestsellerAutoGenerate
+            aiRecommendationsAutoRefresh = aiConfig.recommendationsAutoRefresh
 
             let px = try await proxy
             proxyEnabled = px.enabled
@@ -268,7 +275,8 @@ final class ConnectorsViewModel {
     // MARK: AI provider
 
     private var currentAIConfig: AIProviderConfig {
-        AIProviderConfig(enabled: aiEnabled, provider: aiProvider, model: aiModel, url: aiURL, apiKey: aiApiKey, hasApiKey: aiHasApiKey)
+        AIProviderConfig(enabled: aiEnabled, provider: aiProvider, model: aiModel, url: aiURL, apiKey: aiApiKey, hasApiKey: aiHasApiKey,
+                         bestsellerAutoGenerate: aiBestsellerAutoGenerate, recommendationsAutoRefresh: aiRecommendationsAutoRefresh)
     }
 
     func saveAIProvider() async {
@@ -285,6 +293,19 @@ final class ConnectorsViewModel {
             errorMessage = error.errorDescription
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadAIModels() async {
+        isLoadingAIModels = true
+        aiModelsError = nil
+        defer { isLoadingAIModels = false }
+        do {
+            aiAvailableModels = try await service.aiProviderModels(provider: aiProvider, apiKey: aiApiKey)
+        } catch let error as APIError {
+            aiModelsError = error.errorDescription
+        } catch {
+            aiModelsError = error.localizedDescription
         }
     }
 

@@ -19,6 +19,9 @@ extension Notification.Name {
     /// both `RootView` (switches to the Bibliothèque tab) and `ReadingLibraryView` (pushes the
     /// matching entry's detail, once loaded) react to it independently.
     static let openReadingEntry = Notification.Name("com.ebookrequest.openReadingEntry")
+    /// Posted when a widget row is tapped (`object` is the `BookRequest.id`) — `RequestListView`
+    /// pushes that request's detail once it has it loaded.
+    static let openRequest = Notification.Name("com.ebookrequest.openRequest")
 }
 
 enum ShortcutType {

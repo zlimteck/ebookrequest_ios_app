@@ -24,3 +24,19 @@ enum WidgetSharedStore {
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     }
 }
+
+/// Cover thumbnails for the widget, kept as files in the App Group container (too big for the
+/// `UserDefaults` snapshot). Written by the app, read by the widget extension.
+enum WidgetCoverStore {
+    static var directory: URL? {
+        guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetSharedStore.appGroupID) else { return nil }
+        let directory = base.appendingPathComponent("WidgetCovers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    static func imageData(filename: String) -> Data? {
+        guard let url = directory?.appendingPathComponent(filename) else { return nil }
+        return try? Data(contentsOf: url)
+    }
+}

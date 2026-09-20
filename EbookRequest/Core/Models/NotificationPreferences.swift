@@ -7,6 +7,21 @@ struct NotificationPreferences: Codable, Equatable, Sendable {
         var bookCanceled: Bool = true
         var adminComment: Bool = true
         var loginAlert: Bool = true
+        /// Added server-side in 1.6.4 ("date de sortie atteinte" cron) — absent on older
+        /// instances, so decoded leniently rather than failing the whole user payload.
+        var bookReleased: Bool = true
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+            bookCompleted = try container.decodeIfPresent(Bool.self, forKey: .bookCompleted) ?? true
+            bookCanceled = try container.decodeIfPresent(Bool.self, forKey: .bookCanceled) ?? true
+            adminComment = try container.decodeIfPresent(Bool.self, forKey: .adminComment) ?? true
+            loginAlert = try container.decodeIfPresent(Bool.self, forKey: .loginAlert) ?? true
+            bookReleased = try container.decodeIfPresent(Bool.self, forKey: .bookReleased) ?? true
+        }
     }
 
     struct PushPreferences: Codable, Equatable, Sendable {

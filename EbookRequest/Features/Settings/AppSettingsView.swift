@@ -189,6 +189,38 @@ struct AppSettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                LegalDocumentView(kind: .terms)
+            } label: {
+                HStack {
+                    Text("Conditions d'utilisation").foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .font(.subheadline)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                LegalDocumentView(kind: .privacy)
+            } label: {
+                HStack {
+                    Text("Politique de confidentialité").foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .font(.subheadline)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .dashboardCard()
     }

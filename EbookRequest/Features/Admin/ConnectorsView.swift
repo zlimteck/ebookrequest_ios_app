@@ -239,6 +239,30 @@ struct ConnectorsView: View {
             TextField("Modèle", text: $viewModel.aiModel)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+            if viewModel.aiProvider != .ollama {
+                HStack {
+                    Button {
+                        Task { await viewModel.loadAIModels() }
+                    } label: {
+                        Text(viewModel.aiAvailableModels.isEmpty ? "Charger les modèles disponibles" : "Recharger la liste")
+                    }
+                    .tint(AppTheme.brand)
+                    .disabled(viewModel.isLoadingAIModels || (!viewModel.aiHasApiKey && viewModel.aiApiKey.isEmpty))
+                    Spacer()
+                    if viewModel.isLoadingAIModels {
+                        ProgressView().tint(AppTheme.brand)
+                    } else if !viewModel.aiAvailableModels.isEmpty {
+                        Menu("Choisir") {
+                            ForEach(viewModel.aiAvailableModels, id: \.self) { model in
+                                Button(model) { viewModel.aiModel = model }
+                            }
+                        }
+                    }
+                }
+                if let error = viewModel.aiModelsError {
+                    Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+                }
+            }
             if viewModel.aiProvider == .ollama {
                 TextField("URL Ollama", text: $viewModel.aiURL)
                     .textInputAutocapitalization(.never)
@@ -247,6 +271,11 @@ struct ConnectorsView: View {
             } else {
                 SecureField(viewModel.aiHasApiKey ? "Clé enregistrée" : "Clé API", text: $viewModel.aiApiKey)
             }
+
+            Toggle("Bestsellers générés chaque mois", isOn: $viewModel.aiBestsellerAutoGenerate)
+                .tint(AppTheme.brand)
+            Toggle("Recommandations rafraîchies chaque semaine", isOn: $viewModel.aiRecommendationsAutoRefresh)
+                .tint(AppTheme.brand)
 
             if let result = viewModel.aiTestResult {
                 Label(result, systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(AppTheme.statusGreen)
