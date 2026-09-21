@@ -30,11 +30,18 @@ struct ChatbotView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Fermer") { dismiss() }
             }
-            if let viewModel, let remaining = viewModel.remaining, viewModel.isAvailable {
+            if let viewModel, viewModel.isAvailable {
                 ToolbarItem(placement: .primaryAction) {
-                    Text("\(remaining) msg restants")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textTertiary)
+                    HStack(spacing: 10) {
+                        if viewModel.isUsingServer, let remaining = viewModel.remaining {
+                            Text("\(remaining) msg restants")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.textTertiary)
+                        }
+                        if viewModel.selectableEngines.count > 2 {
+                            engineMenu(viewModel)
+                        }
+                    }
                 }
             }
         }
@@ -43,6 +50,19 @@ struct ChatbotView: View {
                 viewModel = ChatbotViewModel(client: session.apiClient)
             }
             await viewModel?.loadStatus()
+        }
+    }
+
+    private func engineMenu(_ viewModel: ChatbotViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+        return Menu {
+            Picker("Moteur", selection: $viewModel.engine) {
+                ForEach(viewModel.selectableEngines) { engine in
+                    Text(engine.displayName).tag(engine)
+                }
+            }
+        } label: {
+            Image(systemName: "cpu")
         }
     }
 
@@ -75,13 +95,13 @@ struct ChatbotView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if viewModel.messages.isEmpty {
-                            emptyState
+                            emptyState(viewModel)
                         }
                         ForEach(viewModel.messages) { message in
                             messageBubble(message)
                                 .id(message.id)
                         }
-                        if viewModel.isSending {
+                        if viewModel.isSending && viewModel.messages.last?.role != .assistant {
                             HStack {
                                 ProgressView().tint(AppTheme.brand)
                                 Spacer()
@@ -90,9 +110,19 @@ struct ChatbotView: View {
                     }
                     .padding(20)
                 }
-                .onChange(of: viewModel.messages) { _, _ in
+                // Watching the whole `messages` array fired once per streamed chunk, each time
+                // starting an animated scroll ("tried to update multiple times per frame"). A new
+                // bubble scrolls with animation; growth of the last one just follows, unanimated.
+                .onChange(of: viewModel.messages.count) { _, _ in
                     if let lastID = viewModel.messages.last?.id {
                         withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
+                    }
+                }
+                .onChange(of: viewModel.messages.last?.content) { _, _ in
+                    if let lastID = viewModel.messages.last?.id {
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { proxy.scrollTo(lastID, anchor: .bottom) }
                     }
                 }
             }
@@ -108,7 +138,9 @@ struct ChatbotView: View {
         }
     }
 
-    private var emptyState: some View {
+    private static let suggestions = ["Où en sont mes demandes ?", "Combien de livres ai-je lus ?", "Cherche « Dune »"]
+
+    private func emptyState(_ viewModel: ChatbotViewModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Assistant EbookRequest", systemImage: "sparkles")
                 .font(.subheadline.weight(.semibold))
@@ -116,6 +148,25 @@ struct ChatbotView: View {
             Text("Demandez-lui de chercher un livre, de le demander, ou de vous résumer votre bibliothèque et vos statistiques.")
                 .font(.footnote)
                 .foregroundStyle(AppTheme.textSecondary)
+
+            FlowLayout(spacing: 8) {
+                ForEach(Self.suggestions, id: \.self) { suggestion in
+                    Button {
+                        viewModel.draft = suggestion
+                        Task { await viewModel.send() }
+                    } label: {
+                        Text(suggestion)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.brand)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(AppTheme.brand.opacity(0.15), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isSending)
+                }
+            }
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardCard()

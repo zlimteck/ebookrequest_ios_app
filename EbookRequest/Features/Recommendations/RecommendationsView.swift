@@ -99,13 +99,18 @@ struct RecommendationsView: View {
         } else {
             List {
                 ForEach(viewModel.recommendations) { recommendation in
+                    // The card (padding included) lives inside the label with an explicit
+                    // `contentShape`, otherwise only the text itself is tappable — the padding
+                    // added outside the `Button` and any blank space in the row are dead zones.
                     Button {
                         selectedRecommendation = recommendation
                     } label: {
                         RecommendationRow(recommendation: recommendation)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .dashboardCard(cornerRadius: 16, padding: 12)
+                            .contentShape(.rect(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
-                    .dashboardCard(cornerRadius: 16, padding: 12)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))

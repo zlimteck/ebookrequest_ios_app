@@ -44,7 +44,7 @@ struct FixShelvesView: View {
                     } header: {
                         Text("Étagères Calibre-Web")
                     } footer: {
-                        Text("Vérifié en direct sur Calibre-Web à l'ouverture — reflète l'état réel, pas forcément ce qui avait été sélectionné à la création de la demande.")
+                        Text("Vérifié en direct sur Calibre-Web à l'ouverture. Reflète l'état réel, pas forcément ce qui avait été sélectionné à la création de la demande.")
                     }
                     .listRowBackground(AppTheme.cardFill)
 

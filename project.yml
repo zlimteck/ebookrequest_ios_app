@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.8"
+    MARKETING_VERSION: "0.1.9"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
@@ -88,6 +88,11 @@ targets:
         # (TestFlight included) when signing is Automatic — "development" here only matters
         # for local debug builds run straight from Xcode.
         aps-environment: development
+        # Private Cloud Compute (chatbot on Apple's larger cloud model) additionally needs Apple's
+        # managed entitlement `com.apple.developer.private-cloud-compute` — request it at
+        # developer.apple.com/contact/request/private-cloud-compute, then add it here AND add
+        # `PRIVATE_CLOUD_COMPUTE` to SWIFT_ACTIVE_COMPILATION_CONDITIONS on this target. Without
+        # the entitlement FoundationModels crashes instead of failing gracefully.
 
   # WidgetKit extension, embedded in EbookRequestFull only (needs the App Group entitlement,
   # paid-account-only like Associated Domains — see EbookRequestFull above). Shares

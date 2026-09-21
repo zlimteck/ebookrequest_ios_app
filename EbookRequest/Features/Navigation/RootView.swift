@@ -47,10 +47,19 @@ struct RootView: View {
         .onOpenURL { url in
             handleWidgetURL(url)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openAppURL)) { notification in
+            guard let string = notification.object as? String, let url = URL(string: string) else { return }
+            UserDefaults.standard.removeObject(forKey: AppDelegate.pendingPushURLDefaultsKey)
+            handleWidgetURL(url)
+        }
         .task {
             if let type = UserDefaults.standard.string(forKey: AppDelegate.pendingShortcutDefaultsKey) {
                 UserDefaults.standard.removeObject(forKey: AppDelegate.pendingShortcutDefaultsKey)
                 handleShortcut(type)
+            }
+            if let string = UserDefaults.standard.string(forKey: AppDelegate.pendingPushURLDefaultsKey), let url = URL(string: string) {
+                UserDefaults.standard.removeObject(forKey: AppDelegate.pendingPushURLDefaultsKey)
+                handleWidgetURL(url)
             }
             if let entryId = UserDefaults.standard.string(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey) {
                 UserDefaults.standard.removeObject(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey)
@@ -84,7 +93,7 @@ struct RootView: View {
         lastSeenChangelogVersion = currentVersion
     }
 
-    /// Widget taps: `ebookrequest://request/<id>` opens that request's detail. The short delay
+    /// Widget taps and pushes naming a request: `ebookrequest://request/<id>` opens its detail. The short delay
     /// lets the Demandes tab mount (when the app was on another tab) before it starts listening.
     private func handleWidgetURL(_ url: URL) {
         guard url.scheme == "ebookrequest" else { return }

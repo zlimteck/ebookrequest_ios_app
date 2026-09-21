@@ -124,9 +124,10 @@ struct TrendingView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(AppTheme.textTertiary)
             }
+            .dashboardCard(cornerRadius: 14, padding: 10)
+            .contentShape(.rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .dashboardCard(cornerRadius: 14, padding: 10)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))

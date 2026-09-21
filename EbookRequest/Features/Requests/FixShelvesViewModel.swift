@@ -92,7 +92,7 @@ final class FixShelvesViewModel {
             if let failed = result.failed, !failed.isEmpty {
                 errorMessage = "Échec sur : \(failed.map(\.name).joined(separator: ", "))"
             } else {
-                resultMessage = parts.isEmpty ? "Sélection d'étagères inchangée." : "Livre \(parts.joined(separator: " — "))."
+                resultMessage = parts.isEmpty ? "Sélection d'étagères inchangée." : "Livre \(parts.joined(separator: ", "))."
             }
 
             if isAdmin {
@@ -103,7 +103,7 @@ final class FixShelvesViewModel {
                 if !targets.isEmpty, let extraResults = try? await requestsService.pushExtraShelves(id: requestId, targets: targets) {
                     let failedUsers = extraResults.filter { $0.status != "success" }
                     if !failedUsers.isEmpty {
-                        errorMessage = "Étagères additionnelles — problème pour : \(failedUsers.map(\.username).joined(separator: ", "))"
+                        errorMessage = "Étagères additionnelles, problème pour : \(failedUsers.map(\.username).joined(separator: ", "))"
                     }
                 }
             }

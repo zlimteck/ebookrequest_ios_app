@@ -22,6 +22,9 @@ extension Notification.Name {
     /// Posted when a widget row is tapped (`object` is the `BookRequest.id`) — `RequestListView`
     /// pushes that request's detail once it has it loaded.
     static let openRequest = Notification.Name("com.ebookrequest.openRequest")
+    /// Posted with an `ebookrequest://…` URL (`object`) when a push about a specific request is
+    /// tapped — `RootView` routes it exactly like a widget tap.
+    static let openAppURL = Notification.Name("com.ebookrequest.openAppURL")
 }
 
 enum ShortcutType {
@@ -42,6 +45,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// a Home Screen quick action — `RootView` isn't mounted yet when `configurationForConnecting`
     /// runs, so the entry id waits here until its own `.task` picks it up.
     static let pendingSpotlightEntryDefaultsKey = "pendingSpotlightEntryId"
+    /// Same handoff for a tapped push naming a request, when the app was launched by the tap.
+    nonisolated static let pendingPushURLDefaultsKey = "pendingPushRequestURL"
 
     func application(
         _ application: UIApplication,
@@ -151,7 +156,22 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
+        // The server puts a `url` in every push; completion/cancel pushes carry the request id in
+        // it (`?request=<id>`). Anything without one keeps the old behavior: the Notifications tab.
+        let url = response.notification.request.content.userInfo["url"] as? String
+        if let requestId = Self.requestId(fromPushURL: url) {
+            let appURL = "ebookrequest://request/\(requestId)"
+            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+            NotificationCenter.default.post(name: .openAppURL, object: appURL)
+        } else {
+            NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
+        }
+    }
+
+    nonisolated static func requestId(fromPushURL url: String?) -> String? {
+        guard let url,
+              let range = url.range(of: #"request=([A-Za-z0-9]{24})"#, options: .regularExpression) else { return nil }
+        return String(url[range].dropFirst("request=".count))
     }
 }
 

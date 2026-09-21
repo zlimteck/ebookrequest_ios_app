@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.9",
+            date: "21 septembre 2026",
+            highlights: [
+                "Assistant IA : il peut maintenant répondre avec l'IA d'Apple (Apple Intelligence, sur l'appareil), en plus du serveur. Il consulte vos demandes, votre bibliothèque et vos statistiques, cherche un livre et crée une demande après votre confirmation, sans jamais inventer de titre",
+                "Assistant IA : un sélecteur de moteur (automatique, Apple, serveur), la réponse qui s'écrit au fil de l'eau et des questions d'exemple sur l'écran vide",
+                "Écran de connexion : l'adresse du serveur est mémorisée et préremplie, même après une déconnexion",
+                "Notifications : toucher une notification de demande (livre prêt, annulation...) ouvre directement la fiche concernée, une fois le serveur à jour",
+                "Correction : dans Recommandations IA et Tendances, toute la carte d'un livre est maintenant cliquable, pas seulement le titre",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.8",
             date: "20 septembre 2026",
             highlights: [

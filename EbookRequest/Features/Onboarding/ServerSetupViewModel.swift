@@ -12,8 +12,19 @@ final class ServerSetupViewModel {
 
     private let session: SessionManager
 
+    /// Only the address is remembered, never the token: a server URL isn't a secret, and logging
+    /// out (or being signed out) wipes the saved session, which used to mean retyping it every time.
+    private static let lastServerURLKey = "lastServerURL"
+
     init(session: SessionManager) {
         self.session = session
+        if let saved = UserDefaults.standard.string(forKey: Self.lastServerURLKey) {
+            serverURLText = saved.hasPrefix("https://") ? String(saved.dropFirst("https://".count)) : saved
+        }
+    }
+
+    private static func remember(_ url: URL) {
+        UserDefaults.standard.set(url.absoluteString, forKey: lastServerURLKey)
     }
 
     var canSubmit: Bool {
@@ -52,6 +63,7 @@ final class ServerSetupViewModel {
 
         do {
             try await session.connect(serverURL: url, accessToken: token)
+            Self.remember(url)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -96,6 +108,7 @@ final class ServerSetupViewModel {
                 throw PasskeyLoginError.server("Le serveur n'a pas renvoyé de token exploitable, mettez-le à jour d'abord.")
             }
             try await session.connect(serverURL: url, accessToken: token)
+            Self.remember(url)
         } catch let error as ASAuthorizationError where error.code == .canceled {
             // User dismissed the Face ID / passkey sheet — not a real error, stay quiet.
         } catch let error as APIError {

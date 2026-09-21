@@ -320,7 +320,7 @@
     "Hardcover" : {
 
     },
-    "Hors ligne — mis à jour à %@" : {
+    "Hors ligne · mis à jour à %@" : {
 
     },
     "Importer" : {
@@ -583,18 +583,18 @@
     "Valentine" : {
 
     },
-    "Vérifié en direct sur Calibre-Web à l'ouverture — reflète l'état réel, pas forcément ce qui avait été sélectionné à la création de la demande." : {
+    "Vérifié en direct sur Calibre-Web à l'ouverture. Reflète l'état réel, pas forcément ce qui avait été sélectionné à la création de la demande." : {
 
     },
     "Version %@" : {
 
     },
-    "Version %@ — %@" : {
+    "Version %@ · %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Version %1$@ — %2$@"
+            "value" : "Version %1$@ · %2$@"
           }
         }
       }

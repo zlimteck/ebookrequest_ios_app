@@ -20,7 +20,7 @@ struct WhatsNewSheet: View {
                             Text("Quoi de neuf")
                                 .font(.title2.weight(.bold))
                                 .foregroundStyle(AppTheme.textPrimary)
-                            Text("Version \(entry.version) — \(entry.date)")
+                            Text("Version \(entry.version) · \(entry.date)")
                                 .font(.subheadline)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }

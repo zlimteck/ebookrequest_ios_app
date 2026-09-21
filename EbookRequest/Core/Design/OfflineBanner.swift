@@ -16,7 +16,7 @@ struct OfflineBanner: View {
         HStack(spacing: 6) {
             Image(systemName: "wifi.slash")
                 .foregroundStyle(AppTheme.textTertiary)
-            Text("Hors ligne — mis à jour à \(Self.timeFormatter.string(from: updatedAt))")
+            Text("Hors ligne · mis à jour à \(Self.timeFormatter.string(from: updatedAt))")
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .font(.caption)
