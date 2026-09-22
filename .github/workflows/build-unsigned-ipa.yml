@@ -1,0 +1,120 @@
+name: Build unsigned .ipa for AltStore
+
+# Runs after a GitHub Release is published (created manually, see the repo's tag/release workflow)
+# and attaches an UNSIGNED .ipa to that same release — AltStore signs it client-side with the
+# user's own Apple ID on install, so this pipeline must never sign or embed a provisioning
+# profile at any point. See the repo's "feedback_ipa_security_check" note: same standard as
+# the AirDash project, three-point verification before every public upload, no exceptions.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the ipa to (e.g. v0.1.10)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project EbookRequest.xcodeproj \
+            -scheme "EbookRequest Full" \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/EbookRequest.xcarchive" \
+            -destination "generic/platform=iOS" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package .ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/EbookRequest.xcarchive/Products/Applications/EbookRequest Full.app"
+          test -d "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -r "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -qr EbookRequest.ipa Payload)
+          rm -rf "$RUNNER_TEMP/Payload"
+
+      # Mandatory before any public upload (GitHub Release, AltStore source) — never skip, never
+      # publish on a warning. Fails the job outright if a signature or provisioning profile shows
+      # up, rather than just logging a warning someone could miss.
+      - name: Verify unsigned (version / no provisioning / no signature)
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/EbookRequest.ipa"
+
+          echo "### Vérification de sécurité de l'ipa" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "--- Version ---"
+          VERSION_INFO=$(unzip -p "$IPA" "Payload/EbookRequest Full.app/Info.plist" | plutil -convert xml1 -o - - | grep -A1 "CFBundleShortVersionString\|CFBundleVersion")
+          echo "$VERSION_INFO"
+          echo "**Version:**" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$VERSION_INFO" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          echo "--- Provisioning profile ---"
+          if unzip -l "$IPA" | grep -qi "mobileprovision"; then
+            echo "::error::Un mobileprovision est présent dans l'ipa — publication bloquée."
+            echo "**Provisioning: ❌ présent — bloqué**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Aucun mobileprovision ✓"
+          echo "**Provisioning: ✓ absent**" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "--- Signature ---"
+          TMPDIR=$(mktemp -d)
+          unzip -q "$IPA" -d "$TMPDIR"
+          SIGN_INFO=$(codesign -d --verbose=4 "$TMPDIR/Payload/EbookRequest Full.app" 2>&1 | grep -E "TeamIdentifier|Authority" || true)
+          rm -rf "$TMPDIR"
+          if [ -n "$SIGN_INFO" ]; then
+            echo "::error::Une signature a été détectée — publication bloquée."
+            echo "$SIGN_INFO"
+            echo "**Signature: ❌ détectée — bloqué**" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "$SIGN_INFO" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Aucune signature ✓"
+          echo "**Signature: ✓ absente**" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rename for upload
+        run: mv "$RUNNER_TEMP/EbookRequest.ipa" "$RUNNER_TEMP/EbookRequest-${{ steps.tag.outputs.tag }}.ipa"
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.tag.outputs.tag }}" \
+            "$RUNNER_TEMP/EbookRequest-${{ steps.tag.outputs.tag }}.ipa" \
+            --clobber \
+            --repo "${{ github.repository }}"
