@@ -23,11 +23,11 @@ final class ShareViewController: UIViewController {
                 guard let attachments = item.attachments else { continue }
                 for provider in attachments {
                     if sharedLink.isEmpty, provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                        if let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
+                        if let url = await Self.loadURL(from: provider, typeIdentifier: UTType.url.identifier) {
                             sharedLink = url.absoluteString
                         }
                     } else if rawTitleCandidate.isEmpty, provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                        if let text = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String {
+                        if let text = await Self.loadString(from: provider, typeIdentifier: UTType.plainText.identifier) {
                             rawTitleCandidate = text
                         }
                     }
@@ -73,5 +73,25 @@ final class ShareViewController: UIViewController {
         hosting.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(hosting.view)
         hosting.didMove(toParent: self)
+    }
+
+    /// `NSItemProvider.loadItem(forTypeIdentifier:options:)`'s async bridge hands back `any
+    /// NSSecureCoding`, which isn't `Sendable` — casting it to `URL` right inside the completion
+    /// handler (same isolation domain as the callback) and resuming with that instead keeps only
+    /// a `Sendable` value crossing the continuation boundary.
+    private static func loadURL(from provider: NSItemProvider, typeIdentifier: String) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: typeIdentifier, options: nil) { data, _ in
+                continuation.resume(returning: data as? URL)
+            }
+        }
+    }
+
+    private static func loadString(from provider: NSItemProvider, typeIdentifier: String) async -> String? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: typeIdentifier, options: nil) { data, _ in
+                continuation.resume(returning: data as? String)
+            }
+        }
     }
 }
