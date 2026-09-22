@@ -129,6 +129,15 @@ struct ConnectorsService {
         return response.models
     }
 
+    func apnsConfig() async throws -> APNsConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/apns"))
+    }
+
+    func updateAPNs(_ config: APNsConfig) async throws -> APNsConfig {
+        let endpoint = try APIEndpoint.json("/api/connectors/apns", method: .put, body: config, encoder: await client.jsonEncoder)
+        return try await client.send(endpoint)
+    }
+
     func testAIProvider(_ config: AIProviderConfig) async throws -> String {
         let endpoint = try APIEndpoint.json("/api/connectors/aiprovider/test", method: .post, body: config, encoder: await client.jsonEncoder)
         let response: TestResponse = try await client.send(endpoint)

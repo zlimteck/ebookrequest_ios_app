@@ -43,6 +43,7 @@ struct ConnectorsView: View {
             googleBooksSection(viewModel)
             hardcoverSection(viewModel)
             aiProviderSection(viewModel)
+            apnsSection(viewModel)
             proxySection(viewModel)
             emailProviderSection(viewModel)
             rssSection(viewModel)
@@ -100,6 +101,9 @@ struct ConnectorsView: View {
             if viewModel.isTestingValentine || viewModel.isSavingValentine {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
             }
+            if let error = viewModel.valentineErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Valentine")
         } footer: {
@@ -148,6 +152,12 @@ struct ConnectorsView: View {
                 .tint(AppTheme.brand)
                 .disabled(viewModel.isSavingAnnas)
             }
+            if viewModel.isPingingAnnas || viewModel.isSavingAnnas {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.annasErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Anna's Archive")
         } footer: {
@@ -181,6 +191,9 @@ struct ConnectorsView: View {
             }
             if viewModel.isTestingGoogleBooks || viewModel.isSavingGoogleBooks {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.googleBooksErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
             Text("Google Books")
@@ -216,10 +229,114 @@ struct ConnectorsView: View {
             if viewModel.isTestingHardcover || viewModel.isSavingHardcover {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
             }
+            if let error = viewModel.hardcoverErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Hardcover")
         } footer: {
             Text("Source de repli si Google Books ne trouve rien.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func apnsSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Toggle("Activé", isOn: $viewModel.apnsEnabled)
+                .tint(AppTheme.brand)
+            Picker("Mode", selection: $viewModel.apnsMode) {
+                ForEach(APNsConfig.Mode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+
+            if viewModel.apnsMode == .direct {
+                SecureField(viewModel.apnsHasApiKey ? "Clé .p8 enregistrée" : "Contenu de la clé .p8", text: $viewModel.apnsApiKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Key ID", text: $viewModel.apnsKeyId)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Team ID", text: $viewModel.apnsTeamId)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Bundle ID", text: $viewModel.apnsBundleId)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Toggle("Environnement production", isOn: $viewModel.apnsProduction)
+                    .tint(AppTheme.brand)
+            } else {
+                TextField("URL du relais", text: $viewModel.apnsRelayUrl)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                SecureField(viewModel.apnsHasRelayToken ? "Token enregistré" : "Token du relais", text: $viewModel.apnsRelayToken)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                HStack {
+                    Button {
+                        Task { await viewModel.requestRelayAccess() }
+                    } label: {
+                        if viewModel.isRequestingRelayAccess {
+                            ProgressView().tint(AppTheme.brand)
+                        } else {
+                            Text("Demander l'accès au relais")
+                        }
+                    }
+                    .tint(AppTheme.brand)
+                    .disabled(viewModel.isRequestingRelayAccess || viewModel.apnsRelayUrl.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Spacer()
+                }
+                if let message = viewModel.relayRequestMessage {
+                    Text(message).font(.caption).foregroundStyle(AppTheme.statusGreen)
+                }
+                if let error = viewModel.relayErrorMessage {
+                    Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+                }
+
+                if viewModel.relayStatus != nil || viewModel.apnsHasRelayToken {
+                    let status = viewModel.relayStatus
+                    HStack(spacing: 8) {
+                        Image(systemName: status == .active ? "checkmark.seal.fill" : "clock.badge.questionmark")
+                            .foregroundStyle(status == .active ? AppTheme.statusGreen : AppTheme.textSecondary)
+                        Text(status == .active ? "Actif sur le relais" : status == .pending ? "En attente d'approbation" : "Statut inconnu")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        if viewModel.isCheckingRelayStatus {
+                            ProgressView().tint(AppTheme.brand)
+                        } else {
+                            Button("Vérifier") { Task { await viewModel.checkRelayStatus() } }
+                                .tint(AppTheme.brand)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button("Enregistrer") { Task { await viewModel.saveAPNs() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.brand)
+                    .disabled(viewModel.isSavingAPNs)
+            }
+            if viewModel.isSavingAPNs {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.apnsErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("Notifications push natives (APNs)")
+        } footer: {
+            Text(viewModel.apnsMode == .direct
+                ? "Nécessite une clé APNs (.p8) de votre compte développeur Apple, avec le droit Push Notifications."
+                : "Utilise un relais externe qui détient sa propre clé APNs, pour ne jamais avoir à en configurer une vous-même.")
         }
         .listRowBackground(AppTheme.cardFill)
     }
@@ -294,6 +411,9 @@ struct ConnectorsView: View {
             if viewModel.isTestingAI || viewModel.isSavingAI {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
             }
+            if let error = viewModel.aiErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Fournisseur IA")
         } footer: {
@@ -338,6 +458,9 @@ struct ConnectorsView: View {
             }
             if viewModel.isTestingProxy || viewModel.isSavingProxy {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.proxyErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
             Text("Proxy sortant")
@@ -401,6 +524,9 @@ struct ConnectorsView: View {
             if viewModel.isTestingEmailProvider || viewModel.isSavingEmailProvider {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
             }
+            if let error = viewModel.emailProviderErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Fournisseur email (SMTP/Resend)")
         } footer: {
@@ -425,6 +551,12 @@ struct ConnectorsView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(AppTheme.brand)
                 .disabled(viewModel.isSavingRSS)
+            if viewModel.isSavingRSS {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.rssErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Flux RSS")
         } footer: {
@@ -446,6 +578,12 @@ struct ConnectorsView: View {
             }
             .tint(AppTheme.statusRed)
             .disabled(viewModel.isClearingSearchCache)
+            if viewModel.isClearingSearchCache {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.searchCacheErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } footer: {
             Text("Force des résultats frais (Google Books/Hardcover/Open Library) sans attendre l'expiration du cache (5 min).")
         }
@@ -480,6 +618,12 @@ struct ConnectorsView: View {
             .buttonStyle(.borderedProminent)
             .tint(AppTheme.brand)
             .disabled(viewModel.isSavingEmail)
+            if viewModel.isSavingEmail {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.emailErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         } header: {
             Text("Notifications email (admin)")
         } footer: {

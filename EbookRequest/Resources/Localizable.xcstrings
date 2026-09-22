@@ -131,7 +131,16 @@
     "Application" : {
 
     },
+    "Approuvée le %@" : {
+
+    },
     "Aucun fichier n'a encore été téléversé sur le serveur." : {
+
+    },
+    "Aucune demande en attente." : {
+
+    },
+    "Aucune instance active." : {
 
     },
     "Autre adresse" : {
@@ -209,6 +218,9 @@
     "Demander ce livre" : {
 
     },
+    "Demander l'accès au relais" : {
+
+    },
     "Demandes" : {
 
     },
@@ -261,6 +273,9 @@
 
     },
     "Enregistrer" : {
+
+    },
+    "Enregistrer et charger" : {
 
     },
     "Enregistrez-en une depuis l'interface web pour la voir apparaître ici." : {
@@ -332,6 +347,9 @@
     "Informations" : {
 
     },
+    "L'URL du relais et son ADMIN_SECRET (.env côté relais). Jamais transmis à ton propre serveur, seulement à ce relais." : {
+
+    },
     "La lecture de code-barres n'est pas prise en charge sur cet appareil." : {
 
     },
@@ -387,6 +405,9 @@
 
     },
     "Notifications en temps réel si le serveur les prend en charge ; sinon l'app vérifie périodiquement en arrière-plan et notifie localement." : {
+
+    },
+    "Notifications push natives (APNs)" : {
 
     },
     "Nouveau code" : {
@@ -495,6 +516,9 @@
     "Se connecter" : {
 
     },
+    "Secret admin" : {
+
+    },
     "Sessions actives" : {
 
     },
@@ -563,6 +587,9 @@
 
     },
     "Uniquement appliqué en mode sombre." : {
+
+    },
+    "URL du relais" : {
 
     },
     "Utilisateur" : {

@@ -153,3 +153,37 @@ struct RSSConfig: Codable, Equatable, Sendable {
     var enabled: Bool
     var url: String
 }
+
+struct APNsConfig: Codable, Equatable, Sendable {
+    enum Mode: String, Codable, CaseIterable, Identifiable, Sendable {
+        case direct, relay
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .direct: return "Direct (clé .p8)"
+            case .relay: return "Relais externe"
+            }
+        }
+    }
+
+    var enabled: Bool
+    var mode: Mode
+    /// The `.p8` key content, direct mode only — masked (`"••••••••"`) once set, like other
+    /// key-based connectors.
+    var apiKey: String
+    var hasApiKey: Bool
+    var keyId: String
+    var teamId: String
+    var bundleId: String
+    var production: Bool
+    /// Relay mode only.
+    var relayUrl: String
+    var relayToken: String
+    var hasRelayToken: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, mode, apiKey, keyId, teamId, bundleId, production, relayUrl, relayToken
+        case hasApiKey = "_hasApiKey"
+        case hasRelayToken = "_hasRelayToken"
+    }
+}

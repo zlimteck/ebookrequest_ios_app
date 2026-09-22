@@ -3,9 +3,10 @@ import SwiftUI
 struct AdminHomeView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @State private var viewModel: AdminHomeViewModel?
 
     private static let mainDestinations: [AdminDestination] = [.dashboard, .requests, .users]
-    private static let settingsDestinations: [AdminDestination] = [.connectors, .logs, .invitations, .updates]
+    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .logs, .invitations, .updates]
 
     var body: some View {
         ZStack {
@@ -26,23 +27,69 @@ struct AdminHomeView: View {
                 Button("Fermer") { dismiss() }
             }
         }
-        .navigationDestination(for: AdminDestination.self) { destination in
-            switch destination {
-            case .dashboard:
-                AdminDashboardView()
-            case .requests:
-                AdminRequestsListView()
-            case .users:
-                AdminUsersListView()
-            case .connectors:
-                ConnectorsView()
-            case .logs:
-                AdminLogsView()
-            case .invitations:
-                InvitationsView()
-            case .updates:
-                UpdatesView()
+        .task {
+            if viewModel == nil {
+                viewModel = AdminHomeViewModel(client: session.apiClient)
             }
+            await viewModel?.load()
+        }
+        .navigationDestination(for: AdminDestination.self) { destination in
+            Group {
+                switch destination {
+                case .dashboard:
+                    AdminDashboardView()
+                case .requests:
+                    AdminRequestsListView()
+                case .users:
+                    AdminUsersListView()
+                case .connectors:
+                    ConnectorsView()
+                case .relay:
+                    RelayAdminView()
+                case .logs:
+                    AdminLogsView()
+                case .invitations:
+                    InvitationsView()
+                case .updates:
+                    UpdatesView()
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                if let explanation = badgeExplanation(for: destination) {
+                    Text(explanation)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(AppTheme.cardFill)
+                }
+            }
+        }
+    }
+
+    private func badgeExplanation(for destination: AdminDestination) -> String? {
+        guard let viewModel else { return nil }
+        switch destination {
+        case .requests:
+            var parts: [String] = []
+            if viewModel.pendingRequestsCount > 0 {
+                parts.append("\(viewModel.pendingRequestsCount) en attente")
+            }
+            if viewModel.reportedRequestsCount > 0 {
+                parts.append("\(viewModel.reportedRequestsCount) signalée(s)")
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        case .connectors:
+            guard viewModel.unhealthyConnectorsCount > 0 else { return nil }
+            return "\(viewModel.unhealthyConnectorsCount) service(s) indisponible(s)"
+        case .relay:
+            guard viewModel.relayPendingCount > 0 else { return nil }
+            return "\(viewModel.relayPendingCount) demande(s) d'accès en attente"
+        case .updates:
+            return viewModel.updateAvailable ? "Nouvelle version disponible" : nil
+        default:
+            return nil
         }
     }
 
@@ -58,6 +105,7 @@ struct AdminHomeView: View {
                         Text(destination.title)
                             .foregroundStyle(AppTheme.textPrimary)
                         Spacer()
+                        countBadge(count(for: destination))
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.textTertiary)
@@ -74,10 +122,33 @@ struct AdminHomeView: View {
         }
         .dashboardCard(cornerRadius: 18, padding: 16)
     }
+
+    private func count(for destination: AdminDestination) -> Int {
+        guard let viewModel else { return 0 }
+        switch destination {
+        case .requests: return viewModel.pendingRequestsCount + viewModel.reportedRequestsCount
+        case .connectors: return viewModel.unhealthyConnectorsCount
+        case .relay: return viewModel.relayPendingCount
+        case .updates: return viewModel.updateAvailable ? 1 : 0
+        default: return 0
+        }
+    }
+
+    @ViewBuilder
+    private func countBadge(_ count: Int) -> some View {
+        if count > 0 {
+            Text("\(count)")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(AppTheme.statusRed, in: Capsule())
+        }
+    }
 }
 
 enum AdminDestination: String, Identifiable, Hashable {
-    case dashboard, requests, users, invitations, logs, connectors, updates
+    case dashboard, requests, users, invitations, logs, connectors, relay, updates
 
     var id: String { rawValue }
 
@@ -89,6 +160,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .invitations: return "Invitations"
         case .logs: return "Logs"
         case .connectors: return "Connecteurs & réglages"
+        case .relay: return "Gestion du relais push"
         case .updates: return "Mises à jour"
         }
     }
@@ -101,6 +173,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .invitations: return "envelope.badge"
         case .logs: return "doc.text.magnifyingglass"
         case .connectors: return "puzzlepiece.extension"
+        case .relay: return "network"
         case .updates: return "arrow.triangle.2.circlepath.circle"
         }
     }

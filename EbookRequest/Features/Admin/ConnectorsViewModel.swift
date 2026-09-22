@@ -16,6 +16,7 @@ final class ConnectorsViewModel {
     var valentineTestResult: String?
     var isSavingValentine = false
     var isTestingValentine = false
+    var valentineErrorMessage: String?
 
     // Anna's Archive
     var annasEnabled = false
@@ -24,6 +25,7 @@ final class ConnectorsViewModel {
     var annasPingResult: Bool?
     var isSavingAnnas = false
     var isPingingAnnas = false
+    var annasErrorMessage: String?
 
     // Email notification prefs
     var emailEnabled = true
@@ -35,6 +37,7 @@ final class ConnectorsViewModel {
     var emailNotifyNewUser = true
     var emailNotifyDownloadFailed = true
     var isSavingEmail = false
+    var emailErrorMessage: String?
 
     // Google Books
     var googleBooksEnabled = false
@@ -43,6 +46,7 @@ final class ConnectorsViewModel {
     var googleBooksTestResult: String?
     var isSavingGoogleBooks = false
     var isTestingGoogleBooks = false
+    var googleBooksErrorMessage: String?
 
     // Hardcover
     var hardcoverEnabled = false
@@ -51,6 +55,7 @@ final class ConnectorsViewModel {
     var hardcoverTestResult: String?
     var isSavingHardcover = false
     var isTestingHardcover = false
+    var hardcoverErrorMessage: String?
 
     // AI provider
     var aiEnabled = false
@@ -67,6 +72,32 @@ final class ConnectorsViewModel {
     var aiTestResult: String?
     var isSavingAI = false
     var isTestingAI = false
+    var aiErrorMessage: String?
+
+    // APNs (native iOS push)
+    var apnsEnabled = false
+    var apnsMode: APNsConfig.Mode = .direct
+    var apnsApiKey = ""
+    var apnsHasApiKey = false
+    var apnsKeyId = ""
+    var apnsTeamId = ""
+    var apnsBundleId = "com.ebookrequest.ios.full"
+    var apnsProduction = true
+    var apnsRelayUrl = ""
+    var apnsRelayToken = ""
+    var apnsHasRelayToken = false
+    var isSavingAPNs = false
+    var apnsErrorMessage: String?
+    var isRequestingRelayAccess = false
+    var relayRequestMessage: String?
+    var relayStatus: APNsRelayStatus? {
+        didSet { UserDefaults.standard.set(relayStatus?.rawValue, forKey: Self.relayStatusDefaultsKey) }
+    }
+    var isCheckingRelayStatus = false
+    var relayErrorMessage: String?
+
+    private static let relayStatusDefaultsKey = "apnsRelayStatus"
+    private let relayTokenStore = APNsRelayTokenStore()
 
     // Outbound proxy
     var proxyEnabled = false
@@ -78,6 +109,7 @@ final class ConnectorsViewModel {
     var proxyTestResult: String?
     var isSavingProxy = false
     var isTestingProxy = false
+    var proxyErrorMessage: String?
 
     // Email provider (SMTP/Resend)
     var emailProviderEnabled = false
@@ -94,15 +126,18 @@ final class ConnectorsViewModel {
     var emailProviderTestResult: String?
     var isSavingEmailProvider = false
     var isTestingEmailProvider = false
+    var emailProviderErrorMessage: String?
 
     // RSS
     var rssEnabled = false
     var rssURL = ""
     var isSavingRSS = false
+    var rssErrorMessage: String?
 
     // Search cache
     var isClearingSearchCache = false
     var searchCacheClearedCount: Int?
+    var searchCacheErrorMessage: String?
 
     var isLoading = false
     var errorMessage: String?
@@ -113,6 +148,9 @@ final class ConnectorsViewModel {
     init(client: APIClient) {
         self.service = ConnectorsService(client: client)
         self.adminService = AdminService(client: client)
+        if let raw = UserDefaults.standard.string(forKey: Self.relayStatusDefaultsKey) {
+            self.relayStatus = APNsRelayStatus(rawValue: raw)
+        }
     }
 
     func load() async {
@@ -157,6 +195,7 @@ final class ConnectorsViewModel {
             async let proxy = service.proxyConfig()
             async let emailProviderConfig = service.emailProviderConfig()
             async let rss = service.rssConfig()
+            async let apns = service.apnsConfig()
 
             let gb = try await googleBooks
             googleBooksEnabled = gb.enabled
@@ -201,10 +240,110 @@ final class ConnectorsViewModel {
             let rssConfig = try await rss
             rssEnabled = rssConfig.enabled
             rssURL = rssConfig.url
+
+            let apnsConfig = try await apns
+            apnsEnabled = apnsConfig.enabled
+            apnsMode = apnsConfig.mode
+            apnsApiKey = apnsConfig.apiKey
+            apnsHasApiKey = apnsConfig.hasApiKey
+            apnsKeyId = apnsConfig.keyId
+            apnsTeamId = apnsConfig.teamId
+            apnsBundleId = apnsConfig.bundleId
+            apnsProduction = apnsConfig.production
+            apnsRelayUrl = apnsConfig.relayUrl
+            apnsRelayToken = apnsConfig.relayToken
+            apnsHasRelayToken = apnsConfig.hasRelayToken
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: APNs
+
+    func saveAPNs() async {
+        isSavingAPNs = true
+        apnsErrorMessage = nil
+        defer { isSavingAPNs = false }
+        let config = APNsConfig(
+            enabled: apnsEnabled, mode: apnsMode, apiKey: apnsApiKey, hasApiKey: apnsHasApiKey,
+            keyId: apnsKeyId, teamId: apnsTeamId, bundleId: apnsBundleId, production: apnsProduction,
+            relayUrl: apnsRelayUrl, relayToken: apnsRelayToken, hasRelayToken: apnsHasRelayToken
+        )
+        // Captured before the server's response overwrites `apnsRelayToken` with its masked
+        // placeholder ("••••••••", same as every other secret in this app) — this is the only
+        // point where whatever the user just typed/received is still the real value, so it's
+        // the moment to persist it for `checkRelayStatus()`. Skip the placeholder itself, or an
+        // unchanged save (e.g. toggling something else) would silently re-corrupt the store.
+        if !apnsRelayToken.isEmpty && apnsRelayToken != "••••••••" {
+            let domain = await service.client.configuredServerURL?.host ?? "instance-inconnue"
+            try? relayTokenStore.save(apnsRelayToken, instanceId: domain)
+        }
+        do {
+            let updated = try await service.updateAPNs(config)
+            apnsApiKey = updated.apiKey
+            apnsHasApiKey = updated.hasApiKey
+            apnsRelayToken = updated.relayToken
+            apnsHasRelayToken = updated.hasRelayToken
+        } catch let error as APIError {
+            apnsErrorMessage = error.errorDescription
+        } catch {
+            apnsErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Self-service registration against the relay itself (a different host than this instance's
+    /// own server) — the token comes back usable only once the relay's operator approves the
+    /// pending request, but filling + saving it here means there's nothing left to do afterward.
+    func requestRelayAccess() async {
+        let trimmedURL = apnsRelayUrl.trimmingCharacters(in: .whitespaces)
+        guard !trimmedURL.isEmpty else {
+            relayErrorMessage = "Renseignez d'abord l'URL du relais."
+            return
+        }
+        isRequestingRelayAccess = true
+        relayErrorMessage = nil
+        relayRequestMessage = nil
+        defer { isRequestingRelayAccess = false }
+        do {
+            let domain = await service.client.configuredServerURL?.host ?? "instance-inconnue"
+            let token = try await APNsRelayService().registerRequest(
+                relayURL: trimmedURL, instanceId: domain, label: domain, domain: domain
+            )
+            apnsRelayToken = token
+            try? relayTokenStore.save(token, instanceId: domain)
+            await saveAPNs()
+            relayStatus = .pending
+            relayRequestMessage = "Demande envoyée à l'opérateur du relais. Le token est enregistré, mais ne fonctionnera qu'une fois la demande approuvée."
+        } catch let error as APNsRelayError {
+            relayErrorMessage = error.errorDescription
+        } catch {
+            relayErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Lets the requester check on its own whether the relay's operator has approved it yet,
+    /// using the instance's own token — no `ADMIN_SECRET` needed (that's for the relay operator
+    /// only, see `RelayAdminViewModel`). Uses the real token from local Keychain storage, never
+    /// `apnsRelayToken`: that field gets overwritten with the masked placeholder the app's own
+    /// server echoes back after any `saveAPNs()`, same as every other secret in this app.
+    func checkRelayStatus() async {
+        let trimmedURL = apnsRelayUrl.trimmingCharacters(in: .whitespaces)
+        let domain = await service.client.configuredServerURL?.host ?? "instance-inconnue"
+        guard !trimmedURL.isEmpty, let realToken = relayTokenStore.load(instanceId: domain) else {
+            relayErrorMessage = "Token du relais introuvable sur cet appareil ; refaites une demande d'accès."
+            return
+        }
+        isCheckingRelayStatus = true
+        relayErrorMessage = nil
+        defer { isCheckingRelayStatus = false }
+        do {
+            relayStatus = try await APNsRelayService().status(relayURL: trimmedURL, token: realToken)
+        } catch let error as APNsRelayError {
+            relayErrorMessage = error.errorDescription
+        } catch {
+            relayErrorMessage = error.localizedDescription
         }
     }
 
@@ -212,7 +351,7 @@ final class ConnectorsViewModel {
 
     func saveGoogleBooks() async {
         isSavingGoogleBooks = true
-        errorMessage = nil
+        googleBooksErrorMessage = nil
         defer { isSavingGoogleBooks = false }
         let config = APIKeyConnectorConfig(enabled: googleBooksEnabled, apiKey: googleBooksApiKey, hasApiKey: googleBooksHasApiKey)
         do {
@@ -220,23 +359,23 @@ final class ConnectorsViewModel {
             googleBooksApiKey = updated.apiKey
             googleBooksHasApiKey = updated.hasApiKey
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            googleBooksErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            googleBooksErrorMessage = error.localizedDescription
         }
     }
 
     func testGoogleBooks() async {
         isTestingGoogleBooks = true
         googleBooksTestResult = nil
-        errorMessage = nil
+        googleBooksErrorMessage = nil
         defer { isTestingGoogleBooks = false }
         do {
             googleBooksTestResult = try await service.testGoogleBooks(apiKey: googleBooksApiKey)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            googleBooksErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            googleBooksErrorMessage = error.localizedDescription
         }
     }
 
@@ -244,7 +383,7 @@ final class ConnectorsViewModel {
 
     func saveHardcover() async {
         isSavingHardcover = true
-        errorMessage = nil
+        hardcoverErrorMessage = nil
         defer { isSavingHardcover = false }
         let config = APIKeyConnectorConfig(enabled: hardcoverEnabled, apiKey: hardcoverApiKey, hasApiKey: hardcoverHasApiKey)
         do {
@@ -252,23 +391,23 @@ final class ConnectorsViewModel {
             hardcoverApiKey = updated.apiKey
             hardcoverHasApiKey = updated.hasApiKey
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            hardcoverErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            hardcoverErrorMessage = error.localizedDescription
         }
     }
 
     func testHardcover() async {
         isTestingHardcover = true
         hardcoverTestResult = nil
-        errorMessage = nil
+        hardcoverErrorMessage = nil
         defer { isTestingHardcover = false }
         do {
             hardcoverTestResult = try await service.testHardcover(apiKey: hardcoverApiKey)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            hardcoverErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            hardcoverErrorMessage = error.localizedDescription
         }
     }
 
@@ -281,7 +420,7 @@ final class ConnectorsViewModel {
 
     func saveAIProvider() async {
         isSavingAI = true
-        errorMessage = nil
+        aiErrorMessage = nil
         defer { isSavingAI = false }
         do {
             let updated = try await service.updateAIProvider(currentAIConfig)
@@ -290,9 +429,9 @@ final class ConnectorsViewModel {
             aiApiKey = updated.apiKey
             aiHasApiKey = updated.hasApiKey
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            aiErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            aiErrorMessage = error.localizedDescription
         }
     }
 
@@ -312,14 +451,14 @@ final class ConnectorsViewModel {
     func testAIProvider() async {
         isTestingAI = true
         aiTestResult = nil
-        errorMessage = nil
+        aiErrorMessage = nil
         defer { isTestingAI = false }
         do {
             aiTestResult = try await service.testAIProvider(currentAIConfig)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            aiErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            aiErrorMessage = error.localizedDescription
         }
     }
 
@@ -331,7 +470,7 @@ final class ConnectorsViewModel {
 
     func saveProxy() async {
         isSavingProxy = true
-        errorMessage = nil
+        proxyErrorMessage = nil
         defer { isSavingProxy = false }
         do {
             let updated = try await service.updateProxy(currentProxyConfig)
@@ -341,23 +480,23 @@ final class ConnectorsViewModel {
             proxyPassword = updated.password
             proxyHasPassword = updated.hasPassword
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            proxyErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            proxyErrorMessage = error.localizedDescription
         }
     }
 
     func testProxy() async {
         isTestingProxy = true
         proxyTestResult = nil
-        errorMessage = nil
+        proxyErrorMessage = nil
         defer { isTestingProxy = false }
         do {
             proxyTestResult = try await service.testProxy(currentProxyConfig)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            proxyErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            proxyErrorMessage = error.localizedDescription
         }
     }
 
@@ -373,7 +512,7 @@ final class ConnectorsViewModel {
 
     func saveEmailProvider() async {
         isSavingEmailProvider = true
-        errorMessage = nil
+        emailProviderErrorMessage = nil
         defer { isSavingEmailProvider = false }
         do {
             let updated = try await service.updateEmailProvider(currentEmailProviderConfig)
@@ -386,9 +525,9 @@ final class ConnectorsViewModel {
             emailProviderApiKey = updated.apiKey
             emailProviderHasApiKey = updated.hasApiKey
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            emailProviderErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            emailProviderErrorMessage = error.localizedDescription
         }
     }
 
@@ -396,14 +535,14 @@ final class ConnectorsViewModel {
         guard !testEmailRecipient.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         isTestingEmailProvider = true
         emailProviderTestResult = nil
-        errorMessage = nil
+        emailProviderErrorMessage = nil
         defer { isTestingEmailProvider = false }
         do {
             emailProviderTestResult = try await service.testEmailProvider(currentEmailProviderConfig, sendTo: testEmailRecipient)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            emailProviderErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            emailProviderErrorMessage = error.localizedDescription
         }
     }
 
@@ -411,15 +550,15 @@ final class ConnectorsViewModel {
 
     func saveRSS() async {
         isSavingRSS = true
-        errorMessage = nil
+        rssErrorMessage = nil
         defer { isSavingRSS = false }
         do {
             let updated = try await service.updateRSS(RSSConfig(enabled: rssEnabled, url: rssURL))
             rssURL = updated.url
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            rssErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            rssErrorMessage = error.localizedDescription
         }
     }
 
@@ -428,20 +567,20 @@ final class ConnectorsViewModel {
     func clearSearchCache() async {
         isClearingSearchCache = true
         searchCacheClearedCount = nil
-        errorMessage = nil
+        searchCacheErrorMessage = nil
         defer { isClearingSearchCache = false }
         do {
             searchCacheClearedCount = try await adminService.clearSearchCache()
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            searchCacheErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            searchCacheErrorMessage = error.localizedDescription
         }
     }
 
     func saveValentine() async {
         isSavingValentine = true
-        errorMessage = nil
+        valentineErrorMessage = nil
         defer { isSavingValentine = false }
         let config = ValentineConnectorConfig(
             enabled: valentineEnabled, url: valentineURL, username: valentineUsername,
@@ -453,59 +592,59 @@ final class ConnectorsViewModel {
             valentineHasPassword = updated.hasPassword
             valentinePassword = updated.password
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            valentineErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            valentineErrorMessage = error.localizedDescription
         }
     }
 
     func testValentine() async {
         isTestingValentine = true
         valentineTestResult = nil
-        errorMessage = nil
+        valentineErrorMessage = nil
         defer { isTestingValentine = false }
         do {
             valentineTestResult = try await service.testValentine(username: valentineUsername, password: valentinePassword)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            valentineErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            valentineErrorMessage = error.localizedDescription
         }
     }
 
     func saveAnnasArchive() async {
         isSavingAnnas = true
-        errorMessage = nil
+        annasErrorMessage = nil
         defer { isSavingAnnas = false }
         let config = AnnasArchiveConfig(enabled: annasEnabled, url: annasURL, lang: annasLang.isEmpty ? nil : annasLang)
         do {
             try await service.updateAnnasArchive(config)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            annasErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            annasErrorMessage = error.localizedDescription
         }
     }
 
     func pingAnnasArchive() async {
         isPingingAnnas = true
         annasPingResult = nil
-        errorMessage = nil
+        annasErrorMessage = nil
         defer { isPingingAnnas = false }
         do {
             annasPingResult = try await service.pingAnnasArchive()
         } catch let error as APIError {
             annasPingResult = false
-            errorMessage = error.errorDescription
+            annasErrorMessage = error.errorDescription
         } catch {
             annasPingResult = false
-            errorMessage = error.localizedDescription
+            annasErrorMessage = error.localizedDescription
         }
     }
 
     func saveEmailPrefs() async {
         isSavingEmail = true
-        errorMessage = nil
+        emailErrorMessage = nil
         defer { isSavingEmail = false }
         let prefs = EmailNotificationPrefs(
             enabled: emailEnabled, notifyOnNewRequest: emailNotifyNewRequest, notifyOnComplete: emailNotifyComplete,
@@ -515,9 +654,9 @@ final class ConnectorsViewModel {
         do {
             try await service.updateEmailPrefs(prefs)
         } catch let error as APIError {
-            errorMessage = error.errorDescription
+            emailErrorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            emailErrorMessage = error.localizedDescription
         }
     }
 }

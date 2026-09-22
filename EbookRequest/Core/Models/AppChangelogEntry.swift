@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.10",
+            date: "23 septembre 2026",
+            highlights: [
+                "Admin : demande d'accès à un relais de notifications push simplifiée, avec un message de confirmation clair et un bouton pour vérifier soi-même si la demande a été approuvée",
+                "Admin : nouvel écran « Gestion du relais push » pour approuver ou refuser les demandes d'accès et voir les instances actives",
+                "Admin : pastilles sur le menu (Toutes les demandes, Connecteurs, Relais push, Mises à jour) quand quelque chose nécessite votre attention, avec un rappel de ce qu'elles signifient en ouvrant la section",
+                "Réglages : chaque bloc (Valentine, Google Books, Hardcover, IA, proxy, email...) affiche maintenant ses propres erreurs directement sous son bouton, plus besoin de remonter en haut de l'écran",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.9",
             date: "21 septembre 2026",
             highlights: [
