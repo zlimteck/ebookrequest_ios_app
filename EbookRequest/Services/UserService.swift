@@ -60,6 +60,12 @@ struct UserService {
         return response.user
     }
 
+    /// No `{success, ...}` wrapper here, unlike every other endpoint in this file — the payload
+    /// is the bare `{categories, summary}` shape, decoded directly.
+    func achievements() async throws -> AchievementsResponse {
+        try await client.send(APIEndpoint(path: "/api/users/me/achievements"))
+    }
+
     func stats() async throws -> UserStatsResult {
         let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/users/me/stats"))
         return UserStatsResult(stats: response.stats, calibreEnabled: response.calibreEnabled, hardcoverEnabled: response.hardcoverEnabled)
@@ -106,6 +112,14 @@ struct UserService {
     func changePassword(currentPassword: String, newPassword: String) async throws {
         let payload = ChangePasswordPayload(currentPassword: currentPassword, newPassword: newPassword)
         let endpoint = try APIEndpoint.json("/api/users/change-password", method: .put, body: payload, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    /// Idempotent server-side (`User.easterEggUnlocked` just gets set to `true`) — the caller
+    /// still only fires this once per device (see `AppSettingsView`'s local flag) to avoid a
+    /// pointless network call on every subsequent tap of the same easter egg.
+    func reportEasterEggUnlocked() async throws {
+        let endpoint = APIEndpoint(path: "/api/users/me/achievements/easter-egg", method: .post, body: nil, contentType: nil)
         try await client.send(endpoint)
     }
 }

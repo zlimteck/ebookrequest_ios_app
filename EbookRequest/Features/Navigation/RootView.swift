@@ -95,8 +95,18 @@ struct RootView: View {
 
     /// Widget taps and pushes naming a request: `ebookrequest://request/<id>` opens its detail. The short delay
     /// lets the Demandes tab mount (when the app was on another tab) before it starts listening.
+    /// An achievement-unlock push instead uses `ebookrequest://achievements`, routed to the
+    /// Profil tab's own "Succès" screen (see `ProfileView`'s `.openAchievements` listener).
     private func handleWidgetURL(_ url: URL) {
         guard url.scheme == "ebookrequest" else { return }
+        if url.host == "achievements" {
+            selection = .profile
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                NotificationCenter.default.post(name: .openAchievements, object: nil)
+            }
+            return
+        }
         selection = .requests
         guard url.host == "request", let requestId = url.pathComponents.last, requestId != "/" else { return }
         Task {

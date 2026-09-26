@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.11",
+            date: "26 septembre 2026",
+            highlights: [
+                "Profil : nouvel écran « Succès » avec vos trophées débloqués (demandes, lecture, discussions IA, synchronisations, ancienneté...), classés par catégories à paliers puis succès simples",
+                "Succès : possibilité de partager un trophée débloqué sous forme de carte visuelle",
+                "Une notification pousse directement vers l'écran Succès quand vous débloquez un nouveau trophée",
+                "Admin : correction du bouton « Vérifier le statut » du relais push, qui envoyait parfois un token invalide",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.10",
             date: "23 septembre 2026",
             highlights: [

@@ -173,7 +173,7 @@ struct RelayAdminView: View {
     }
 
     private func formattedDate(_ raw: String) -> String {
-        var formatter = ISO8601DateFormatter()
+        let formatter = ISO8601DateFormatter()
         if let date = formatter.date(from: raw) {
             return Self.dateFormatter.string(from: date)
         }

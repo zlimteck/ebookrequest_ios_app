@@ -22,6 +22,9 @@ extension Notification.Name {
     /// Posted when a widget row is tapped (`object` is the `BookRequest.id`) — `RequestListView`
     /// pushes that request's detail once it has it loaded.
     static let openRequest = Notification.Name("com.ebookrequest.openRequest")
+    /// Posted when an achievement-unlock push (or its `ebookrequest://achievements` widget-style
+    /// URL) is tapped — `ProfileView` pushes its "Succès" screen.
+    static let openAchievements = Notification.Name("com.ebookrequest.openAchievements")
     /// Posted with an `ebookrequest://…` URL (`object`) when a push about a specific request is
     /// tapped — `RootView` routes it exactly like a widget tap.
     static let openAppURL = Notification.Name("com.ebookrequest.openAppURL")
@@ -163,6 +166,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             let appURL = "ebookrequest://request/\(requestId)"
             UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
             NotificationCenter.default.post(name: .openAppURL, object: appURL)
+        } else if Self.isAchievementPushURL(url) {
+            let appURL = "ebookrequest://achievements"
+            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+            NotificationCenter.default.post(name: .openAppURL, object: appURL)
         } else {
             NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
         }
@@ -172,6 +179,13 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         guard let url,
               let range = url.range(of: #"request=([A-Za-z0-9]{24})"#, options: .regularExpression) else { return nil }
         return String(url[range].dropFirst("request=".count))
+    }
+
+    /// An achievement-unlocked push carries `url: "/profile?achievement=1"` — the value after
+    /// `=` is deliberately ignored (no per-category routing yet, just "open Succès").
+    nonisolated static func isAchievementPushURL(_ url: String?) -> Bool {
+        guard let url else { return false }
+        return url.contains("achievement=")
     }
 }
 

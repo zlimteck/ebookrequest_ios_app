@@ -16,6 +16,7 @@ struct ProfileView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: ProfileViewModel?
     @State private var activeSheet: ProfileSheet?
+    @State private var isPresentingAchievements = false
 
     var body: some View {
         ZStack {
@@ -57,6 +58,8 @@ struct ProfileView: View {
                                 rate: viewModel?.stats?.hardcoverSyncRate
                             )
                         }
+
+                        achievementsLink
                     }
                 }
                 .padding(20)
@@ -107,6 +110,12 @@ struct ProfileView: View {
                 case .chatbot: ChatbotView()
                 }
             }
+        }
+        .navigationDestination(isPresented: $isPresentingAchievements) {
+            AchievementsView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openAchievements)) { _ in
+            isPresentingAchievements = true
         }
         .task {
             if viewModel == nil {
@@ -226,6 +235,29 @@ struct ProfileView: View {
         } else if viewModel?.isLoadingStats == true {
             ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
         }
+    }
+
+    private var achievementsLink: some View {
+        NavigationLink {
+            AchievementsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "trophy.fill")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Succès")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
     }
 
     // MARK: Sync sections (Calibre-Web / Hardcover)

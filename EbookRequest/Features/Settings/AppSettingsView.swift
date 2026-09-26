@@ -247,10 +247,10 @@ struct AppSettingsView: View {
     // else in the app ever uses raw emoji glyphs in its UI.
 
     private static let easterEggJokes: [(symbol: String, text: String)] = [
-        ("books.vertical", "Codé avec du café, des onglets Stack Overflow, et un peu trop d'amour."),
+        ("books.vertical", "Compilé avec du café, quelques regex douteuses, et beaucoup de patience."),
         ("ladybug", "Cette version contient au moins un bug. On ne sait juste pas encore lequel."),
         ("gearshape.2", "Aucune bibliothèque n'a été maltraitée durant le développement de cette app."),
-        ("sparkles", "Bravo, vous avez trouvé l'easter egg. Il n'y a rien d'autre à débloquer."),
+        ("sparkles", "Bravo, vous avez trouvé l'easter egg. Ça débloque un succès, pas grand-chose d'autre."),
         ("iphone", "Testé sur au moins un iPhone. Le mien."),
         ("number", "42. C'est la réponse. La question reste un mystère."),
         ("party.popper", "Merci d'avoir cliqué. Ça ne sert à rien, mais ça fait plaisir."),
@@ -260,6 +260,8 @@ struct AppSettingsView: View {
     /// Ignores taps while a joke is already showing — without this, tapping repeatedly just
     /// restarted the dismiss timer on every tap and the bubble never stayed up long enough to
     /// actually read.
+    private static let easterEggReportedDefaultsKey = "easterEggReportedToServer"
+
     private func triggerEasterEgg() {
         guard easterEggMessage == nil else { return }
 
@@ -269,6 +271,7 @@ struct AppSettingsView: View {
             easterEggMessage = joke.text
             easterEggSymbol = joke.symbol
         }
+        reportEasterEggIfNeeded()
 
         Task {
             try? await Task.sleep(for: .seconds(2.8))
@@ -280,6 +283,23 @@ struct AppSettingsView: View {
     private func dismissEasterEgg() {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             easterEggMessage = nil
+        }
+    }
+
+    /// Fire-and-forget, once ever per device — the server endpoint is idempotent, but there's no
+    /// reason to hit it on every subsequent tap of the same easter egg. A failed report (offline,
+    /// server down) just retries next time the joke is triggered, since the flag is only set on
+    /// success.
+    private func reportEasterEggIfNeeded() {
+        guard !UserDefaults.standard.bool(forKey: Self.easterEggReportedDefaultsKey) else { return }
+        Task {
+            do {
+                try await UserService(client: session.apiClient).reportEasterEggUnlocked()
+                UserDefaults.standard.set(true, forKey: Self.easterEggReportedDefaultsKey)
+            } catch {
+                // Silently retried on the next tap — this is a fun trophy, not something worth
+                // surfacing an error banner for.
+            }
         }
     }
 

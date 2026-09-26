@@ -44,6 +44,16 @@
     "%@ requêtes" : {
 
     },
+    "%@ sur %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ sur %2$@"
+          }
+        }
+      }
+    },
     "%@/%@ complétées" : {
       "localizations" : {
         "fr" : {
@@ -532,6 +542,15 @@
 
     },
     "Source principale de recherche de métadonnées." : {
+
+    },
+    "Succès" : {
+
+    },
+    "Succès débloqué" : {
+
+    },
+    "Succès débloqués" : {
 
     },
     "Supprimer" : {
