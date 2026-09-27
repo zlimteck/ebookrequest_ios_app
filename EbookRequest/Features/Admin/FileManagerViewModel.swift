@@ -38,6 +38,11 @@ final class FileManagerViewModel {
     var searchText = ""
     var sortOption: FileSortOption = .dateDescending
 
+    /// Always over the full listing, not `visibleFiles` — a search/filter narrowing the list
+    /// shouldn't make the summary look like the server has fewer files than it actually does.
+    var totalCount: Int { files.count }
+    var totalSize: Int { files.reduce(0) { $0 + $1.size } }
+
     var visibleFiles: [AdminManagedFile] {
         let filtered = searchText.isEmpty
             ? files

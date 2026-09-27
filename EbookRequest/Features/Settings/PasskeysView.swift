@@ -30,7 +30,9 @@ struct PasskeysView: View {
                     newPasskeyName = ""
                     isPresentingNewPasskeyPrompt = true
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Nouvelle passkey", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
         }

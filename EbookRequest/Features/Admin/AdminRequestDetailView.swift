@@ -9,6 +9,7 @@ struct AdminRequestDetailView: View {
     @State private var cancelReason = ""
     @State private var isPresentingMetadataPicker = false
     @State private var isPresentingConnectorsSearch = false
+    @State private var isPresentingDiscussion = false
     private let client: APIClient
 
     init(request: BookRequest, client: APIClient) {
@@ -27,6 +28,7 @@ struct AdminRequestDetailView: View {
     private func downloadLinkGroupCaption(_ text: String) -> some View {
         Text(text).font(.caption).foregroundStyle(AppTheme.textSecondary)
     }
+
 
     var body: some View {
         ZStack {
@@ -129,7 +131,7 @@ struct AdminRequestDetailView: View {
                             if viewModel.isUploadingFile {
                                 ProgressView().tint(.white)
                             } else {
-                                Label("Téléverser un fichier", systemImage: "square.and.arrow.up")
+                                Text("Téléverser un fichier")
                             }
                         }
                         .tint(AppTheme.brand)
@@ -145,7 +147,7 @@ struct AdminRequestDetailView: View {
                             if viewModel.isSelectingExistingFile {
                                 ProgressView().tint(AppTheme.brand)
                             } else {
-                                Label("Sélectionner un fichier existant", systemImage: "folder")
+                                Text("Sélectionner un fichier existant")
                             }
                         }
                         .tint(AppTheme.brand)
@@ -157,7 +159,7 @@ struct AdminRequestDetailView: View {
                         Button {
                             isPresentingConnectorsSearch = true
                         } label: {
-                            Label("Rechercher sur les connecteurs", systemImage: "magnifyingglass")
+                            Text("Rechercher sur les connecteurs")
                         }
                         .tint(AppTheme.brand)
                     }
@@ -186,6 +188,26 @@ struct AdminRequestDetailView: View {
         }
         .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingDiscussion = true
+                } label: {
+                    DiscussionToolbarIcon(unseenCount: request.unseenByAdminCommentsCount)
+                }
+                .tint(AppTheme.brand)
+            }
+        }
+        .navigationDestination(isPresented: $isPresentingDiscussion) {
+            MessageThreadView(
+                comments: request.comments,
+                draft: Binding(get: { viewModel.commentDraft }, set: { viewModel.commentDraft = $0 }),
+                isSending: viewModel.isSendingComment,
+                errorMessage: viewModel.errorMessage,
+                isMine: { $0.role == .admin },
+                onSend: { Task { await viewModel.sendComment() } }
+            )
+        }
         .alert("Raison de l'annulation", isPresented: $showCancelReasonPrompt) {
             TextField("Raison (optionnel)", text: $cancelReason)
             Button("Annuler la demande", role: .destructive) {
@@ -225,6 +247,7 @@ struct AdminRequestDetailView: View {
             if request.thumbnail.isEmpty {
                 await viewModel.loadMetadataCandidates()
             }
+            await viewModel.markCommentsSeen()
         }
     }
 

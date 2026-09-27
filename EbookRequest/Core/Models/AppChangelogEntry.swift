@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.13",
+            date: "27 septembre 2026",
+            highlights: [
+                "Demandes : la discussion devient un vrai écran de messagerie (bulles, séparateurs par jour, badge de messages non lus), accessible via une icône en haut de la fiche",
+                "Admin : accès à la discussion de chaque demande, jusqu'ici invisible côté admin",
+                "Une notification pousse directement vers la bonne fiche admin quand un utilisateur répond à une demande",
+                "Gestionnaire de fichiers : nombre de fichiers et poids total affichés en haut de la liste",
+                "Correction : les icônes de la barre d'outils avaient des couleurs et des tailles incohérentes selon les écrans, maintenant harmonisées partout",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.12",
             date: "27 septembre 2026",
             highlights: [

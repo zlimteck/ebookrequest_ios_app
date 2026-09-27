@@ -7,6 +7,7 @@ struct RequestDetailView: View {
     @State private var isPresentingMetadataPicker = false
     @State private var isPresentingFixShelves = false
     @State private var isPresentingSendByEmail = false
+    @State private var isPresentingDiscussion = false
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionManager.self) private var session
     private let client: APIClient
@@ -43,7 +44,6 @@ struct RequestDetailView: View {
                             .font(.footnote)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
-                    commentsSection
                 }
                 .padding(20)
             }
@@ -51,6 +51,14 @@ struct RequestDetailView: View {
         .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingDiscussion = true
+                } label: {
+                    DiscussionToolbarIcon(unseenCount: request.unseenCommentsCount)
+                }
+                .tint(AppTheme.brand)
+            }
             if request.isEditableByUser {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -107,6 +115,16 @@ struct RequestDetailView: View {
             NavigationStack {
                 metadataPickerSheet
             }
+        }
+        .navigationDestination(isPresented: $isPresentingDiscussion) {
+            MessageThreadView(
+                comments: request.comments,
+                draft: Binding(get: { viewModel.commentDraft }, set: { viewModel.commentDraft = $0 }),
+                isSending: viewModel.isSending,
+                errorMessage: viewModel.errorMessage,
+                isMine: { $0.role == .user },
+                onSend: { Task { await viewModel.sendComment() } }
+            )
         }
         .task { await viewModel.markCommentsSeen() }
         .task {
@@ -314,45 +332,4 @@ struct RequestDetailView: View {
         .font(.subheadline)
     }
 
-    private func commentBubble(_ comment: RequestComment) -> some View {
-        let isAdmin = comment.role == .admin
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(isAdmin ? "Administrateur" : comment.author)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isAdmin ? AppTheme.statusOrange : AppTheme.textSecondary)
-            Text(comment.text).font(.subheadline).foregroundStyle(AppTheme.textPrimary)
-        }
-        .frame(maxWidth: .infinity, alignment: isAdmin ? .leading : .trailing)
-    }
-
-    private var commentsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Discussion").font(.headline).foregroundStyle(AppTheme.textPrimary)
-
-            ForEach(request.comments) { comment in
-                commentBubble(comment)
-            }
-
-            if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
-            }
-
-            HStack {
-                TextField("Votre message…", text: $viewModel.commentDraft, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .padding(10)
-                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppTheme.cardFill))
-                Button {
-                    Task { await viewModel.sendComment() }
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(AppTheme.brand)
-                }
-                .disabled(viewModel.commentDraft.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSending)
-            }
-        }
-    }
 }

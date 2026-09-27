@@ -29,7 +29,9 @@ struct FileManagerView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle")
+                    Label("Trier", systemImage: "arrow.up.arrow.down.circle")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -39,7 +41,9 @@ struct FileManagerView: View {
                     if viewModel?.isUploading == true {
                         ProgressView()
                     } else {
-                        Image(systemName: "plus")
+                        Label("Envoyer un fichier", systemImage: "plus")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
                     }
                 }
                 .disabled(viewModel?.isUploading == true)
@@ -81,6 +85,12 @@ struct FileManagerView: View {
         @Bindable var viewModel = viewModel
 
         List {
+            if viewModel.totalCount > 0 {
+                summaryRow(viewModel)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(AppTheme.statusRed)
@@ -143,6 +153,16 @@ struct FileManagerView: View {
         guard let data = try? Data(contentsOf: url) else { return }
         let mimeType = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         Task { await viewModel?.upload(filename: url.lastPathComponent, mimeType: mimeType, fileData: data) }
+    }
+
+    private func summaryRow(_ viewModel: FileManagerViewModel) -> some View {
+        HStack {
+            Text("\(viewModel.totalCount) fichier\(viewModel.totalCount > 1 ? "s" : "")")
+            Spacer()
+            Text(ByteCountFormatter.string(fromByteCount: Int64(viewModel.totalSize), countStyle: .file))
+        }
+        .font(.caption)
+        .foregroundStyle(AppTheme.textSecondary)
     }
 
     private func fileRow(_ file: AdminManagedFile, _ viewModel: FileManagerViewModel) -> some View {

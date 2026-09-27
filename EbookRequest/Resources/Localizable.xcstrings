@@ -38,6 +38,16 @@
     "%@ entrée(s) vidée(s)." : {
 
     },
+    "%@ fichier%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ fichier%2$@"
+          }
+        }
+      }
+    },
     "%@ msg restants" : {
 
     },
@@ -145,6 +155,9 @@
 
     },
     "Aucun fichier n'a encore été téléversé sur le serveur." : {
+
+    },
+    "Aucun message pour l'instant." : {
 
     },
     "Aucune demande en attente." : {
@@ -259,9 +272,6 @@
 
     },
     "Directe (Valentine)" : {
-
-    },
-    "Discussion" : {
 
     },
     "Données (JSON)" : {
@@ -496,6 +506,9 @@
     "Recherche sur Google Books…" : {
 
     },
+    "Rechercher sur les connecteurs" : {
+
+    },
     "Recommandations IA" : {
 
     },
@@ -530,6 +543,9 @@
 
     },
     "Secret admin" : {
+
+    },
+    "Sélectionner un fichier existant" : {
 
     },
     "Sessions actives" : {
@@ -582,6 +598,9 @@
 
     },
     "Téléchargements" : {
+
+    },
+    "Téléverser un fichier" : {
 
     },
     "Tester" : {

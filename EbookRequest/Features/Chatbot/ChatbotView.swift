@@ -62,7 +62,9 @@ struct ChatbotView: View {
                 }
             }
         } label: {
-            Image(systemName: "cpu")
+            Label("Moteur", systemImage: "cpu")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 17, weight: .semibold))
         }
     }
 

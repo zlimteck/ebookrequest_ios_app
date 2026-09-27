@@ -64,6 +64,11 @@ struct BookRequest: Codable, Identifiable, Hashable, Sendable {
         comments.filter { !$0.seenByUser }.count
     }
 
+    /// Same idea as `unseenCommentsCount`, from the admin's side of the thread.
+    var unseenByAdminCommentsCount: Int {
+        comments.filter { !$0.seenByAdmin }.count
+    }
+
     /// Whether `GET /api/requests/download/:id` has something to serve for this request.
     var hasDownloadableContent: Bool {
         !downloadLink.isEmpty || !filePath.isEmpty

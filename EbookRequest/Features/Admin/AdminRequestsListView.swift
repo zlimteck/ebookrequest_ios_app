@@ -3,6 +3,8 @@ import SwiftUI
 struct AdminRequestsListView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: AdminRequestsViewModel?
+    var pendingRequestId: Binding<String?> = .constant(nil)
+    var path: Binding<NavigationPath> = .constant(NavigationPath())
 
     var body: some View {
         ZStack {
@@ -30,7 +32,15 @@ struct AdminRequestsListView: View {
                 viewModel = AdminRequestsViewModel(client: session.apiClient)
             }
             await viewModel?.load()
+            pushPendingRequestIfNeeded()
         }
+    }
+
+    private func pushPendingRequestIfNeeded() {
+        guard let requestId = pendingRequestId.wrappedValue,
+              let request = viewModel?.requests.first(where: { $0.id == requestId }) else { return }
+        pendingRequestId.wrappedValue = nil
+        path.wrappedValue.append(request)
     }
 
     @ViewBuilder

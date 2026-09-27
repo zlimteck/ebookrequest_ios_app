@@ -7,6 +7,8 @@ final class AdminRequestDetailViewModel {
     private(set) var request: BookRequest
     var adminComment: String
     var downloadLinkDraft: String = ""
+    var commentDraft: String = ""
+    var isSendingComment = false
     var isUpdatingStatus = false
     var isSavingComment = false
     var isSavingLink = false
@@ -31,6 +33,29 @@ final class AdminRequestDetailViewModel {
         self.adminComment = request.adminComment
         self.service = AdminService(client: client)
         self.requestsService = RequestsService(client: client)
+    }
+
+    /// Same thread the requester sees in `RequestDetailView` — admins previously only had the
+    /// single `adminComment` note field, with no way to read or reply to the actual conversation.
+    func markCommentsSeen() async {
+        guard request.unseenCommentsCount > 0 else { return }
+        try? await requestsService.markCommentsSeen(id: request.id)
+    }
+
+    func sendComment() async {
+        let text = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        isSendingComment = true
+        defer { isSendingComment = false }
+        do {
+            let comment = try await requestsService.addComment(id: request.id, text: text)
+            request.comments.append(comment)
+            commentDraft = ""
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// Same endpoint as `RequestDetailViewModel` — allowed for the owner or an admin

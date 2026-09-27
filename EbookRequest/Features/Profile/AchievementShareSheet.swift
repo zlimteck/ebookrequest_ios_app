@@ -38,7 +38,9 @@ struct AchievementShareSheet: View {
                         item: Image(uiImage: renderedImage),
                         preview: SharePreview(item.category.label, image: Image(uiImage: renderedImage))
                     ) {
-                        Image(systemName: "square.and.arrow.up")
+                        Label("Partager", systemImage: "square.and.arrow.up")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
                     }
                 }
             }

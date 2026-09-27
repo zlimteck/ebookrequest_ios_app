@@ -25,6 +25,10 @@ extension Notification.Name {
     /// Posted when an achievement-unlock push (or its `ebookrequest://achievements` widget-style
     /// URL) is tapped — `ProfileView` pushes its "Succès" screen.
     static let openAchievements = Notification.Name("com.ebookrequest.openAchievements")
+    /// Posted with a request id (`object`) when a push about a request comment made by a
+    /// non-admin user is tapped (`url: "/admin?request=<id>"`) — `ProfileView` opens the admin
+    /// sheet and pushes straight to that request's `AdminRequestDetailView`.
+    static let openAdminRequest = Notification.Name("com.ebookrequest.openAdminRequest")
     /// Posted with an `ebookrequest://…` URL (`object`) when a push about a specific request is
     /// tapped — `RootView` routes it exactly like a widget tap.
     static let openAppURL = Notification.Name("com.ebookrequest.openAppURL")
@@ -162,7 +166,11 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         // The server puts a `url` in every push; completion/cancel pushes carry the request id in
         // it (`?request=<id>`). Anything without one keeps the old behavior: the Notifications tab.
         let url = response.notification.request.content.userInfo["url"] as? String
-        if let requestId = Self.requestId(fromPushURL: url) {
+        if Self.isAdminRequestPushURL(url), let requestId = Self.requestId(fromPushURL: url) {
+            let appURL = "ebookrequest://admin-request/\(requestId)"
+            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+            NotificationCenter.default.post(name: .openAppURL, object: appURL)
+        } else if let requestId = Self.requestId(fromPushURL: url) {
             let appURL = "ebookrequest://request/\(requestId)"
             UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
             NotificationCenter.default.post(name: .openAppURL, object: appURL)
@@ -179,6 +187,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         guard let url,
               let range = url.range(of: #"request=([A-Za-z0-9]{24})"#, options: .regularExpression) else { return nil }
         return String(url[range].dropFirst("request=".count))
+    }
+
+    /// An admin-facing comment notification carries `url: "/admin?request=<id>"` (a user commented
+    /// on their own request) — distinct from the same-shaped `/dashboard?request=<id>` a
+    /// requester gets, since it needs to open the admin request detail, not the user one.
+    nonisolated static func isAdminRequestPushURL(_ url: String?) -> Bool {
+        guard let url else { return false }
+        return url.hasPrefix("/admin")
     }
 
     /// An achievement-unlocked push carries `url: "/profile?achievement=1"` — the value after

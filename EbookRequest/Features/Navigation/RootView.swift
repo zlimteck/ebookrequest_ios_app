@@ -107,6 +107,14 @@ struct RootView: View {
             }
             return
         }
+        if url.host == "admin-request", let requestId = url.pathComponents.last, requestId != "/" {
+            selection = .profile
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                NotificationCenter.default.post(name: .openAdminRequest, object: requestId)
+            }
+            return
+        }
         selection = .requests
         guard url.host == "request", let requestId = url.pathComponents.last, requestId != "/" else { return }
         Task {

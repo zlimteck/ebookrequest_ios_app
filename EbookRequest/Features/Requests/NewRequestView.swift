@@ -74,7 +74,9 @@ struct NewRequestView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Image(systemName: "xmark")
+                    Label("Fermer", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
             if let viewModel, viewModel.calibreEnabled || viewModel.isAdmin {
@@ -82,7 +84,9 @@ struct NewRequestView: View {
                     Button {
                         isPresentingOptionsSheet = true
                     } label: {
-                        Image(systemName: viewModel.hasAdvancedOptionsSelection ? "gearshape.fill" : "gearshape")
+                        Label("Options avancées", systemImage: viewModel.hasAdvancedOptionsSelection ? "gearshape.fill" : "gearshape")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
                     }
                 }
             }
@@ -95,7 +99,9 @@ struct NewRequestView: View {
                         Button {
                             isPresentingScanner = true
                         } label: {
-                            Image(systemName: "barcode.viewfinder")
+                            Label("Scanner un code-barres", systemImage: "barcode.viewfinder")
+                                .labelStyle(.iconOnly)
+                                .font(.system(size: 17, weight: .semibold))
                         }
                     }
                 }

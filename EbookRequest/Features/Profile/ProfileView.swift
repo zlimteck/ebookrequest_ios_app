@@ -17,6 +17,8 @@ struct ProfileView: View {
     @State private var viewModel: ProfileViewModel?
     @State private var activeSheet: ProfileSheet?
     @State private var isPresentingAchievements = false
+    @State private var adminPath = NavigationPath()
+    @State private var pendingAdminRequestId: String?
 
     var body: some View {
         ZStack {
@@ -72,9 +74,12 @@ struct ProfileView: View {
             if session.currentUser?.isAdmin == true {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
+                        adminPath = NavigationPath()
                         activeSheet = .admin
                     } label: {
-                        Image(systemName: "shield.lefthalf.filled")
+                        Label("Administration", systemImage: "shield.lefthalf.filled")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
                     }
                     .tint(AppTheme.statusOrange)
                 }
@@ -83,33 +88,45 @@ struct ProfileView: View {
                 Button {
                     activeSheet = .settings
                 } label: {
-                    Image(systemName: "gearshape.fill")
+                    Label("Réglages", systemImage: "gearshape.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     activeSheet = .search
                 } label: {
-                    Image(systemName: "magnifyingglass")
+                    Label("Rechercher", systemImage: "magnifyingglass")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     activeSheet = .chatbot
                 } label: {
-                    Image(systemName: "sparkles")
+                    Label("Assistant", systemImage: "sparkles")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
         }
         .sheet(item: $activeSheet) { sheet in
-            NavigationStack {
+            NavigationStack(path: $adminPath) {
                 switch sheet {
                 case .settings: SettingsView()
-                case .admin: AdminHomeView()
+                case .admin: AdminHomeView(pendingRequestId: $pendingAdminRequestId, path: $adminPath)
                 case .search: GlobalSearchView()
                 case .chatbot: ChatbotView()
                 }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openAdminRequest)) { notification in
+            guard let requestId = notification.object as? String else { return }
+            adminPath = NavigationPath()
+            pendingAdminRequestId = requestId
+            activeSheet = .admin
         }
         .navigationDestination(isPresented: $isPresentingAchievements) {
             AchievementsView()

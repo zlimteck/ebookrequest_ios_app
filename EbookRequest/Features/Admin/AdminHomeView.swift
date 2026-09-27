@@ -4,6 +4,11 @@ struct AdminHomeView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: AdminHomeViewModel?
+    /// Set (with `path`) when opened via a "user commented" admin push — auto-pushes straight to
+    /// "Toutes les demandes" so `AdminRequestsListView` can finish the deep link once its own
+    /// list has loaded (see its `pendingRequestId`/`path`, same pattern).
+    var pendingRequestId: Binding<String?> = .constant(nil)
+    var path: Binding<NavigationPath> = .constant(NavigationPath())
 
     private static let mainDestinations: [AdminDestination] = [.dashboard, .requests, .users]
     private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .files, .logs, .invitations, .updates]
@@ -32,6 +37,9 @@ struct AdminHomeView: View {
                 viewModel = AdminHomeViewModel(client: session.apiClient)
             }
             await viewModel?.load()
+            if pendingRequestId.wrappedValue != nil {
+                path.wrappedValue.append(AdminDestination.requests)
+            }
         }
         .navigationDestination(for: AdminDestination.self) { destination in
             Group {
@@ -39,7 +47,7 @@ struct AdminHomeView: View {
                 case .dashboard:
                     AdminDashboardView()
                 case .requests:
-                    AdminRequestsListView()
+                    AdminRequestsListView(pendingRequestId: pendingRequestId, path: path)
                 case .users:
                     AdminUsersListView()
                 case .connectors:
