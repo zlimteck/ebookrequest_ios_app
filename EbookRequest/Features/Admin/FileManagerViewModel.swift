@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+
+enum FileSortOption: String, CaseIterable, Identifiable {
+    case nameAscending, nameDescending, sizeDescending, dateDescending, linkedFirst
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .nameAscending: return "Nom (A→Z)"
+        case .nameDescending: return "Nom (Z→A)"
+        case .sizeDescending: return "Taille (plus gros d'abord)"
+        case .dateDescending: return "Date (plus récent d'abord)"
+        case .linkedFirst: return "Liés à une demande d'abord"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .nameAscending: return "textformat.abc"
+        case .nameDescending: return "textformat.abc"
+        case .sizeDescending: return "arrow.down.right.and.arrow.up.left"
+        case .dateDescending: return "clock"
+        case .linkedFirst: return "link"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class FileManagerViewModel {
+    var files: [AdminManagedFile] = []
+    var isLoading = false
+    var errorMessage: String?
+    var actioningPath: String?
+    var isUploading = false
+    var searchText = ""
+    var sortOption: FileSortOption = .dateDescending
+
+    var visibleFiles: [AdminManagedFile] {
+        let filtered = searchText.isEmpty
+            ? files
+            : files.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        switch sortOption {
+        case .nameAscending: return filtered.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        case .nameDescending: return filtered.sorted { $0.name.localizedCompare($1.name) == .orderedDescending }
+        case .sizeDescending: return filtered.sorted { $0.size > $1.size }
+        case .dateDescending: return filtered.sorted { $0.modifiedAt > $1.modifiedAt }
+        case .linkedFirst: return filtered.sorted { $0.linkedRequests.count > $1.linkedRequests.count }
+        }
+    }
+
+    /// Set when a delete needs confirmation — drives the confirmation dialog/alert listing
+    /// exactly which requests would revert to pending.
+    var pendingDelete: (file: AdminManagedFile, linkedRequests: [LinkedRequestSummary])?
+    /// Set when the rename text-field alert should be shown for this file.
+    var renamingFile: AdminManagedFile?
+    var renameText = ""
+
+    private let service: AdminService
+
+    init(client: APIClient) {
+        self.service = AdminService(client: client)
+    }
+
+    func load() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            files = try await service.managedFiles()
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func beginRename(_ file: AdminManagedFile) {
+        renamingFile = file
+        renameText = (file.name as NSString).deletingPathExtension
+    }
+
+    func confirmRename() async {
+        guard let file = renamingFile else { return }
+        let newName = renameText.trimmingCharacters(in: .whitespaces)
+        renamingFile = nil
+        guard !newName.isEmpty else { return }
+        await act(on: file.filePath) {
+            try await self.service.renameFile(name: file.name, newName: newName)
+        }
+    }
+
+    /// First tap: if the file has no known linked requests, delete straight away. If it does
+    /// (or the server disagrees with what we know), the delete call itself reports back what
+    /// needs confirming.
+    func requestDelete(_ file: AdminManagedFile) async {
+        if !file.linkedRequests.isEmpty {
+            pendingDelete = (file, file.linkedRequests)
+            return
+        }
+        await performDelete(file, confirm: false)
+    }
+
+    func confirmPendingDelete() async {
+        guard let pending = pendingDelete else { return }
+        pendingDelete = nil
+        await performDelete(pending.file, confirm: true)
+    }
+
+    private func performDelete(_ file: AdminManagedFile, confirm: Bool) async {
+        actioningPath = file.filePath
+        errorMessage = nil
+        defer { actioningPath = nil }
+        do {
+            let outcome = try await service.deleteFile(name: file.name, confirm: confirm)
+            switch outcome {
+            case .requiresConfirmation(let linkedRequests):
+                pendingDelete = (file, linkedRequests)
+            case .deleted:
+                await load()
+            }
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func upload(filename: String, mimeType: String, fileData: Data) async {
+        isUploading = true
+        errorMessage = nil
+        defer { isUploading = false }
+        do {
+            try await service.uploadManagedFile(filename: filename, mimeType: mimeType, fileData: fileData)
+            await load()
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func act(on filePath: String, _ operation: () async throws -> Void) async {
+        actioningPath = filePath
+        errorMessage = nil
+        defer { actioningPath = nil }
+        do {
+            try await operation()
+            await load()
+        } catch let error as APIError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

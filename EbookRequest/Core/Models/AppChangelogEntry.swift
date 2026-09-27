@@ -14,6 +14,14 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.12",
+            date: "27 septembre 2026",
+            highlights: [
+                "Admin : nouvel écran « Gestionnaire de fichiers » pour renommer, supprimer ou envoyer un fichier sur le serveur, avec recherche, tri et actions au balayage",
+                "Succès : nouveau style de carte pour le partage d'un trophée, avec le palier atteint affiché, et bouton de partage déplacé en haut de l'écran",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.11",
             date: "26 septembre 2026",
             highlights: [

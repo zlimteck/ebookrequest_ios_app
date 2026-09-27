@@ -6,7 +6,7 @@ struct AdminHomeView: View {
     @State private var viewModel: AdminHomeViewModel?
 
     private static let mainDestinations: [AdminDestination] = [.dashboard, .requests, .users]
-    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .logs, .invitations, .updates]
+    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .files, .logs, .invitations, .updates]
 
     var body: some View {
         ZStack {
@@ -46,6 +46,8 @@ struct AdminHomeView: View {
                     ConnectorsView()
                 case .relay:
                     RelayAdminView()
+                case .files:
+                    FileManagerView()
                 case .logs:
                     AdminLogsView()
                 case .invitations:
@@ -148,7 +150,7 @@ struct AdminHomeView: View {
 }
 
 enum AdminDestination: String, Identifiable, Hashable {
-    case dashboard, requests, users, invitations, logs, connectors, relay, updates
+    case dashboard, requests, users, invitations, logs, connectors, relay, files, updates
 
     var id: String { rawValue }
 
@@ -161,6 +163,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .logs: return "Logs"
         case .connectors: return "Connecteurs & réglages"
         case .relay: return "Gestion du relais push"
+        case .files: return "Gestionnaire de fichiers"
         case .updates: return "Mises à jour"
         }
     }
@@ -174,6 +177,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .logs: return "doc.text.magnifyingglass"
         case .connectors: return "puzzlepiece.extension"
         case .relay: return "network"
+        case .files: return "folder.fill"
         case .updates: return "arrow.triangle.2.circlepath.circle"
         }
     }

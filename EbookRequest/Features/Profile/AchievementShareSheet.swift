@@ -20,19 +20,8 @@ struct AchievementShareSheet: View {
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(maxWidth: 320)
-                        .clipShape(.rect(cornerRadius: 20))
-                        .shadow(radius: 12)
-
-                    ShareLink(
-                        item: Image(uiImage: renderedImage),
-                        preview: SharePreview(item.category.label, image: Image(uiImage: renderedImage))
-                    ) {
-                        Label("Partager", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AppTheme.brand)
-                    .padding(.horizontal, 40)
+                        .clipShape(.rect(cornerRadius: 24))
+                        .shadow(color: item.accentColor.opacity(0.4), radius: 20, y: 10)
                 } else {
                     ProgressView().tint(AppTheme.brand)
                 }
@@ -42,6 +31,16 @@ struct AchievementShareSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Fermer") { dismiss() }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                if let renderedImage {
+                    ShareLink(
+                        item: Image(uiImage: renderedImage),
+                        preview: SharePreview(item.category.label, image: Image(uiImage: renderedImage))
+                    ) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                }
             }
         }
         .task { render() }

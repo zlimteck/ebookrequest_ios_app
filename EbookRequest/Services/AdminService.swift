@@ -11,6 +11,18 @@ struct AdminService {
     private struct ExistingFilePayload: Encodable { let existingFilePath: String }
     private struct ClearSearchCacheResponse: Decodable { let success: Bool; let cleared: Int }
     private struct UploadsListResponse: Decodable { let success: Bool; let files: [AdminUploadedFile] }
+    private struct ManagedFilesResponse: Decodable { let success: Bool; let files: [AdminManagedFile] }
+    private struct RenamePayload: Encodable { let name: String; let newName: String }
+    private struct RenameResponse: Decodable { let success: Bool; let filePath: String; let updatedRequests: Int }
+    private struct DeletePayload: Encodable { let name: String; let confirm: Bool }
+    private struct UploadFilePayload: Decodable { let name: String; let filePath: String }
+    private struct UploadFileResponse: Decodable { let success: Bool; let file: UploadFilePayload }
+    private struct DeleteFileResponse: Decodable {
+        let success: Bool
+        let requiresConfirmation: Bool?
+        let linkedRequests: [LinkedRequestSummary]?
+        let unlinkedRequests: Int?
+    }
 
     func stats() async throws -> AdminStats {
         let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/admin/stats"))
@@ -62,6 +74,56 @@ struct AdminService {
     func uploadsList() async throws -> [AdminUploadedFile] {
         let response: UploadsListResponse = try await client.send(APIEndpoint(path: "/api/admin/uploads-list"))
         return response.files
+    }
+
+    // MARK: File manager (GET /api/admin/files) — the fuller listing behind the "Gestionnaire de
+    // fichiers" admin screen, with per-file `linkedRequests` so a delete's confirmation dialog
+    // never needs a second round-trip.
+
+    func managedFiles() async throws -> [AdminManagedFile] {
+        let response: ManagedFilesResponse = try await client.send(APIEndpoint(path: "/api/admin/files"))
+        return response.files
+    }
+
+    /// `newName`'s extension is optional server-side (re-added automatically if missing) — passed
+    /// through exactly as typed.
+    @discardableResult
+    func renameFile(name: String, newName: String) async throws -> (filePath: String, updatedRequests: Int) {
+        let endpoint = try APIEndpoint.json(
+            "/api/admin/files/rename", method: .patch, body: RenamePayload(name: name, newName: newName),
+            encoder: await client.jsonEncoder
+        )
+        let response: RenameResponse = try await client.send(endpoint)
+        return (response.filePath, response.updatedRequests)
+    }
+
+    /// First call without `confirm` (or with `confirm: false`) when the file's `linkedRequests`
+    /// is empty or unknown — the server itself refuses (`requiresConfirmation: true`, with the
+    /// exact linked requests) if it turns out to be in use, so this is safe to call speculatively.
+    func deleteFile(name: String, confirm: Bool) async throws -> FileDeleteOutcome {
+        let endpoint = try APIEndpoint.json(
+            "/api/admin/files", method: .delete, body: DeletePayload(name: name, confirm: confirm),
+            encoder: await client.jsonEncoder
+        )
+        let response: DeleteFileResponse = try await client.send(endpoint)
+        if response.requiresConfirmation == true {
+            return .requiresConfirmation(response.linkedRequests ?? [])
+        }
+        return .deleted(unlinkedRequests: response.unlinkedRequests ?? 0)
+    }
+
+    /// Generic upload straight into `uploads/books` — unlike `uploadDownloadFile`, not tied to
+    /// any request.
+    @discardableResult
+    func uploadManagedFile(filename: String, mimeType: String, fileData: Data) async throws -> AdminManagedFile {
+        var form = MultipartFormData()
+        form.addFile(fieldName: "file", filename: filename, mimeType: mimeType, fileData: fileData)
+        let endpoint = APIEndpoint(
+            path: "/api/admin/files", method: .post,
+            body: form.finalize(), contentType: form.contentType
+        )
+        let response: UploadFileResponse = try await client.send(endpoint)
+        return AdminManagedFile(name: response.file.name, filePath: response.file.filePath, size: 0, modifiedAt: Date(), linkedRequests: [])
     }
 
     @discardableResult
