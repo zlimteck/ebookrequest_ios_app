@@ -58,18 +58,24 @@ struct NotificationsView: View {
                 ForEach(groupedItems(viewModel.filteredItems), id: \.day) { group in
                     Section {
                         ForEach(group.items) { item in
-                            NotificationRow(item: item)
-                                .contentShape(.rect)
-                                .dashboardCard(cornerRadius: 16, padding: 12)
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-                                .onTapGesture {
-                                    Task {
-                                        await viewModel.markSeen(item)
-                                        await session.refreshUnseenNotificationsCount()
-                                    }
+                            // `Button`, not `.onTapGesture` — a plain tap gesture on a
+                            // non-interactive container doesn't reliably pick up VoiceOver's
+                            // double-tap activation and never gets the "button" trait, so
+                            // VoiceOver users couldn't mark a notification seen at all.
+                            Button {
+                                Task {
+                                    await viewModel.markSeen(item)
+                                    await session.refreshUnseenNotificationsCount()
                                 }
+                            } label: {
+                                NotificationRow(item: item)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .dashboardCard(cornerRadius: 16, padding: 12)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
                         }
                     } header: {
                         Text(group.label)
@@ -164,9 +170,13 @@ private struct NotificationRow: View {
                 Circle()
                     .fill(AppTheme.brand)
                     .frame(width: 8, height: 8)
+                    // No accessible text of its own — the row-level label below covers "non lu".
+                    .accessibilityHidden(true)
             }
         }
         .opacity(item.seen ? 0.7 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(item.seen ? Text(item.title) : Text("Non lu : \(item.title)"))
     }
 
     private var tint: Color {

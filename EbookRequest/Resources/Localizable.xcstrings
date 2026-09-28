@@ -136,6 +136,9 @@
     "Administrateur" : {
 
     },
+    "Ajoute une note personnelle sur ce livre…" : {
+
+    },
     "Ajoutée le %@" : {
 
     },
@@ -310,6 +313,9 @@
     "Envoyer la demande" : {
 
     },
+    "Envoyer par email" : {
+
+    },
     "Étagères" : {
 
     },
@@ -422,6 +428,9 @@
 
     },
     "Mot de passe modifié." : {
+
+    },
+    "Non lu : %@" : {
 
     },
     "Notifications email (admin)" : {
@@ -601,6 +610,9 @@
 
     },
     "Téléverser un fichier" : {
+
+    },
+    "Terminé le %@" : {
 
     },
     "Tester" : {

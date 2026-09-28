@@ -48,10 +48,10 @@ struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
     let author: String
     let thumbnail: String
     let googleBooksId: String
-    let status: ReadingStatus
+    var status: ReadingStatus
     let source: ReadingSource
     var linkedRequest: LinkedRequest?
-    let readAt: Date?
+    var readAt: Date?
     let rating: Int
     let epubLocation: String
     let readingProgress: Int
@@ -123,6 +123,16 @@ struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
         }
         var copy = self
         copy.linkedRequest = previous.linkedRequest
+        return copy
+    }
+
+    /// Applied immediately, before the server confirms — "Marquer comme lu" waiting on a full
+    /// round-trip before the button's own label changes read as unresponsive/laggy. The real
+    /// server response (with its own `readAt`) still overwrites this once it lands.
+    func withOptimisticStatus(_ newStatus: ReadingStatus) -> ReadingEntry {
+        var copy = self
+        copy.status = newStatus
+        copy.readAt = newStatus == .read ? Date() : nil
         return copy
     }
 }

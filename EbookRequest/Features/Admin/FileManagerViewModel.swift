@@ -36,7 +36,10 @@ final class FileManagerViewModel {
     var actioningPath: String?
     var isUploading = false
     var searchText = ""
-    var sortOption: FileSortOption = .dateDescending
+    // Restored on init, saved on every change — same reasoning as the request/library filters.
+    var sortOption: FileSortOption = .dateDescending {
+        didSet { Self.persist(sortOption) }
+    }
 
     /// Always over the full listing, not `visibleFiles` — a search/filter narrowing the list
     /// shouldn't make the summary look like the server has fewer files than it actually does.
@@ -64,9 +67,19 @@ final class FileManagerViewModel {
     var renameText = ""
 
     private let service: AdminService
+    private static let sortOptionDefaultsKey = "fileManager.sortOption"
 
     init(client: APIClient) {
         self.service = AdminService(client: client)
+        self.sortOption = Self.restoredSortOption()
+    }
+
+    private static func restoredSortOption() -> FileSortOption {
+        UserDefaults.standard.string(forKey: sortOptionDefaultsKey).flatMap(FileSortOption.init(rawValue:)) ?? .dateDescending
+    }
+
+    private static func persist(_ sortOption: FileSortOption) {
+        UserDefaults.standard.set(sortOption.rawValue, forKey: sortOptionDefaultsKey)
     }
 
     func load() async {

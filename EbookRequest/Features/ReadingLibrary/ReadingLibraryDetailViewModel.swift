@@ -23,6 +23,10 @@ final class ReadingLibraryDetailViewModel {
     private let booksSearchService: BooksSearchService
     private let requestsService: RequestsService
     private var notesCommitTask: Task<Void, Never>?
+    /// Bumped on every `updateStatus` call — a stale in-flight request (tapped over by a faster
+    /// second one, e.g. lu→non lu→lu in quick succession) checks this before applying its
+    /// response, so an out-of-order server reply can't clobber a more recent tap's result.
+    private var statusRequestGeneration = 0
 
     init(entry: ReadingEntry, client: APIClient) {
         self.entry = entry
@@ -109,7 +113,23 @@ final class ReadingLibraryDetailViewModel {
     }
 
     func updateStatus(_ status: ReadingStatus) async {
-        await apply { try await self.service.update(id: self.entry.id, status: status) }
+        statusRequestGeneration += 1
+        let generation = statusRequestGeneration
+        let previous = entry
+        entry = entry.withOptimisticStatus(status)
+        do {
+            let updated = try await service.update(id: entry.id, status: status)
+            guard generation == statusRequestGeneration else { return }
+            entry = updated.mergingLinkedRequest(from: entry)
+        } catch let error as APIError {
+            guard generation == statusRequestGeneration else { return }
+            entry = previous
+            errorMessage = error.errorDescription
+        } catch {
+            guard generation == statusRequestGeneration else { return }
+            entry = previous
+            errorMessage = error.localizedDescription
+        }
     }
 
     func commitProgress() async {

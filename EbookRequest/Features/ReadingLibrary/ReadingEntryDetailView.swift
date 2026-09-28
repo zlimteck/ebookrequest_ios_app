@@ -7,6 +7,7 @@ struct ReadingEntryDetailView: View {
     @State private var showDeleteConfirmation = false
     @State private var isPresentingMetadataPicker = false
     @State private var isPresentingSendByEmail = false
+    @State private var isPresentingFixShelves = false
 
     init(entry: ReadingEntry, client: APIClient) {
         _viewModel = State(initialValue: ReadingLibraryDetailViewModel(entry: entry, client: client))
@@ -22,13 +23,16 @@ struct ReadingEntryDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     if let linkedRequest = entry.linkedRequest, linkedRequest.hasDownloadableContent {
-                        BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail)
-                        Button {
-                            isPresentingSendByEmail = true
-                        } label: {
-                            Label("Envoyer par email", systemImage: "envelope").frame(maxWidth: .infinity)
+                        HStack(spacing: 10) {
+                            BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail)
+                                .frame(maxWidth: .infinity)
+                            Button {
+                                isPresentingSendByEmail = true
+                            } label: {
+                                Text("Envoyer par email").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
                         }
-                        .buttonStyle(.bordered)
                     }
                     if entry.thumbnail.isEmpty {
                         metadataSuggestionCard
@@ -52,6 +56,21 @@ struct ReadingEntryDetailView: View {
         }
         .navigationTitle(entry.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Only meaningful for an entry backed by a request — Calibre-Web shelf membership
+            // is tracked per request server-side, and a manually-added library entry has none.
+            if entry.linkedRequest != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isPresentingFixShelves = true
+                    } label: {
+                        Label("Corriger les étagères", systemImage: "books.vertical")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                }
+            }
+        }
         .confirmationDialog("Retirer ce livre de votre bibliothèque ?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button("Retirer", role: .destructive) {
                 Task {
@@ -68,6 +87,13 @@ struct ReadingEntryDetailView: View {
             if let linkedRequestId = entry.linkedRequest?.id {
                 NavigationStack {
                     SendByEmailSheet(requestId: linkedRequestId, client: session.apiClient)
+                }
+            }
+        }
+        .sheet(isPresented: $isPresentingFixShelves) {
+            if let linkedRequestId = entry.linkedRequest?.id {
+                NavigationStack {
+                    FixShelvesView(requestId: linkedRequestId, isAdmin: session.currentUser?.isAdmin ?? false, client: session.apiClient)
                 }
             }
         }
@@ -98,16 +124,6 @@ struct ReadingEntryDetailView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(entry.title).font(.title3.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
                 Text(entry.author).foregroundStyle(AppTheme.textSecondary)
-                if entry.status == .read {
-                    RatingPicker(rating: Binding(
-                        get: { viewModel.rating },
-                        set: { newValue in
-                            viewModel.rating = newValue
-                            Task { await viewModel.commitRating() }
-                        }
-                    ), size: .small)
-                    .padding(.top, 4)
-                }
             }
         }
     }
@@ -166,15 +182,39 @@ struct ReadingEntryDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             sectionTitle("Statut", systemImage: "checkmark.circle")
 
-            Toggle("Lu", isOn: Binding(
-                get: { entry.status == .read },
-                set: { isRead in
-                    Task { await viewModel.updateStatus(isRead ? .read : .unread) }
-                }
-            ))
+            // A `Button` that flips its own label, not a `Toggle` — a switch reads as an ongoing
+            // setting (like "Notifications activées"), while "j'ai fini ce livre" is a one-shot
+            // action with no real symmetric on/off meaning. Matches Apple Livres' own pattern.
+            Button {
+                Task { await viewModel.updateStatus(entry.status == .read ? .unread : .read) }
+            } label: {
+                Text(entry.status == .read ? "Marquer comme non lu" : "Marquer comme lu")
+            }
             .tint(AppTheme.brand)
 
-            if entry.status == .unread {
+            if entry.status == .read {
+                Divider().overlay(AppTheme.cardBorder)
+
+                // Rating lives right under the "Marquer comme lu" button rather than up in the
+                // header — it used to only appear there once the book was already marked read,
+                // disconnected from the action that made it show up, so nothing prompted the
+                // user to rate right after finishing. This keeps "je finis → je note" as one
+                // visible flow instead of a hidden appearance further up the screen.
+                VStack(alignment: .leading, spacing: 8) {
+                    if let readAt = entry.readAt {
+                        Text("Terminé le \(readAt.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))")
+                            .font(.footnote)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    RatingPicker(rating: Binding(
+                        get: { viewModel.rating },
+                        set: { newValue in
+                            viewModel.rating = newValue
+                            Task { await viewModel.commitRating() }
+                        }
+                    ))
+                }
+            } else {
                 Divider().overlay(AppTheme.cardBorder)
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -205,12 +245,25 @@ struct ReadingEntryDetailView: View {
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             sectionTitle("Notes personnelles", systemImage: "note.text")
-            TextEditor(text: $viewModel.notes)
-                .frame(minHeight: 100)
-                .scrollContentBackground(.hidden)
-                .onChange(of: viewModel.notes) { _, _ in
-                    viewModel.scheduleNotesCommit()
+            ZStack(alignment: .topLeading) {
+                // `TextEditor` has no native placeholder parameter — an empty one just looks
+                // like a blank box with no hint of what it's for. Overlaying plain `Text`
+                // underneath (ignored by taps, since it sits behind the transparent editor) is
+                // the standard SwiftUI workaround.
+                if viewModel.notes.isEmpty {
+                    Text("Ajoute une note personnelle sur ce livre…")
+                        .foregroundStyle(AppTheme.textTertiary)
+                        .padding(.top, 8)
+                        .padding(.leading, 5)
+                        .allowsHitTesting(false)
                 }
+                TextEditor(text: $viewModel.notes)
+                    .scrollContentBackground(.hidden)
+                    .onChange(of: viewModel.notes) { _, _ in
+                        viewModel.scheduleNotesCommit()
+                    }
+            }
+            .frame(minHeight: 100)
         }
         .dashboardCard()
     }
@@ -386,10 +439,26 @@ private struct RatingPicker: View {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: star <= rating ? "star.fill" : "star")
                     .font(size.font)
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(.white)
                     .onTapGesture {
                         rating = (rating == star) ? 0 : star
                     }
+                    // Individual stars stay tappable for sighted users (unchanged), but VoiceOver
+                    // sees 5 separate decorative images with no trait — there was no way at all to
+                    // set a rating with VoiceOver. `.accessibilityHidden` removes each star from
+                    // the accessibility tree; the group below exposes the whole thing as one
+                    // adjustable element instead (swipe up/down), same pattern as a native Stepper.
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Note")
+        .accessibilityValue(rating == 0 ? "Aucune note" : "\(rating) étoile\(rating > 1 ? "s" : "") sur 5")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: rating = min(rating + 1, 5)
+            case .decrement: rating = max(rating - 1, 0)
+            @unknown default: break
             }
         }
     }

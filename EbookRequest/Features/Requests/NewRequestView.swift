@@ -516,6 +516,23 @@ struct NewRequestView: View {
         .navigationTitle(match.name)
         .navigationBarTitleDisplayMode(.inline)
         .background(DashboardBackground())
+        // `NewRequestView`'s own `.toolbar` doesn't carry over to this pushed
+        // `navigationDestination` screen — SwiftUI shows only the toolbar items the currently
+        // displayed view declares, so "Options avancées" needs to be redeclared here too, or it
+        // disappears the moment an author/série search shows its results.
+        .toolbar {
+            if viewModel.calibreEnabled || viewModel.isAdmin {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isPresentingOptionsSheet = true
+                    } label: {
+                        Label("Options avancées", systemImage: viewModel.hasAdvancedOptionsSelection ? "gearshape.fill" : "gearshape")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                }
+            }
+        }
         .task(id: match.id) {
             await viewModel.openValentineMatch(match)
         }

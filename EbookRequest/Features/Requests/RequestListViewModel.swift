@@ -13,7 +13,10 @@ final class RequestListViewModel {
     /// it is still real, shared information worth always surfacing.
     var valentineQuota: ValentineQuota?
     var searchText: String = ""
-    var statusFilter: RequestStatus?
+    // Restored on init, saved on every change — same reasoning as `AdminRequestsViewModel`.
+    var statusFilter: RequestStatus? {
+        didSet { Self.persist(statusFilter) }
+    }
     var isLoading = false
     var errorMessage: String?
     var isShowingCachedData = false
@@ -23,10 +26,20 @@ final class RequestListViewModel {
     private let userService: UserService
     private static let requestsCacheKey = "requests.myRequests"
     private static let quotaCacheKey = "requests.quota"
+    private static let statusFilterDefaultsKey = "myRequests.statusFilter"
 
     init(client: APIClient) {
         self.service = RequestsService(client: client)
         self.userService = UserService(client: client)
+        self.statusFilter = Self.restoredStatusFilter()
+    }
+
+    private static func restoredStatusFilter() -> RequestStatus? {
+        UserDefaults.standard.string(forKey: statusFilterDefaultsKey).flatMap(RequestStatus.init(rawValue:))
+    }
+
+    private static func persist(_ statusFilter: RequestStatus?) {
+        UserDefaults.standard.set(statusFilter?.rawValue, forKey: statusFilterDefaultsKey)
     }
 
     var filteredRequests: [BookRequest] {

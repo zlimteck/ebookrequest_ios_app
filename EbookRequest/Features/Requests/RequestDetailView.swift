@@ -27,13 +27,16 @@ struct RequestDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     if request.status == .completed && request.hasDownloadableContent {
-                        BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail)
-                        Button {
-                            isPresentingSendByEmail = true
-                        } label: {
-                            Label("Envoyer par email", systemImage: "envelope").frame(maxWidth: .infinity)
+                        HStack(spacing: 10) {
+                            BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail)
+                                .frame(maxWidth: .infinity)
+                            Button {
+                                isPresentingSendByEmail = true
+                            } label: {
+                                Text("Envoyer par email").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
                         }
-                        .buttonStyle(.bordered)
                     }
                     if request.thumbnail.isEmpty {
                         metadataSuggestionCard

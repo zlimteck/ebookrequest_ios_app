@@ -51,8 +51,14 @@ struct RatingView: View {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: star <= rating ? "star.fill" : "star")
                     .font(.system(size: size))
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(.white)
+                    // Without this, VoiceOver reads each SF Symbol's own implicit label
+                    // ("star", "star, filled" x5) instead of anything meaningful — hidden here,
+                    // replaced by one accessible value on the whole row below.
+                    .accessibilityHidden(true)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rating == 0 ? "Aucune note" : "Note : \(rating) étoile\(rating > 1 ? "s" : "") sur 5")
     }
 }

@@ -21,7 +21,10 @@ enum LibraryFilter: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class ReadingLibraryViewModel {
     var entries: [ReadingEntry] = []
-    var statusFilter: LibraryFilter = .all
+    // Restored on init, saved on every change — same reasoning as `RequestListViewModel`.
+    var statusFilter: LibraryFilter = .all {
+        didSet { Self.persist(statusFilter) }
+    }
     var searchText: String = ""
     var isLoading = false
     var errorMessage: String?
@@ -31,10 +34,20 @@ final class ReadingLibraryViewModel {
     private let service: ReadingService
     private let requestsService: RequestsService
     private static let cacheKey = "reading.entries"
+    private static let statusFilterDefaultsKey = "readingLibrary.statusFilter"
 
     init(client: APIClient) {
         self.service = ReadingService(client: client)
         self.requestsService = RequestsService(client: client)
+        self.statusFilter = Self.restoredStatusFilter()
+    }
+
+    private static func restoredStatusFilter() -> LibraryFilter {
+        UserDefaults.standard.string(forKey: statusFilterDefaultsKey).flatMap(LibraryFilter.init(rawValue:)) ?? .all
+    }
+
+    private static func persist(_ statusFilter: LibraryFilter) {
+        UserDefaults.standard.set(statusFilter.rawValue, forKey: statusFilterDefaultsKey)
     }
 
     var filteredEntries: [ReadingEntry] {

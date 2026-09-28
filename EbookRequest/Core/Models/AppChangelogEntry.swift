@@ -14,6 +14,20 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.14",
+            date: "28 septembre 2026",
+            highlights: [
+                "Bibliothèque : bouton « Corriger les étagères » Calibre-Web accessible directement depuis la fiche d'un livre, plus besoin de passer par Mes demandes",
+                "Nouvelle demande : les étagères Calibre-Web sélectionnées sont désormais mémorisées d'une demande à l'autre",
+                "Nouvelle demande : correction du bouton « Options avancées » qui disparaissait une fois les résultats d'une recherche par auteur/série affichés",
+                "Mes demandes, Bibliothèque et Admin : le filtre et le tri choisis sont maintenant mémorisés d'une ouverture à l'autre",
+                "Bibliothèque : le statut « Lu » se met à jour immédiatement au lieu d'attendre la réponse du serveur, et la date de fin de lecture s'affiche désormais",
+                "Bibliothèque : notation par étoiles rapprochée du bouton « Marquer comme lu », remplace l'ancien interrupteur peu naturel",
+                "Bibliothèque et Demandes : boutons « Lire »/« Ouvrir » et « Envoyer par email » désormais côte à côte",
+                "Accessibilité : plusieurs actions (marquer une notification comme lue, noter un livre) étaient injoignables avec VoiceOver, désormais corrigées",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.13",
             date: "27 septembre 2026",
             highlights: [

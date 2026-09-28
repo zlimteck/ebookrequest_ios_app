@@ -148,6 +148,9 @@ final class NewRequestViewModel {
         if let config = try? await calibre, config.enabled {
             calibreEnabled = true
             calibreShelves = config.shelves
+            if let saved = UserDefaults.standard.stringArray(forKey: Self.selectedShelvesDefaultsKey) {
+                selectedShelves = Set(saved).intersection(calibreShelves.map(\.name))
+            }
         }
         if isAdmin {
             async let targets = requestsService.calibreShelfTargets()
@@ -157,12 +160,19 @@ final class NewRequestViewModel {
         }
     }
 
+    /// Persisted across requests — a user who always pushes to the same shelf(s) shouldn't have
+    /// to reselect them every time. Shared across accounts on the same device (simple, matches
+    /// `lastServerURL`'s style); harmless since `loadGates()` intersects with what's actually
+    /// available for the current account before applying it.
+    private static let selectedShelvesDefaultsKey = "newRequestSelectedShelves"
+
     func toggleOwnShelf(_ name: String) {
         if selectedShelves.contains(name) {
             selectedShelves.remove(name)
         } else {
             selectedShelves.insert(name)
         }
+        UserDefaults.standard.set(Array(selectedShelves), forKey: Self.selectedShelvesDefaultsKey)
     }
 
     func toggleExtraShelf(userId: String, shelf: String) {

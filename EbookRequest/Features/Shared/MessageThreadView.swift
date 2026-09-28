@@ -23,8 +23,12 @@ struct DiscussionToolbarIcon: View {
                     .fill(AppTheme.statusRed)
                     .frame(width: 8, height: 8)
                     .offset(x: 4, y: -4)
+                    // The dot itself carries no accessible text — without this, VoiceOver
+                    // announces "Discussion" with no indication anything is unread.
+                    .accessibilityHidden(true)
             }
         }
+        .accessibilityValue(unseenCount > 0 ? "\(unseenCount) message\(unseenCount > 1 ? "s" : "") non lu\(unseenCount > 1 ? "s" : "")" : "")
     }
 }
 
