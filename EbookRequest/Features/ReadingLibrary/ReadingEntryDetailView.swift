@@ -24,7 +24,13 @@ struct ReadingEntryDetailView: View {
                     header
                     if let linkedRequest = entry.linkedRequest, linkedRequest.hasDownloadableContent {
                         HStack(spacing: 10) {
-                            BookDownloadButton(requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail)
+                            BookDownloadButton(
+                                requestId: linkedRequest.id, suggestedTitle: entry.title, thumbnail: entry.thumbnail,
+                                onReaderProgressUpdate: { percent in
+                                    viewModel.readingProgress = percent
+                                    Task { await viewModel.commitProgress() }
+                                }
+                            )
                                 .frame(maxWidth: .infinity)
                             Button {
                                 isPresentingSendByEmail = true
@@ -129,19 +135,23 @@ struct ReadingEntryDetailView: View {
     }
 
     private func enrichedMetadata(_ volumeInfo: GoogleBookResult.VolumeInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let categories = volumeInfo.categories, let category = categories.first {
-                metadataRow("Catégorie", category)
-            }
-            if let pageCount = volumeInfo.pageCount, pageCount > 0 {
-                metadataRow("Pages", "\(pageCount)")
-            }
-            if let publishedDate = volumeInfo.publishedDate, let formatted = formattedPublishedDate(publishedDate) {
-                metadataRow("Publié le", formatted)
-            }
-            if let description = volumeInfo.description, !description.isEmpty {
-                Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
-                ExpandableText(text: description)
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("Détails", systemImage: "info.circle")
+
+            VStack(alignment: .leading, spacing: 6) {
+                if let categories = volumeInfo.categories, let category = categories.first {
+                    metadataRow("Catégorie", category)
+                }
+                if let pageCount = volumeInfo.pageCount, pageCount > 0 {
+                    metadataRow("Pages", "\(pageCount)")
+                }
+                if let publishedDate = volumeInfo.publishedDate, let formatted = formattedPublishedDate(publishedDate) {
+                    metadataRow("Publié le", formatted)
+                }
+                if let description = volumeInfo.description, !description.isEmpty {
+                    Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
+                    ExpandableText(text: description)
+                }
             }
         }
         .dashboardCard(cornerRadius: 16)

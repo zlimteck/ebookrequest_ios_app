@@ -10,6 +10,16 @@ private enum ProfileSheet: Identifiable {
     var id: Self { self }
 }
 
+/// A "En cours de lecture" card whose book is already downloaded locally — carries both the
+/// entry (for the title/progress commit) and the resolved file URL together, so the
+/// `.fullScreenCover(item:)` presenting `BookReaderView` doesn't need two separate optionals
+/// that could disagree about whether they're both set.
+private struct DirectReaderTarget: Identifiable {
+    let entry: ReadingEntry
+    let fileURL: URL
+    var id: String { entry.id }
+}
+
 /// Profile / home dashboard — pilot screen for the new dark dashboard design
 /// (fixed dark gradient, floating cards, brand-purple accents).
 struct ProfileView: View {
@@ -19,6 +29,8 @@ struct ProfileView: View {
     @State private var isPresentingAchievements = false
     @State private var adminPath = NavigationPath()
     @State private var pendingAdminRequestId: String?
+    @State private var selectedReadingEntry: ReadingEntry?
+    @State private var directReaderTarget: DirectReaderTarget?
 
     var body: some View {
         ZStack {
@@ -33,8 +45,8 @@ struct ProfileView: View {
                     if let user = session.currentUser {
                         accountCard(user)
 
-                        if let viewModel, let entry = viewModel.currentlyReading {
-                            currentlyReadingCard(entry)
+                        if let viewModel, !viewModel.currentlyReadingEntries.isEmpty {
+                            currentlyReadingSection(viewModel.currentlyReadingEntries)
                         }
 
                         if let viewModel, !viewModel.recentlyRead.isEmpty {
@@ -145,44 +157,95 @@ struct ProfileView: View {
 
     // MARK: Currently reading ("Now Playing" equivalent)
 
-    private func currentlyReadingCard(_ entry: ReadingEntry) -> some View {
+    /// Was a single fixed `dashboardCard` (only ever showed one book, whichever had the most
+    /// recent activity, and wasn't tappable at all) — now a horizontal scroll of every book
+    /// actually in progress, same pattern as "Lu récemment" below. Tapping a card jumps straight
+    /// into the in-app reader when the file is already downloaded (the common case for a book
+    /// you're mid-way through) — no detour through Bibliothèque's detail screen just to press
+    /// "Lire" again. Only falls back to that detail screen when there's no local file yet, since
+    /// downloading one needs its own UI (`BookDownloadButton`, not duplicated here).
+    private func currentlyReadingSection(_ entries: [ReadingEntry]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("En cours de lecture", systemImage: "book.pages.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(AppTheme.brand)
+            // No icon and the same style as "Lu récemment"'s title — this section isn't inside
+            // its own `dashboardCard` anymore (each entry gets its own card now), so the earlier
+            // `Label`-with-icon treatment (meant to stand out as a lone card's header) no longer
+            // matches its sibling section.
+            Text("En cours de lecture")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
 
-            HStack(spacing: 14) {
-                AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(entries) { entry in
+                        Button {
+                            openCurrentlyReading(entry)
+                        } label: {
+                            currentlyReadingCard(entry)
+                        }
+                        .buttonStyle(.plain)
                     }
-                }
-                .frame(width: 56, height: 78)
-                .background(.black.opacity(0.3), in: .rect(cornerRadius: 8))
-                .clipShape(.rect(cornerRadius: 8))
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(entry.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
-                    Text(entry.author)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .lineLimit(1)
-
-                    ProgressView(value: Double(entry.readingProgress), total: 100)
-                        .tint(AppTheme.brand)
-                    Text("\(entry.readingProgress)% lu")
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.textTertiary)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .navigationDestination(item: $selectedReadingEntry) { entry in
+            ReadingEntryDetailView(entry: entry, client: session.apiClient)
+        }
+        .fullScreenCover(item: $directReaderTarget) { target in
+            BookReaderView(fileURL: target.fileURL, title: target.entry.title, bookId: target.entry.linkedRequest!.id) { percent in
+                Task { await commitReadingProgress(percent, for: target.entry) }
+            }
+        }
+    }
+
+    private func openCurrentlyReading(_ entry: ReadingEntry) {
+        if let requestId = entry.linkedRequest?.id, let fileURL = DownloadsCache.existingFile(requestId: requestId) {
+            directReaderTarget = DirectReaderTarget(entry: entry, fileURL: fileURL)
+        } else {
+            selectedReadingEntry = entry
+        }
+    }
+
+    /// Mirrors `ReadingEntryDetailView`'s own commit — Profil has no `ReadingLibraryDetailViewModel`
+    /// in scope for this card (it's a lightweight summary, not the full detail screen), so this
+    /// talks to the server directly instead. Best-effort, matches the low-stakes nature of
+    /// reading-progress sync elsewhere in the app already.
+    private func commitReadingProgress(_ percent: Int, for entry: ReadingEntry) async {
+        _ = try? await ReadingService(client: session.apiClient).update(id: entry.id, readingProgress: percent)
+        await viewModel?.loadReadingHighlights()
+    }
+
+    private func currentlyReadingCard(_ entry: ReadingEntry) -> some View {
+        HStack(spacing: 14) {
+            AsyncImage(url: entry.thumbnail.secureImageURL) { phase in
+                if let image = phase.image {
+                    image.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: 56, height: 78)
+            .background(.black.opacity(0.3), in: .rect(cornerRadius: 8))
+            .clipShape(.rect(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(entry.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(1)
+                Text(entry.author)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
+
+                ProgressView(value: Double(entry.readingProgress), total: 100)
+                    .tint(AppTheme.brand)
+                Text("\(entry.readingProgress)% lu")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+        }
+        .frame(width: 260, alignment: .leading)
         .dashboardCard()
     }
 

@@ -14,6 +14,18 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.15",
+            date: "29 septembre 2026",
+            highlights: [
+                "Nouveau : lecteur intégré pour lire vos EPUB, bandes dessinées (CBZ) et PDF directement dans l'app, sans passer par une autre application",
+                "Lecteur : table des matières, réglages de lecture (thème clair/sombre/sépia, taille de police, interligne, justification, police), plein écran",
+                "Lecteur : reprise de la lecture exactement là où vous vous êtes arrêté, et la progression se met à jour automatiquement dans Bibliothèque",
+                "Lecteur : le vrai format du fichier téléchargé est maintenant utilisé pour l'ouvrir (au lieu d'être deviné), pour une détection fiable des EPUB/CBZ/PDF",
+                "Profil : la section « En cours de lecture » affiche maintenant tous vos livres en cours (au lieu d'un seul), et un tap ouvre directement le lecteur si le livre est déjà téléchargé",
+                "Bibliothèque et Demandes : les boutons de lecture et de téléchargement ont été simplifiés et harmonisés visuellement, et la carte d'informations du livre a désormais un titre comme les autres sections",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.14",
             date: "28 septembre 2026",
             highlights: [

@@ -28,8 +28,13 @@ struct RequestDetailView: View {
                     header
                     if request.status == .completed && request.hasDownloadableContent {
                         HStack(spacing: 10) {
-                            BookDownloadButton(requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail)
-                                .frame(maxWidth: .infinity)
+                            BookDownloadButton(
+                                requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail,
+                                onReaderProgressUpdate: { percent in
+                                    Task { await commitReadingProgress(percent) }
+                                }
+                            )
+                            .frame(maxWidth: .infinity)
                             Button {
                                 isPresentingSendByEmail = true
                             } label: {
@@ -311,16 +316,20 @@ struct RequestDetailView: View {
     }
 
     private var metadata: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            metadataRow("Format", request.format.displayName)
-            metadataRow("Catégorie", request.category.displayName)
-            if request.pageCount > 0 {
-                metadataRow("Pages", "\(request.pageCount)")
-            }
-            metadataRow("Demandé le", request.createdAt.formatted(date: .abbreviated, time: .omitted))
-            if !request.description.isEmpty {
-                Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
-                ExpandableText(text: request.description)
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("Détails", systemImage: "info.circle")
+
+            VStack(alignment: .leading, spacing: 6) {
+                metadataRow("Format", request.format.displayName)
+                metadataRow("Catégorie", request.category.displayName)
+                if request.pageCount > 0 {
+                    metadataRow("Pages", "\(request.pageCount)")
+                }
+                metadataRow("Demandé le", request.createdAt.formatted(date: .abbreviated, time: .omitted))
+                if !request.description.isEmpty {
+                    Divider().overlay(AppTheme.cardBorder).padding(.vertical, 4)
+                    ExpandableText(text: request.description)
+                }
             }
         }
         .dashboardCard(cornerRadius: 16)
@@ -335,4 +344,25 @@ struct RequestDetailView: View {
         .font(.subheadline)
     }
 
+    private func sectionTitle(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage).foregroundStyle(AppTheme.brand)
+            Text(title).foregroundStyle(AppTheme.textPrimary)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+
+    /// Reading from a request's own detail screen (as opposed to its `ReadingEntry` counterpart
+    /// in Bibliothèque, which owns the progress binding directly) has no reading-library view
+    /// model in scope here — best-effort: look up the entry the server auto-creates for a
+    /// completed request and update its `readingProgress` directly, so "Lire" from Demandes keeps
+    /// Bibliothèque's progress bar in sync too. Silently no-ops if the lookup fails or finds
+    /// nothing (e.g. the entry was since removed from the library) — matches the low-stakes
+    /// nature of this app-wide already (see `ReadingLibraryDetailViewModel.commitProgress`).
+    private func commitReadingProgress(_ percent: Int) async {
+        guard let entries = try? await ReadingService(client: client).list(),
+              let entry = entries.first(where: { $0.linkedRequest?.id == request.id })
+        else { return }
+        _ = try? await ReadingService(client: client).update(id: entry.id, readingProgress: percent)
+    }
 }

@@ -8,9 +8,14 @@ struct BookDownloadButton: View {
     let suggestedTitle: String
     var format: RequestFormat = .unspecified
     var thumbnail: String = ""
+    /// Only meaningful for a `ReadingEntry` — lets the caller commit the in-app reader's
+    /// resume-position progress back onto `ReadingEntry.readingProgress`. `nil` (the default)
+    /// when this button isn't backing a reading-library entry, e.g. from `RequestDetailView`.
+    var onReaderProgressUpdate: ((Int) -> Void)?
 
     @Environment(SessionManager.self) private var session
     @State private var viewModel: BookDownloadViewModel?
+    @State private var isPresentingReader = false
 
     private var fallbackFilename: String {
         let sanitizedTitle = suggestedTitle
@@ -38,24 +43,65 @@ struct BookDownloadButton: View {
                 .buttonStyle(.borderedProminent)
 
             case .downloading(let progress):
-                VStack(alignment: .leading, spacing: 8) {
-                    if let progress {
-                        ProgressView(value: progress) { Text("Téléchargement…") }
-                    } else {
-                        ProgressView("Téléchargement…")
+                // A real `Button` with `.buttonStyle(.bordered)`, not a hand-styled capsule —
+                // the previous attempt (custom padding/height/capsule background) still didn't
+                // match "Envoyer par email"'s actual system-drawn size and corner radius. Using
+                // the exact same button construction (`Text(...).frame(maxWidth: .infinity)` +
+                // `.buttonStyle(.bordered)`) guarantees an identical shape, not an approximation
+                // — the whole pill doubles as the cancel action, no separate icon needed.
+                Button {
+                    viewModel?.cancel()
+                } label: {
+                    HStack(spacing: 8) {
+                        if let progress {
+                            ProgressView(value: progress).tint(AppTheme.brand)
+                        } else {
+                            ProgressView().tint(AppTheme.brand)
+                        }
+                        Label("Annuler", systemImage: "xmark")
+                            .labelStyle(.iconOnly)
                     }
-                    Button("Annuler", role: .cancel) { viewModel?.cancel() }
-                        .font(.footnote)
+                    .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.bordered)
 
             case .readyToOpen(let url):
-                // A `ShareLink` always opens the system "choose an app" sheet — it can't jump
-                // straight to Livres (not always installed, and no API to target it directly),
-                // so the label shouldn't promise that specific destination.
-                ShareLink(item: url) {
-                    Text("Ouvrir").frame(maxWidth: .infinity)
+                // Checked on the file itself, not the declared `format` — that field is often
+                // `.unspecified` for library entries (see `knownIncompatibleFormat` below), while
+                // the actual downloaded file's extension is always known. `.cbr` deliberately
+                // left out — Readium has no RAR decompressor, so it would always fail; `.cbz`
+                // (a ZIP archive) opens fine through the same navigator as EPUB.
+                if ["epub", "cbz", "pdf"].contains(url.pathExtension.lowercased()) {
+                    // One button, not two side by side — "Lire dans l'app" and "Ouvrir" used to
+                    // sit next to each other permanently, which looked cluttered and pushed
+                    // "Envoyer par email" onto its own row. Tapping the button reads in-app
+                    // directly (the common case); the share-sheet alternative (someone's own
+                    // reader app — Livres, KyBook…) is one tap further, inside the menu, not gone.
+                    Menu {
+                        Button {
+                            isPresentingReader = true
+                        } label: {
+                            Label("Lire dans l'app", systemImage: "book")
+                        }
+                        ShareLink(item: url) {
+                            Label("Ouvrir avec une autre application", systemImage: "square.and.arrow.up")
+                        }
+                    } label: {
+                        Text("Lire").frame(maxWidth: .infinity)
+                    } primaryAction: {
+                        isPresentingReader = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else {
+                    // No in-app reader for this format — a single action, so no menu needed.
+                    // A `ShareLink` always opens the system "choose an app" sheet — it can't jump
+                    // straight to Livres (not always installed, and no API to target it directly),
+                    // so the label shouldn't promise that specific destination.
+                    ShareLink(item: url) {
+                        Text("Ouvrir").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
 
             case .failed(let message):
                 VStack(alignment: .leading, spacing: 6) {
@@ -85,6 +131,11 @@ struct BookDownloadButton: View {
             // "Lire" (which would otherwise silently re-download a file that's already there).
             if viewModel == nil {
                 viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, title: suggestedTitle, thumbnail: thumbnail, client: session.apiClient)
+            }
+        }
+        .fullScreenCover(isPresented: $isPresentingReader) {
+            if case .readyToOpen(let url) = viewModel?.state {
+                BookReaderView(fileURL: url, title: suggestedTitle, bookId: requestId, onProgressUpdate: onReaderProgressUpdate)
             }
         }
     }

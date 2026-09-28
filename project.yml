@@ -12,9 +12,19 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.14"
+    MARKETING_VERSION: "0.1.15"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
+
+packages:
+  # For the future in-app EPUB/PDF reader (replacing the current ShareLink-to-Apple-Livres
+  # hand-off) — only `ReadiumShared`/`ReadiumStreamer`/`ReadiumNavigator` are used below, not
+  # `ReadiumOPDS` (remote catalog feeds, not our case) or `ReadiumLCP` (DRM, our EPUBs are plain
+  # files). Pinned to an exact release rather than `from:` so a future Readium major version
+  # doesn't silently change API under us on the next `xcodegen generate`.
+  Readium:
+    url: https://github.com/readium/swift-toolkit
+    exactVersion: 3.9.0
 
 targets:
   # Single application target — paid-account only (Passkey via Associated Domains, the home
@@ -73,6 +83,12 @@ targets:
         embed: true
       - target: EbookRequestShare
         embed: true
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
     entitlements:
       path: EbookRequest/EbookRequestFull.entitlements
       properties:

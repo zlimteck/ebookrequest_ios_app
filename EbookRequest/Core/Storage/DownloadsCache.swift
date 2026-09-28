@@ -46,6 +46,18 @@ enum DownloadsCache {
         }
     }
 
+    /// Prefixed match (`"<requestId>-"`), not a full expected filename — the extension is only
+    /// known once a real download completes (see `BookDownloadViewModel.relocate`, which now
+    /// names the file after the server's actual `Content-Disposition`, not a guess), so it can't
+    /// be predicted ahead of time. Shared by `BookDownloadViewModel` (its own "already
+    /// downloaded?" check) and `ProfileView` (deciding whether "En cours de lecture" can jump
+    /// straight into the reader or needs to go through the entry's detail screen to download
+    /// first).
+    static func existingFile(requestId: String) -> URL? {
+        let prefix = "\(requestId)-"
+        return listFiles().first { $0.url.lastPathComponent.hasPrefix(prefix) }?.url
+    }
+
     static func delete(_ file: File) {
         try? FileManager.default.removeItem(at: file.url)
     }

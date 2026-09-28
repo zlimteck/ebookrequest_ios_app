@@ -190,6 +190,9 @@
     "Changer le mot de passe" : {
 
     },
+    "Clair" : {
+
+    },
     "Clé API" : {
 
     },
@@ -290,6 +293,9 @@
 
     },
     "Email" : {
+
+    },
+    "En cours de lecture" : {
 
     },
     "Enregistré." : {
@@ -469,6 +475,9 @@
     "Passkeys" : {
 
     },
+    "Police de l'éditeur" : {
+
+    },
     "Politique de confidentialité" : {
 
     },
@@ -545,6 +554,9 @@
     "S'applique uniquement quand cet utilisateur passe par le compte Valentine admin partagé (pas d'effet s'il a son propre compte)." : {
 
     },
+    "Sans-serif" : {
+
+    },
     "Santé des services" : {
 
     },
@@ -557,7 +569,16 @@
     "Sélectionner un fichier existant" : {
 
     },
+    "Sépia" : {
+
+    },
+    "Serif" : {
+
+    },
     "Sessions actives" : {
+
+    },
+    "Sombre" : {
 
     },
     "Source de découverte supplémentaire." : {
@@ -603,9 +624,6 @@
     "Taux de complétion" : {
 
     },
-    "Téléchargement…" : {
-
-    },
     "Téléchargements" : {
 
     },
@@ -616,6 +634,9 @@
 
     },
     "Tester" : {
+
+    },
+    "Texte" : {
 
     },
     "Top utilisateurs" : {

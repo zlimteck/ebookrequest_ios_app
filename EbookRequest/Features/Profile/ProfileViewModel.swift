@@ -14,7 +14,7 @@ private struct ProfileStatsCache: Codable {
 /// `ProfileStatsCache` since `loadStats()`/`loadReadingHighlights()` can succeed or fail
 /// independently of each other.
 private struct ProfileReadingCache: Codable {
-    let currentlyReading: ReadingEntry?
+    let currentlyReading: [ReadingEntry]
     let recentlyRead: [ReadingEntry]
 }
 
@@ -25,7 +25,11 @@ final class ProfileViewModel {
     var calibreEnabled = false
     var hardcoverEnabled = false
     var isLoadingStats = false
-    var currentlyReading: ReadingEntry?
+    /// Was a single `ReadingEntry?` (whichever had the most recent activity) — the card showing
+    /// it was a fixed, non-scrolling `dashboardCard`, so with more than one book actually in
+    /// progress the rest were simply invisible, not just harder to reach. Same shape/pattern as
+    /// `recentlyRead` now (horizontal scroll, capped list) instead of a single pick.
+    var currentlyReadingEntries: [ReadingEntry] = []
     var recentlyRead: [ReadingEntry] = []
     var errorMessage: String?
     var isShowingCachedData = false
@@ -53,16 +57,18 @@ final class ProfileViewModel {
     func loadReadingHighlights() async {
         guard let entries = try? await readingService.list() else {
             if let cached = OfflineCache.load(ProfileReadingCache.self, key: Self.readingCacheKey) {
-                currentlyReading = cached.value.currentlyReading
+                currentlyReadingEntries = cached.value.currentlyReading
                 recentlyRead = cached.value.recentlyRead
                 markShowingCache(updatedAt: cached.updatedAt)
             }
             return
         }
 
-        currentlyReading = entries
+        currentlyReadingEntries = entries
             .filter { $0.status == .unread && $0.readingProgress > 0 }
-            .max { lhs, rhs in Self.lastActivity(lhs) < Self.lastActivity(rhs) }
+            .sorted { lhs, rhs in Self.lastActivity(lhs) > Self.lastActivity(rhs) }
+            .prefix(10)
+            .map { $0 }
 
         recentlyRead = entries
             .filter { $0.status == .read }
@@ -71,7 +77,7 @@ final class ProfileViewModel {
             .map { $0 }
 
         OfflineCache.save(
-            ProfileReadingCache(currentlyReading: currentlyReading, recentlyRead: recentlyRead),
+            ProfileReadingCache(currentlyReading: currentlyReadingEntries, recentlyRead: recentlyRead),
             key: Self.readingCacheKey
         )
     }
@@ -91,7 +97,7 @@ final class ProfileViewModel {
     /// Feeds the home screen widget — call once `stats` and `currentlyReading` are both
     /// settled.
     func updateWidgetSnapshot() {
-        let reading = currentlyReading.map {
+        let reading = currentlyReadingEntries.first.map {
             WidgetSnapshot.CurrentlyReading(title: $0.title, author: $0.author, progress: $0.readingProgress)
         }
         let snapshot = WidgetSnapshot(
