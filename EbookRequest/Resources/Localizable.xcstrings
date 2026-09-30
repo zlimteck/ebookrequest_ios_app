@@ -127,6 +127,9 @@
     "Activer la double authentification" : {
 
     },
+    "Activité de l'instance" : {
+
+    },
     "Actuelle" : {
 
     },
@@ -163,6 +166,9 @@
     "Aucun message pour l'instant." : {
 
     },
+    "Aucune demande complétée pour le moment." : {
+
+    },
     "Aucune demande en attente." : {
 
     },
@@ -178,10 +184,16 @@
     "Ça peut prendre quelques secondes, merci de patienter." : {
 
     },
+    "Ce flux d'activité a été désactivé par un administrateur." : {
+
+    },
     "Ces commandes fonctionnent avec « Dis Siri, » ou depuis l'app Raccourcis. La première utilisation demande d'activer les raccourcis EbookRequest." : {
 
     },
     "Cette fonctionnalité n'est pas activée sur votre serveur." : {
+
+    },
+    "Cette instance ne recevra plus de notifications push via ce relais. Il faudra refaire une demande d'accès pour en profiter à nouveau." : {
 
     },
     "Change aussi l'icône de l'app sur l'écran d'accueil." : {
@@ -230,6 +242,9 @@
 
     },
     "Création et téléchargement…" : {
+
+    },
+    "Crédits" : {
 
     },
     "Créez une passkey avec Face ID depuis le bouton « + », ou gérez celles créées depuis l'interface web (Réglages → Sécurité)." : {
@@ -287,6 +302,9 @@
 
     },
     "EbookRequest" : {
+
+    },
+    "EbookRequest s'appuie sur les bibliothèques open source suivantes. Merci à leurs auteurs et contributeurs." : {
 
     },
     "Échoués" : {
@@ -388,9 +406,6 @@
     "Laisse vide pour utiliser ton étagère par défaut." : {
 
     },
-    "Le format %@ n'est pas pris en charge nativement par Livres, une autre application pourra l'ouvrir depuis le menu de partage." : {
-
-    },
     "Les autres appareils connectés à votre compte devront se reconnecter. La session actuelle n'est pas affectée." : {
 
     },
@@ -439,6 +454,9 @@
     "Non lu : %@" : {
 
     },
+    "Notes étoiles et notes libres visibles publiquement." : {
+
+    },
     "Notifications email (admin)" : {
 
     },
@@ -470,6 +488,9 @@
 
     },
     "par statut" : {
+
+    },
+    "Partager" : {
 
     },
     "Passkeys" : {
@@ -528,6 +549,9 @@
 
     },
     "Recommandations IA" : {
+
+    },
+    "Régénérer révoque l'ancien lien : quiconque le détient perd l'accès immédiatement." : {
 
     },
     "Répartition des demandes" : {
@@ -648,6 +672,9 @@
     "Tout déconnecter" : {
 
     },
+    "Toute la bibliothèque devient visible en lecture seule, sans compte requis." : {
+
+    },
     "Toutes" : {
 
     },
@@ -673,6 +700,9 @@
 
     },
     "Utilisé pour joindre Google Books et les autres sources externes." : {
+
+    },
+    "Utilisé via %@" : {
 
     },
     "Utilisez ce jeton pour accéder à votre bibliothèque depuis KOReader, Calibre ou toute application compatible OPDS 1.2." : {

@@ -17,6 +17,7 @@ struct RequestsService {
         let thumbnail: String
         let pageCount: Int
         let publishedDate: String
+        let category: RequestCategory
     }
     private struct UserEditResponse: Decodable { let success: Bool; let request: BookRequest }
 
@@ -35,6 +36,17 @@ struct RequestsService {
             queryItems.append(URLQueryItem(name: "status", value: status.rawValue))
         }
         return try await client.send(APIEndpoint(path: "/api/requests/my-requests", queryItems: queryItems))
+    }
+
+    /// Instance-wide, anonymized activity feed (issue #40) — every user's completed requests,
+    /// not just the caller's own. `category` is only sent when it's a real filter, matching the
+    /// server's own validation (`ebook`/`comic`/`manga`, anything else is ignored server-side).
+    func activity(page: Int, limit: Int, category: RequestCategory?) async throws -> ActivityFeedResponse {
+        var queryItems = [URLQueryItem(name: "page", value: "\(page)"), URLQueryItem(name: "limit", value: "\(limit)")]
+        if let category, category != .unspecified {
+            queryItems.append(URLQueryItem(name: "category", value: category.rawValue))
+        }
+        return try await client.send(APIEndpoint(path: "/api/requests/activity", queryItems: queryItems))
     }
 
     func quota() async throws -> RequestQuota {
@@ -117,14 +129,15 @@ struct RequestsService {
         description: String,
         thumbnail: String,
         pageCount: Int,
-        publishedDate: String
+        publishedDate: String,
+        category: RequestCategory
     ) async throws -> BookRequest {
         let trimmedLink = link.trimmingCharacters(in: .whitespaces)
         let payload = UserEditPayload(
             title: title, author: author, format: format,
             link: trimmedLink.isEmpty ? nil : trimmedLink,
             description: description, thumbnail: thumbnail,
-            pageCount: pageCount, publishedDate: publishedDate
+            pageCount: pageCount, publishedDate: publishedDate, category: category
         )
         let endpoint = try APIEndpoint.json("/api/requests/\(id)/user-edit", method: .patch, body: payload, encoder: await client.jsonEncoder)
         let response: UserEditResponse = try await client.send(endpoint)

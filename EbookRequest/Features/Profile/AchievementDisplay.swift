@@ -55,6 +55,8 @@ enum AchievementDisplay {
         case "iosAlpha": return "flask.fill"
         case "easterEgg": return "sparkles"
         case "found404": return "questionmark.folder.fill"
+        case "readingShare": return "person.2.fill"
+        case "activityVisited": return "chart.bar.fill"
         default: return "trophy.fill"
         }
     }

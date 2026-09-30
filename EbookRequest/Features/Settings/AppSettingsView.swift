@@ -221,6 +221,22 @@ struct AppSettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            Divider().overlay(AppTheme.cardBorder)
+
+            NavigationLink {
+                CreditsView()
+            } label: {
+                HStack {
+                    Text("Crédits").foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .font(.subheadline)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .dashboardCard()
     }

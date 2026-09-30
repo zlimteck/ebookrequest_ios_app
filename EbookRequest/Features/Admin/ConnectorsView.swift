@@ -3,6 +3,7 @@ import SwiftUI
 struct ConnectorsView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: ConnectorsViewModel?
+    @State private var isPresentingRevokeConfirmation = false
 
     var body: some View {
         ZStack {
@@ -315,6 +316,23 @@ struct ConnectorsView: View {
                         }
                     }
                     .padding(.vertical, 4)
+
+                    Button("Révoquer mon accès", role: .destructive) {
+                        isPresentingRevokeConfirmation = true
+                    }
+                    .font(.caption)
+                    .disabled(viewModel.isCheckingRelayStatus)
+                    .confirmationDialog(
+                        "Révoquer l'accès au relais ?",
+                        isPresented: $isPresentingRevokeConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Révoquer", role: .destructive) {
+                            Task { await viewModel.revokeRelayAccess() }
+                        }
+                    } message: {
+                        Text("Cette instance ne recevra plus de notifications push via ce relais. Il faudra refaire une demande d'accès pour en profiter à nouveau.")
+                    }
                 }
             }
 

@@ -25,12 +25,6 @@ struct BookDownloadButton: View {
         return "\(sanitizedTitle).\(ext)"
     }
 
-    /// Only warn when we positively know Livres won't recognize the format — `.unspecified`
-    /// (the common case for library entries, where the request's format isn't available) stays silent.
-    private var knownIncompatibleFormat: Bool {
-        [.mobi, .azw3, .fb2, .cbz, .cbr].contains(format)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             switch viewModel?.state ?? .idle {
@@ -116,12 +110,6 @@ struct BookDownloadButton: View {
                     }
                     .font(.footnote)
                 }
-            }
-
-            if knownIncompatibleFormat {
-                Text("Le format \(format.displayName) n'est pas pris en charge nativement par Livres, une autre application pourra l'ouvrir depuis le menu de partage.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
         }
         .task {

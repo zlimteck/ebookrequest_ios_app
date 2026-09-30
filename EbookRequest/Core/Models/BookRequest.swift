@@ -58,7 +58,12 @@ struct BookRequest: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Whether the current user can still edit the format/comment before it's processed.
-    var isEditableByUser: Bool { status == .pending }
+    /// The server (`editUserRequest`) has allowed `completed` alongside `pending` for a while —
+    /// correcting a title/author often stays useful after download (Fourtoutici/LibGen file
+    /// names impose no reliable ordering, so the auto-download flow can get a book's title wrong
+    /// even once it's done). This just exposes that same server-side allowance in the UI, which
+    /// used to hide "Modifier" outside `pending` regardless.
+    var isEditableByUser: Bool { status == .pending || status == .completed }
 
     var unseenCommentsCount: Int {
         comments.filter { !$0.seenByUser }.count

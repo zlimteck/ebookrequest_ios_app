@@ -89,6 +89,30 @@ struct UserService {
         return response.token
     }
 
+    func readingShareConfig() async throws -> ReadingShareConfig {
+        try await client.send(APIEndpoint(path: "/api/users/reading-share"))
+    }
+
+    private struct ReadingSharePayload: Encodable {
+        var enabled: Bool?
+        var includeNotes: Bool?
+    }
+
+    @discardableResult
+    func updateReadingShare(enabled: Bool? = nil, includeNotes: Bool? = nil) async throws -> ReadingShareConfig {
+        let payload = ReadingSharePayload(enabled: enabled, includeNotes: includeNotes)
+        let endpoint = try APIEndpoint.json("/api/users/reading-share", method: .put, body: payload, encoder: await client.jsonEncoder)
+        return try await client.send(endpoint)
+    }
+
+    private struct RegenerateReadingShareResponse: Decodable { let success: Bool; let url: String }
+
+    func regenerateReadingShareLink() async throws -> String {
+        let endpoint = APIEndpoint(path: "/api/users/reading-share/regenerate", method: .post, body: nil, contentType: nil)
+        let response: RegenerateReadingShareResponse = try await client.send(endpoint)
+        return response.url
+    }
+
     @discardableResult
     func updateProfile(
         email: String? = nil,
@@ -120,6 +144,16 @@ struct UserService {
     /// pointless network call on every subsequent tap of the same easter egg.
     func reportEasterEggUnlocked() async throws {
         let endpoint = APIEndpoint(path: "/api/users/me/achievements/easter-egg", method: .post, body: nil, contentType: nil)
+        try await client.send(endpoint)
+    }
+
+    /// New achievement (server not yet deployed to prod as of this call being added) — same
+    /// idempotent, fire-and-forget shape as `reportEasterEggUnlocked`. Deliberately not
+    /// throwing-visible to the caller in practice (`ActivityView` uses `try?`): a 404 from an
+    /// older/not-yet-updated server shouldn't surface an error banner on a page that otherwise
+    /// works fine.
+    func reportActivityVisited() async throws {
+        let endpoint = APIEndpoint(path: "/api/users/me/achievements/activity-visited", method: .post, body: nil, contentType: nil)
         try await client.send(endpoint)
     }
 }

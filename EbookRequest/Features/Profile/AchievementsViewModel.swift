@@ -20,7 +20,8 @@ final class AchievementsViewModel {
     /// booleans, the "fun" ones (night owl, easter egg) last since they're the least consequential.
     private static let categoryOrder = [
         "requests", "reading", "calibreSync", "hardcoverSync", "aiBestseller", "chatbot", "tenure",
-        "emailVerified", "twoFactor", "kindle", "connectors", "iosConnected", "iosAlpha", "nightOwl", "easterEgg", "found404",
+        "emailVerified", "twoFactor", "kindle", "connectors", "readingShare", "iosConnected", "iosAlpha",
+        "nightOwl", "easterEgg", "found404", "activityVisited",
     ]
 
     func load() async {

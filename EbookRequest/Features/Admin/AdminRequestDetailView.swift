@@ -10,6 +10,7 @@ struct AdminRequestDetailView: View {
     @State private var isPresentingMetadataPicker = false
     @State private var isPresentingConnectorsSearch = false
     @State private var isPresentingDiscussion = false
+    @State private var isPresentingEdit = false
     private let client: APIClient
 
     init(request: BookRequest, client: APIClient) {
@@ -189,6 +190,17 @@ struct AdminRequestDetailView: View {
         .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Admin can edit any request regardless of status — the server's `editUserRequest`
+            // bypasses the pending/completed-only restriction it applies to a regular user for
+            // an admin caller (see `BookRequest.isEditableByUser`'s doc comment for the user-side
+            // equivalent, which stays status-gated).
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingEdit = true
+                } label: {
+                    Label("Modifier", systemImage: "pencil")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     isPresentingDiscussion = true
@@ -196,6 +208,13 @@ struct AdminRequestDetailView: View {
                     DiscussionToolbarIcon(unseenCount: request.unseenByAdminCommentsCount)
                 }
                 .tint(AppTheme.brand)
+            }
+        }
+        .sheet(isPresented: $isPresentingEdit) {
+            NavigationStack {
+                EditRequestView(request: request) { _ in
+                    Task { await viewModel.refresh() }
+                }
             }
         }
         .navigationDestination(isPresented: $isPresentingDiscussion) {

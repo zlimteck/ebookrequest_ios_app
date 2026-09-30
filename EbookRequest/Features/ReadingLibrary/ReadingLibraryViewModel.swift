@@ -6,12 +6,13 @@ import Observation
 /// own type rather than adding a fake case to `ReadingStatus` and having to handle it
 /// everywhere that enum represents a real entry's status (`toggleStatus`, etc.).
 enum LibraryFilter: String, CaseIterable, Identifiable, Sendable {
-    case all, unread, read
+    case all, unread, reading, read
     var id: String { rawValue }
     var displayName: String {
         switch self {
         case .all: return "Tous"
         case .unread: return "Non lus"
+        case .reading: return "En cours"
         case .read: return "Lus"
         }
     }
@@ -55,7 +56,11 @@ final class ReadingLibraryViewModel {
             .filter { entry in
                 switch statusFilter {
                 case .all: return true
-                case .unread: return entry.status == .unread
+                // Excludes books already started (`readingProgress > 0`) — those now belong to
+                // `.reading` instead, matching the web app's adjustment to avoid the two filters
+                // overlapping.
+                case .unread: return entry.status == .unread && entry.readingProgress <= 0
+                case .reading: return entry.status != .read && entry.readingProgress > 0
                 case .read: return entry.status == .read
                 }
             }

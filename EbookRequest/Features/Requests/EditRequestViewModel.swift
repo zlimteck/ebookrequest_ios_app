@@ -7,6 +7,7 @@ final class EditRequestViewModel {
     var title: String
     var author: String
     var format: RequestFormat
+    var category: RequestCategory
     var link: String
     var description: String
     var thumbnail: String
@@ -16,15 +17,24 @@ final class EditRequestViewModel {
     var isSaving = false
     var errorMessage: String?
 
+    // Metadata-candidate picker — same idea as `RequestDetailViewModel`'s "Couverture
+    // manquante" card, just triggered manually here (a "Récupérer les métadonnées" button)
+    // rather than automatically for a request with no thumbnail.
+    var metadataCandidates: [GoogleBookResult] = []
+    var isLoadingMetadataCandidates = false
+    var metadataErrorMessage: String?
+
     private let requestId: String
     private let originalUserComment: String
     private let service: RequestsService
+    private let booksSearchService: BooksSearchService
 
     init(request: BookRequest, client: APIClient) {
         self.requestId = request.id
         self.title = request.title
         self.author = request.author
         self.format = request.format
+        self.category = request.category == .unspecified ? .ebook : request.category
         self.link = request.link
         self.description = request.description
         self.thumbnail = request.thumbnail
@@ -33,6 +43,39 @@ final class EditRequestViewModel {
         self.userComment = request.userComment
         self.originalUserComment = request.userComment
         self.service = RequestsService(client: client)
+        self.booksSearchService = BooksSearchService(client: client)
+    }
+
+    /// Manual search by whatever title/author is currently typed in the form — not the original
+    /// request's values, so correcting a wrong title first and then fetching metadata for the
+    /// *corrected* title works as expected.
+    func fetchMetadataCandidates() async {
+        isLoadingMetadataCandidates = true
+        metadataErrorMessage = nil
+        defer { isLoadingMetadataCandidates = false }
+        do {
+            metadataCandidates = try await booksSearchService.search(query: title, author: author)
+            if metadataCandidates.isEmpty {
+                metadataErrorMessage = "Aucun résultat trouvé."
+            }
+        } catch let error as APIError {
+            metadataErrorMessage = error.errorDescription
+        } catch {
+            metadataErrorMessage = error.localizedDescription
+        }
+    }
+
+    func applyMetadataCandidate(_ candidate: GoogleBookResult) {
+        title = candidate.volumeInfo.title
+        author = candidate.authorsText
+        thumbnail = candidate.volumeInfo.imageLinks?.thumbnail ?? thumbnail
+        description = candidate.volumeInfo.description ?? description
+        if let pageCount = candidate.volumeInfo.pageCount, pageCount > 0 {
+            pageCountText = "\(pageCount)"
+        }
+        if let publishedDate = candidate.volumeInfo.publishedDate {
+            self.publishedDate = publishedDate
+        }
     }
 
     /// Mirrors the server's `/^\d{4}(-\d{2}(-\d{2})?)?$/` check (year, or year-month, or
@@ -69,7 +112,8 @@ final class EditRequestViewModel {
                 description: description,
                 thumbnail: thumbnail,
                 pageCount: Int(pageCountText) ?? 0,
-                publishedDate: publishedDate
+                publishedDate: publishedDate,
+                category: category
             )
             if userComment != originalUserComment {
                 updated.userComment = try await service.updateUserComment(id: requestId, comment: userComment)

@@ -27,6 +27,11 @@ final class SettingsViewModel {
     var isRegeneratingOpdsToken = false
     var opdsErrorMessage: String?
 
+    var readingShare: ReadingShareConfig?
+    var isLoadingReadingShare = false
+    var isUpdatingReadingShare = false
+    var readingShareErrorMessage: String?
+
     var calibreConfig: CalibreConfig?
     var calibreURL = ""
     var calibreUsername = ""
@@ -190,6 +195,64 @@ final class SettingsViewModel {
             opdsErrorMessage = error.errorDescription
         } catch {
             opdsErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Reading share (public read-only library link, issue #39)
+
+    func loadReadingShare() async {
+        guard readingShare == nil else { return }
+        isLoadingReadingShare = true
+        defer { isLoadingReadingShare = false }
+        do {
+            readingShare = try await userService.readingShareConfig()
+        } catch let error as APIError {
+            readingShareErrorMessage = error.errorDescription
+        } catch {
+            readingShareErrorMessage = error.localizedDescription
+        }
+    }
+
+    func setReadingShareEnabled(_ enabled: Bool) async {
+        isUpdatingReadingShare = true
+        readingShareErrorMessage = nil
+        defer { isUpdatingReadingShare = false }
+        do {
+            readingShare = try await userService.updateReadingShare(enabled: enabled)
+        } catch let error as APIError {
+            readingShareErrorMessage = error.errorDescription
+        } catch {
+            readingShareErrorMessage = error.localizedDescription
+        }
+    }
+
+    func setReadingShareIncludeNotes(_ includeNotes: Bool) async {
+        isUpdatingReadingShare = true
+        readingShareErrorMessage = nil
+        defer { isUpdatingReadingShare = false }
+        do {
+            readingShare = try await userService.updateReadingShare(includeNotes: includeNotes)
+        } catch let error as APIError {
+            readingShareErrorMessage = error.errorDescription
+        } catch {
+            readingShareErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Revokes the previous link — anyone still holding the old URL loses access immediately.
+    func regenerateReadingShareLink() async {
+        isUpdatingReadingShare = true
+        readingShareErrorMessage = nil
+        defer { isUpdatingReadingShare = false }
+        do {
+            let url = try await userService.regenerateReadingShareLink()
+            if let current = readingShare {
+                readingShare = ReadingShareConfig(enabled: current.enabled, includeNotes: current.includeNotes, url: url)
+            }
+        } catch let error as APIError {
+            readingShareErrorMessage = error.errorDescription
+        } catch {
+            readingShareErrorMessage = error.localizedDescription
         }
     }
 

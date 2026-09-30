@@ -74,6 +74,7 @@ struct ProfileView: View {
                         }
 
                         achievementsLink
+                        activityLink
                     }
                 }
                 .padding(20)
@@ -327,6 +328,32 @@ struct ProfileView: View {
                     .foregroundStyle(AppTheme.brand)
                     .frame(width: 24)
                 Text("Succès")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    /// Moved here from Mes demandes — a per-instance activity feed (everyone's completed
+    /// requests, anonymized) reads as an account-level/community screen, not something tied to
+    /// the requester's own workflow, so it fits Profil's "Succès"/stats section far better.
+    private var activityLink: some View {
+        NavigationLink {
+            ActivityView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar.fill")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Activité de l'instance")
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")

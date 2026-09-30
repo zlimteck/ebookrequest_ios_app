@@ -72,4 +72,27 @@ struct APNsRelayService {
         }
         return status
     }
+
+    /// Self-service — removes this instance's own entry from the relay (`pending` or `active`),
+    /// authenticated the same way as `status`. Irreversible: a new token would need a fresh
+    /// `registerRequest` + operator approval, there's no way to get the same token back.
+    func revoke(relayURL: String, token: String) async throws {
+        let trimmed = relayURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var base = URL(string: trimmed), base.host != nil else { throw APNsRelayError.invalidURL }
+        base = base.appendingPathComponent("revoke")
+
+        var request = URLRequest(url: base)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APNsRelayError.server("Réponse invalide du relais.") }
+        if http.statusCode == 401 {
+            throw APNsRelayError.server("Token inconnu du relais.")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let message = (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.error
+            throw APNsRelayError.server(message ?? "Erreur du relais (code \(http.statusCode)).")
+        }
+    }
 }

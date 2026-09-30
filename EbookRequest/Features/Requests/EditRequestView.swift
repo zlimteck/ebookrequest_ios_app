@@ -4,6 +4,7 @@ struct EditRequestView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: EditRequestViewModel?
+    @State private var isPresentingMetadataPicker = false
 
     let request: BookRequest
     var onSave: (BookRequest) -> Void
@@ -27,6 +28,12 @@ struct EditRequestView: View {
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
+                            Button {
+                                isPresentingMetadataPicker = true
+                                Task { await viewModel.fetchMetadataCandidates() }
+                            } label: {
+                                Label("Récupérer les métadonnées", systemImage: "sparkle.magnifyingglass")
+                            }
                         }
                         .listRowBackground(AppTheme.cardFill)
 
@@ -51,6 +58,11 @@ struct EditRequestView: View {
                             Picker("Format", selection: $viewModel.format) {
                                 ForEach(RequestFormat.allCases) { format in
                                     Text(format.displayName).tag(format)
+                                }
+                            }
+                            Picker("Catégorie", selection: $viewModel.category) {
+                                ForEach(RequestCategory.allCases.filter { $0 != .unspecified }) { category in
+                                    Text(category.displayName).tag(category)
                                 }
                             }
                             TextField("Commentaire pour l'admin", text: $viewModel.userComment, axis: .vertical)
@@ -96,6 +108,69 @@ struct EditRequestView: View {
         .task {
             if viewModel == nil {
                 viewModel = EditRequestViewModel(request: request, client: session.apiClient)
+            }
+        }
+        .sheet(isPresented: $isPresentingMetadataPicker) {
+            if let viewModel {
+                NavigationStack {
+                    metadataPickerSheet(viewModel)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func metadataPickerSheet(_ viewModel: EditRequestViewModel) -> some View {
+        ZStack {
+            DashboardBackground()
+
+            Group {
+                if viewModel.isLoadingMetadataCandidates {
+                    ProgressView().tint(AppTheme.brand)
+                } else if let error = viewModel.metadataErrorMessage, viewModel.metadataCandidates.isEmpty {
+                    ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
+                } else {
+                    List {
+                        ForEach(viewModel.metadataCandidates) { candidate in
+                            Button {
+                                viewModel.applyMetadataCandidate(candidate)
+                                isPresentingMetadataPicker = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    AsyncImage(url: candidate.volumeInfo.imageLinks?.thumbnail?.secureImageURL) { phase in
+                                        if let image = phase.image {
+                                            image.resizable().aspectRatio(contentMode: .fill)
+                                        } else {
+                                            Image(systemName: "book.closed").foregroundStyle(AppTheme.textTertiary)
+                                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        }
+                                    }
+                                    .frame(width: 44, height: 60)
+                                    .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 6))
+                                    .clipShape(.rect(cornerRadius: 6))
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(candidate.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+                                        Text(candidate.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .dashboardCard(cornerRadius: 14, padding: 10)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+        }
+        .navigationTitle("Choisir le bon livre")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Fermer") { isPresentingMetadataPicker = false }
             }
         }
     }

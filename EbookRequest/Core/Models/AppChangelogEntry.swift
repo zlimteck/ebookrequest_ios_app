@@ -14,6 +14,21 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.16",
+            date: "30 septembre 2026",
+            highlights: [
+                "Nouveau : page Activité, flux des derniers livres complétés sur l'instance (anonymisé), statistiques, tendance sur 30 jours, accessible depuis Profil",
+                "Nouveau : partage public en lecture seule de votre bibliothèque via un lien (façon Letterboxd), avec option d'inclure ou non vos notes, dans Réglages",
+                "Demandes : possibilité de modifier une demande même une fois terminée, avec un champ Catégorie et un bouton pour récupérer les métadonnées automatiquement",
+                "Admin : édition complète d'une demande (titre, auteur, catégorie, format...) quel que soit son statut",
+                "Bibliothèque : nouveau filtre « En cours » pour retrouver les livres entamés mais pas terminés",
+                "Deux nouveaux succès : « Bibliothèque partagée » et « Curieux de l'activité »",
+                "Admin : bouton « Révoquer mon accès » pour le relais de notifications push",
+                "Réglages → Application : nouvelle page Crédits listant les bibliothèques open source utilisées",
+                "Correction : message d'erreur plus clair quand la création d'une passkey échoue à cause d'un gestionnaire de mots de passe tiers (Bitwarden, 1Password...)",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.15",
             date: "29 septembre 2026",
             highlights: [

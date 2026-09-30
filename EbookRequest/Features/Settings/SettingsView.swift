@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var isDisabling2FA = false
     @State private var isOpdsTokenRevealed = false
     @State private var didCopyOpdsToken = false
+    @State private var didCopyReadingShareLink = false
     @State private var newCalibreShelfName = ""
     @State private var personalData: PersonalDataViewModel?
     @State private var sharedExport: ShareableFile?
@@ -56,6 +57,7 @@ struct SettingsView: View {
             await viewModel?.loadCalibreConfig()
             await viewModel?.loadHardcoverConfig()
             await viewModel?.loadOpdsToken()
+            await viewModel?.loadReadingShare()
         }
         .photosPicker(isPresented: $isPresentingPhotoPicker, selection: $selectedPhoto, matching: .images)
         .onChange(of: selectedPhoto) { _, newValue in
@@ -121,6 +123,7 @@ struct SettingsView: View {
                 calibreSection(viewModel)
                 hardcoverSection(viewModel)
                 opdsSection(viewModel)
+                readingShareSection(viewModel)
                 siriCommandsLink
                 downloadsCacheLink
                 personalDataSection
@@ -643,6 +646,89 @@ struct SettingsView: View {
             Text("Utilisez ce jeton pour accéder à votre bibliothèque depuis KOReader, Calibre ou toute application compatible OPDS 1.2.")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCard()
+    }
+
+    // MARK: Reading share (public read-only library link, issue #39)
+
+    private func readingShareSection(_ viewModel: SettingsViewModel) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("Bibliothèque publique", systemImage: "globe")
+
+            if let readingShare = viewModel.readingShare {
+                Toggle("Partager ma bibliothèque via un lien public", isOn: Binding(
+                    get: { readingShare.enabled },
+                    set: { newValue in Task { await viewModel.setReadingShareEnabled(newValue) } }
+                ))
+                .tint(AppTheme.brand)
+                .foregroundStyle(AppTheme.textPrimary)
+                .disabled(viewModel.isUpdatingReadingShare)
+                Text("Toute la bibliothèque devient visible en lecture seule, sans compte requis.")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
+
+                if readingShare.enabled {
+                    Divider().overlay(AppTheme.cardBorder)
+
+                    Toggle("Inclure mes notes et avis", isOn: Binding(
+                        get: { readingShare.includeNotes },
+                        set: { newValue in Task { await viewModel.setReadingShareIncludeNotes(newValue) } }
+                    ))
+                    .tint(AppTheme.brand)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .disabled(viewModel.isUpdatingReadingShare)
+                    Text("Notes étoiles et notes libres visibles publiquement.")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+
+                    if let url = readingShare.url {
+                        Text(url)
+                            .font(.system(.footnote, design: .monospaced))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+
+                        HStack(spacing: 10) {
+                            settingsPillButton(didCopyReadingShareLink ? "Copié" : "Copier", tint: AppTheme.brand, fullWidth: true) {
+                                UIPasteboard.general.string = url
+                                didCopyReadingShareLink = true
+                            }
+                            if let shareURL = URL(string: url) {
+                                ShareLink(item: shareURL) {
+                                    Text("Partager")
+                                        .font(.caption.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .foregroundStyle(.white)
+                                        .background(Capsule().fill(AppTheme.brand))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            settingsPillButton("Régénérer", tint: AppTheme.statusRed, fullWidth: true) {
+                                Task {
+                                    didCopyReadingShareLink = false
+                                    await viewModel.regenerateReadingShareLink()
+                                }
+                            }
+                            .disabled(viewModel.isUpdatingReadingShare)
+                        }
+                        Text("Régénérer révoque l'ancien lien : quiconque le détient perd l'accès immédiatement.")
+                            .font(.caption2)
+                            .foregroundStyle(AppTheme.textTertiary)
+                    } else if viewModel.isUpdatingReadingShare {
+                        ProgressView().tint(AppTheme.brand)
+                    }
+                }
+            } else if viewModel.isLoadingReadingShare {
+                ProgressView().tint(AppTheme.brand)
+            }
+
+            if let errorMessage = viewModel.readingShareErrorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardCard()

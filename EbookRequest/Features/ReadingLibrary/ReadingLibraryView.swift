@@ -155,6 +155,7 @@ struct ReadingLibraryView: View {
         switch filter {
         case .all: return "Aucun livre"
         case .unread: return "Aucun livre à lire"
+        case .reading: return "Aucun livre en cours"
         case .read: return "Aucun livre lu"
         }
     }

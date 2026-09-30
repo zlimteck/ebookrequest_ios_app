@@ -17,4 +17,8 @@ struct APNsRelayTokenStore {
         guard let data = token.data(using: .utf8) else { return }
         try keychain.save(data, service: service, account: instanceId)
     }
+
+    func delete(instanceId: String) {
+        try? keychain.delete(service: service, account: instanceId)
+    }
 }

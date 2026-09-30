@@ -347,6 +347,32 @@ final class ConnectorsViewModel {
         }
     }
 
+    /// Self-service — the flip side of `requestRelayAccess()`: removes this instance from the
+    /// relay entirely (`pending` or `active`). Irreversible; a fresh `POST /register-request`
+    /// (new token, pending again) would be needed to get access back. Clears the local token too,
+    /// so `checkRelayStatus()` can't be called against a token the relay no longer recognizes.
+    func revokeRelayAccess() async {
+        let trimmedURL = apnsRelayUrl.trimmingCharacters(in: .whitespaces)
+        let domain = await service.client.configuredServerURL?.host ?? "instance-inconnue"
+        guard !trimmedURL.isEmpty, let realToken = relayTokenStore.load(instanceId: domain) else {
+            relayErrorMessage = "Token du relais introuvable sur cet appareil."
+            return
+        }
+        isCheckingRelayStatus = true
+        relayErrorMessage = nil
+        defer { isCheckingRelayStatus = false }
+        do {
+            try await APNsRelayService().revoke(relayURL: trimmedURL, token: realToken)
+            relayTokenStore.delete(instanceId: domain)
+            relayStatus = nil
+            relayRequestMessage = "Accès au relais révoqué."
+        } catch let error as APNsRelayError {
+            relayErrorMessage = error.errorDescription
+        } catch {
+            relayErrorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: Google Books
 
     func saveGoogleBooks() async {

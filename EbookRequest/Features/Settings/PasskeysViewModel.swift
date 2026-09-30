@@ -45,6 +45,16 @@ final class PasskeysViewModel {
             await load()
         } catch let error as ASAuthorizationError where error.code == .canceled {
             // User dismissed the Face ID / passkey sheet — not a real error, stay quiet.
+        } catch is ASAuthorizationError {
+            // A third-party password manager (Bitwarden, 1Password…) can be the one fulfilling
+            // this platform passkey request instead of iCloud Keychain, if the user picked it
+            // from the system's provider sheet or set it as their default AutoFill provider —
+            // and its own FIDO2 implementation can fail for reasons entirely outside our app or
+            // server (confirmed: a known open Bitwarden bug, github.com/bitwarden/ios#2919,
+            // failing during its own vault-save step, well after our part of the flow already
+            // succeeded). The raw `ASAuthorizationError` here is generic ("the operation
+            // couldn't be completed") and gives no hint of that, so a targeted message beats it.
+            errorMessage = "La création a échoué dans votre gestionnaire de mots de passe (pas dans EbookRequest). Réessayez, ou choisissez iCloud Trousseau comme fournisseur si un autre gestionnaire (Bitwarden, 1Password…) est actif."
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch let error as PasskeyLoginError {
