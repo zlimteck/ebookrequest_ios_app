@@ -29,6 +29,10 @@ struct ReadingEntryDetailView: View {
                                 onReaderProgressUpdate: { percent in
                                     viewModel.readingProgress = percent
                                     Task { await viewModel.commitProgress() }
+                                },
+                                initialEpubLocation: entry.epubLocation,
+                                onReaderLocationUpdate: { locatorJSON in
+                                    Task { await viewModel.commitLocation(locatorJSON) }
                                 }
                             )
                                 .frame(maxWidth: .infinity)

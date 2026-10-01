@@ -8,6 +8,11 @@ struct RequestDetailView: View {
     @State private var isPresentingFixShelves = false
     @State private var isPresentingSendByEmail = false
     @State private var isPresentingDiscussion = false
+    /// The `ReadingEntry` auto-created for this request once completed, if any — fetched once up
+    /// front (see the `.task` below) so the reader can resume at its `epubLocation` instead of
+    /// always restarting from the beginning. Re-looked-up on close for the commit, since by then
+    /// it may have just been created (a request completing *during* this screen's lifetime).
+    @State private var linkedReadingEntry: ReadingEntry?
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionManager.self) private var session
     private let client: APIClient
@@ -32,6 +37,10 @@ struct RequestDetailView: View {
                                 requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail,
                                 onReaderProgressUpdate: { percent in
                                     Task { await commitReadingProgress(percent) }
+                                },
+                                initialEpubLocation: linkedReadingEntry?.epubLocation,
+                                onReaderLocationUpdate: { locatorJSON in
+                                    Task { await commitReadingLocation(locatorJSON) }
                                 }
                             )
                             .frame(maxWidth: .infinity)
@@ -145,6 +154,11 @@ struct RequestDetailView: View {
             if request.thumbnail.isEmpty {
                 await viewModel.loadMetadataCandidates()
             }
+        }
+        .task {
+            guard request.status == .completed && request.hasDownloadableContent else { return }
+            linkedReadingEntry = try? await ReadingService(client: client).list()
+                .first(where: { $0.linkedRequest?.id == request.id })
         }
     }
 
@@ -360,9 +374,24 @@ struct RequestDetailView: View {
     /// nothing (e.g. the entry was since removed from the library) — matches the low-stakes
     /// nature of this app-wide already (see `ReadingLibraryDetailViewModel.commitProgress`).
     private func commitReadingProgress(_ percent: Int) async {
+        guard let entry = await resolvedLinkedReadingEntry() else { return }
+        _ = try? await ReadingService(client: client).update(id: entry.id, readingProgress: percent)
+    }
+
+    private func commitReadingLocation(_ locatorJSON: String) async {
+        guard let entry = await resolvedLinkedReadingEntry() else { return }
+        _ = try? await ReadingService(client: client).update(id: entry.id, epubLocation: locatorJSON)
+    }
+
+    /// `linkedReadingEntry` as prefetched by the `.task` above, with a fallback re-fetch for the
+    /// edge case where the request only just completed (and so got its `ReadingList` entry
+    /// created) during this screen's lifetime, after that `.task` already ran and found nothing.
+    private func resolvedLinkedReadingEntry() async -> ReadingEntry? {
+        if let linkedReadingEntry { return linkedReadingEntry }
         guard let entries = try? await ReadingService(client: client).list(),
               let entry = entries.first(where: { $0.linkedRequest?.id == request.id })
-        else { return }
-        _ = try? await ReadingService(client: client).update(id: entry.id, readingProgress: percent)
+        else { return nil }
+        linkedReadingEntry = entry
+        return entry
     }
 }

@@ -136,6 +136,13 @@ final class ReadingLibraryDetailViewModel {
         await apply { try await self.service.update(id: self.entry.id, readingProgress: self.readingProgress) }
     }
 
+    /// Pushes the in-app reader's resume-position locator to the server, for cross-device resume
+    /// (see `BookReaderViewModel.currentLocatorJSON`) — committed at the same "reader closed"
+    /// point as `commitProgress()`, not continuously.
+    func commitLocation(_ locatorJSON: String) async {
+        await apply { try await self.service.update(id: self.entry.id, epubLocation: locatorJSON) }
+    }
+
     func commitRating() async {
         await apply { try await self.service.update(id: self.entry.id, rating: self.rating) }
     }

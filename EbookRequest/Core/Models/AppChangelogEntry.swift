@@ -22,6 +22,7 @@ extension AppChangelogEntry {
                 "Profil : titre cosmétique (votre palier de succès le plus prestigieux) affiché à côté de votre pseudo, masquable dans Réglages",
                 "Correction : l'app pouvait planter à l'ouverture en touchant une notification de demande complétée",
                 "Correction : les livres téléchargés pouvaient disparaître après une mise à jour de l'app ou un redémarrage du téléphone, obligeant à les retélécharger",
+                "Lecteur : la position exacte dans un livre se synchronise maintenant entre vos appareils, plus seulement le pourcentage de progression",
             ]
         ),
         AppChangelogEntry(

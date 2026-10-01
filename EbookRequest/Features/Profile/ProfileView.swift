@@ -192,9 +192,16 @@ struct ProfileView: View {
             ReadingEntryDetailView(entry: entry, client: session.apiClient)
         }
         .fullScreenCover(item: $directReaderTarget) { target in
-            BookReaderView(fileURL: target.fileURL, title: target.entry.title, bookId: target.entry.linkedRequest!.id) { percent in
-                Task { await commitReadingProgress(percent, for: target.entry) }
-            }
+            BookReaderView(
+                fileURL: target.fileURL, title: target.entry.title, bookId: target.entry.linkedRequest!.id,
+                remoteLocatorJSON: target.entry.epubLocation,
+                onProgressUpdate: { percent in
+                    Task { await commitReadingProgress(percent, for: target.entry) }
+                },
+                onLocationUpdate: { locatorJSON in
+                    Task { await commitReadingLocation(locatorJSON, for: target.entry) }
+                }
+            )
         }
     }
 
@@ -213,6 +220,11 @@ struct ProfileView: View {
     private func commitReadingProgress(_ percent: Int, for entry: ReadingEntry) async {
         _ = try? await ReadingService(client: session.apiClient).update(id: entry.id, readingProgress: percent)
         await viewModel?.loadReadingHighlights()
+    }
+
+    /// Mirrors `commitReadingProgress` above — same "no dedicated view model here" reasoning.
+    private func commitReadingLocation(_ locatorJSON: String, for entry: ReadingEntry) async {
+        _ = try? await ReadingService(client: session.apiClient).update(id: entry.id, epubLocation: locatorJSON)
     }
 
     private func currentlyReadingCard(_ entry: ReadingEntry) -> some View {

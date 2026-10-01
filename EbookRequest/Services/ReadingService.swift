@@ -13,6 +13,7 @@ struct ReadingService {
     private struct UpdatePayload: Encodable {
         var status: ReadingStatus?
         var rating: Int?
+        var epubLocation: String?
         var readingProgress: Int?
         var notes: String?
         var thumbnail: String?
@@ -40,11 +41,12 @@ struct ReadingService {
         id: String,
         status: ReadingStatus? = nil,
         rating: Int? = nil,
+        epubLocation: String? = nil,
         readingProgress: Int? = nil,
         notes: String? = nil,
         thumbnail: String? = nil
     ) async throws -> ReadingEntry {
-        let payload = UpdatePayload(status: status, rating: rating, readingProgress: readingProgress, notes: notes, thumbnail: thumbnail)
+        let payload = UpdatePayload(status: status, rating: rating, epubLocation: epubLocation, readingProgress: readingProgress, notes: notes, thumbnail: thumbnail)
         let endpoint = try APIEndpoint.json("/api/reading/\(id)", method: .put, body: payload, encoder: await client.jsonEncoder)
         return try await client.send(endpoint)
     }

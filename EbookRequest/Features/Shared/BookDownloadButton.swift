@@ -12,6 +12,13 @@ struct BookDownloadButton: View {
     /// resume-position progress back onto `ReadingEntry.readingProgress`. `nil` (the default)
     /// when this button isn't backing a reading-library entry, e.g. from `RequestDetailView`.
     var onReaderProgressUpdate: ((Int) -> Void)?
+    /// The linked `ReadingEntry.epubLocation` as last committed by any device, so the reader can
+    /// resume at the right spot instead of the beginning — empty/`nil` when unknown (e.g. the
+    /// caller hasn't fetched the entry, or there's no saved position yet).
+    var initialEpubLocation: String?
+    /// Reports the reader's resume-position locator (JSON) on close, mirroring
+    /// `onReaderProgressUpdate` — lets the caller push it back onto `ReadingEntry.epubLocation`.
+    var onReaderLocationUpdate: ((String) -> Void)?
 
     @Environment(SessionManager.self) private var session
     @State private var viewModel: BookDownloadViewModel?
@@ -123,7 +130,10 @@ struct BookDownloadButton: View {
         }
         .fullScreenCover(isPresented: $isPresentingReader) {
             if case .readyToOpen(let url) = viewModel?.state {
-                BookReaderView(fileURL: url, title: suggestedTitle, bookId: requestId, onProgressUpdate: onReaderProgressUpdate)
+                BookReaderView(
+                    fileURL: url, title: suggestedTitle, bookId: requestId, remoteLocatorJSON: initialEpubLocation,
+                    onProgressUpdate: onReaderProgressUpdate, onLocationUpdate: onReaderLocationUpdate
+                )
             }
         }
     }

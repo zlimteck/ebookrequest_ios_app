@@ -24,15 +24,23 @@ struct BookReaderView: View {
     /// kind of low-stakes state (e.g. `ReadingLibraryDetailViewModel.commitProgress()`, only
     /// called at the end of a slider drag, not continuously either).
     var onProgressUpdate: ((Int) -> Void)?
+    /// Reports the last-known Readium `Locator` (as JSON) once, at the same close point as
+    /// `onProgressUpdate` — lets the caller push it to `ReadingEntry.epubLocation` for
+    /// cross-device resume (see `BookReaderViewModel.currentLocatorJSON`).
+    var onLocationUpdate: ((String) -> Void)?
     @State private var viewModel: BookReaderViewModel
     @State private var isPresentingTableOfContents = false
     @State private var isPresentingReadingSettings = false
     @Environment(\.dismiss) private var dismiss
 
-    init(fileURL: URL, title: String, bookId: String, onProgressUpdate: ((Int) -> Void)? = nil) {
+    init(
+        fileURL: URL, title: String, bookId: String, remoteLocatorJSON: String? = nil,
+        onProgressUpdate: ((Int) -> Void)? = nil, onLocationUpdate: ((String) -> Void)? = nil
+    ) {
         self.title = title
         self.onProgressUpdate = onProgressUpdate
-        _viewModel = State(initialValue: BookReaderViewModel(fileURL: fileURL, bookId: bookId))
+        self.onLocationUpdate = onLocationUpdate
+        _viewModel = State(initialValue: BookReaderViewModel(fileURL: fileURL, bookId: bookId, remoteLocatorJSON: remoteLocatorJSON))
     }
 
     var body: some View {
@@ -114,6 +122,9 @@ struct BookReaderView: View {
             .onDisappear {
                 if let percent = viewModel.currentProgressPercent {
                     onProgressUpdate?(percent)
+                }
+                if let locatorJSON = viewModel.currentLocatorJSON {
+                    onLocationUpdate?(locatorJSON)
                 }
             }
             .sheet(isPresented: $isPresentingTableOfContents) {

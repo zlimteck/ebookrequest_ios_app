@@ -124,6 +124,15 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     /// `isCurrentChapter(_:)`.
     private(set) var currentLocator: Locator?
 
+    /// `currentLocator` serialized the same way `scheduleLocationSave`/`loadSavedLocation`
+    /// (de)serialize the local one — read once by the caller when the reader closes, same
+    /// "commit on close" point as `currentProgressPercent`, so it can be pushed to
+    /// `ReadingEntry.epubLocation` (`PUT /api/reading/:id`) for cross-device resume.
+    var currentLocatorJSON: String? {
+        currentLocator.flatMap { try? JSONSerialization.data(withJSONObject: $0.jsonValue.any) }
+            .flatMap { String(data: $0, encoding: .utf8) }
+    }
+
     private let fileURL: URL
     private var lastLocationSaveTask: Task<Void, Never>?
 
@@ -135,6 +144,13 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     private let bookId: String
     private var locationDefaultsKey: String { "bookReader.lastLocation.\(bookId)" }
 
+    /// `ReadingEntry.epubLocation` as of when the reader opened — the server's last-committed
+    /// position, from whichever device closed the reader most recently. Preferred over the local
+    /// `UserDefaults` one in `loadSavedLocation()` so switching devices resumes at the right spot
+    /// instead of silently restarting from the beginning (previously this field existed on the
+    /// model/server but nothing in the app ever read or wrote it).
+    private let remoteLocatorJSON: String?
+
     /// The file's own extension, not the sniffed media type — "MOBI"/"CBR" reads clearly in an
     /// error message, "application/x-mobipocket-ebook" doesn't. Reliable since `relocate(...)` in
     /// `BookDownloadViewModel` names the local file after the server's real `Content-Disposition`
@@ -144,9 +160,13 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
         return ext.isEmpty ? "Ce format" : ext.uppercased()
     }
 
-    init(fileURL: URL, bookId: String) {
+    init(fileURL: URL, bookId: String, remoteLocatorJSON: String? = nil) {
         self.fileURL = fileURL
         self.bookId = bookId
+        // Empty string decodes as "no saved position" server-side (`ReadingList.epubLocation`
+        // defaults to `""`, never `null`) — normalize that to `nil` here rather than at every
+        // call site.
+        self.remoteLocatorJSON = (remoteLocatorJSON?.isEmpty ?? true) ? nil : remoteLocatorJSON
     }
 
     /// Table of contents, flattened depth-first with each link's nesting depth attached — used
@@ -218,7 +238,17 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
         }
     }
 
+    /// Prefers the server's locator (`remoteLocatorJSON`, the position committed by whichever
+    /// device closed the reader last) over this device's own local cache — the local one only
+    /// still matters as a fallback when the server has nothing (new entry, or this device read
+    /// further than it managed to sync before this launch).
     private func loadSavedLocation() -> Locator? {
+        if let remoteLocatorJSON, let data = remoteLocatorJSON.data(using: .utf8),
+           let any = try? JSONSerialization.jsonObject(with: data),
+           let jsonValue = JSONValue(any),
+           let locator = try? Locator(json: jsonValue) {
+            return locator
+        }
         guard
             let data = UserDefaults.standard.data(forKey: locationDefaultsKey),
             let any = try? JSONSerialization.jsonObject(with: data),
