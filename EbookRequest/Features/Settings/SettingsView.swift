@@ -207,6 +207,24 @@ struct SettingsView: View {
 
             settingsField(title: "Email", text: $viewModel.email, placeholder: "email@exemple.fr", field: .email, keyboard: .emailAddress)
 
+            Divider().overlay(AppTheme.cardBorder)
+
+            Toggle("Afficher mon titre sur le profil", isOn: Binding(
+                get: { viewModel.showProfileTitle },
+                set: { newValue in
+                    Task {
+                        await viewModel.setShowProfileTitle(newValue)
+                        await session.refreshCurrentUser()
+                    }
+                }
+            ))
+            .tint(AppTheme.brand)
+            .foregroundStyle(AppTheme.textPrimary)
+            .disabled(viewModel.isUpdatingProfileTitle)
+            Text("Le palier de succès le plus prestigieux débloqué, affiché à côté de votre pseudo.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+
             if let error = viewModel.profileErrorMessage {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }

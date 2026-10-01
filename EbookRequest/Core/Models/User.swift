@@ -21,6 +21,9 @@ struct User: Codable, Identifiable, Equatable, Sendable {
     let updatedAt: Date?
     let twoFactor: TwoFactorStatus?
     let notificationPreferences: NotificationPreferences?
+    /// Whether the cosmetic title (highest achievement tier reached) shows next to the username
+    /// on the profile card — defaults to `true` server-side, so a missing key still reads as "on".
+    let showProfileTitle: Bool?
 
     var isAdmin: Bool { role == .admin }
 
@@ -33,6 +36,6 @@ struct User: Codable, Identifiable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
-        case username, email, role, emailVerified, kindleEmail, avatar, createdAt, updatedAt, twoFactor, notificationPreferences
+        case username, email, role, emailVerified, kindleEmail, avatar, createdAt, updatedAt, twoFactor, notificationPreferences, showProfileTitle
     }
 }

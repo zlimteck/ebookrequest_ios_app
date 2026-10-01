@@ -31,6 +31,9 @@ final class ProfileViewModel {
     /// `recentlyRead` now (horizontal scroll, capped list) instead of a single pick.
     var currentlyReadingEntries: [ReadingEntry] = []
     var recentlyRead: [ReadingEntry] = []
+    /// Cosmetic title (highest achievement tier reached) shown next to the username on the
+    /// account card — best-effort, no offline cache: a missed load just leaves the badge off.
+    var topTier: AchievementCategory.Tier?
     var errorMessage: String?
     var isShowingCachedData = false
     var cacheUpdatedAt: Date?
@@ -52,6 +55,11 @@ final class ProfileViewModel {
         cacheUpdatedAt = nil
         await loadStats()
         await loadReadingHighlights()
+        await loadTopTier()
+    }
+
+    func loadTopTier() async {
+        topTier = try? await userService.achievements().topTier
     }
 
     func loadReadingHighlights() async {

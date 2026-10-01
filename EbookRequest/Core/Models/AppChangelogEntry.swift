@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.17",
+            date: "1er octobre 2026",
+            highlights: [
+                "Succès : nouvelle catégorie « Série d'activité », avec vos jours consécutifs affichés en haut de l'écran",
+                "Succès : les trophées simples (2FA, Easter egg, Oiseau de nuit...) sont maintenant regroupés dans une seule carte « Autres succès » au lieu d'une carte chacun",
+                "Profil : titre cosmétique (votre palier de succès le plus prestigieux) affiché à côté de votre pseudo, masquable dans Réglages",
+                "Correction : l'app pouvait planter à l'ouverture en touchant une notification de demande complétée",
+                "Correction : les livres téléchargés pouvaient disparaître après une mise à jour de l'app ou un redémarrage du téléphone, obligeant à les retélécharger",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.16",
             date: "30 septembre 2026",
             highlights: [

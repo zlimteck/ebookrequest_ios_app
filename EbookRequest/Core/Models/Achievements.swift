@@ -49,7 +49,30 @@ struct AchievementsSummary: Decodable, Sendable {
     let total: Int
 }
 
+/// Consecutive-day activity streak (`src/services/streakService.js`) — `longest` is sticky,
+/// `current` resets once a calendar day is skipped. Drives the "Série d'activité" category.
+struct ActivityStreak: Decodable, Sendable {
+    let current: Int
+    let longest: Int
+}
+
+/// A found secret flag (mini-CTF, `src/routes/flags.js` — deliberately absent from API.md so
+/// the routes stay something to stumble onto, not something documented). The server only ever
+/// lists flags already in `User.unlockedFlags`: there's no "locked" entry, count, or hint for
+/// ones not yet found, by design — mirror that here, never show anything beyond what's unlocked.
+struct AchievementFlag: Decodable, Identifiable, Sendable {
+    let slug: String
+    let label: String
+    var id: String { slug }
+}
+
 struct AchievementsResponse: Decodable, Sendable {
     let categories: [AchievementCategory]
     let summary: AchievementsSummary
+    /// Purely derived server-side (highest tier reached across every progressive category) —
+    /// `nil` until at least one tier is unlocked anywhere. Shown as a cosmetic title next to the
+    /// username on the profile card, hideable via `User.showProfileTitle`.
+    let topTier: AchievementCategory.Tier?
+    let streak: ActivityStreak?
+    let flags: [AchievementFlag]?
 }

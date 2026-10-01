@@ -163,23 +163,34 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        // The server puts a `url` in every push; completion/cancel pushes carry the request id in
-        // it (`?request=<id>`). Anything without one keeps the old behavior: the Notifications tab.
-        let url = response.notification.request.content.userInfo["url"] as? String
-        if Self.isAdminRequestPushURL(url), let requestId = Self.requestId(fromPushURL: url) {
-            let appURL = "ebookrequest://admin-request/\(requestId)"
-            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
-            NotificationCenter.default.post(name: .openAppURL, object: appURL)
-        } else if let requestId = Self.requestId(fromPushURL: url) {
-            let appURL = "ebookrequest://request/\(requestId)"
-            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
-            NotificationCenter.default.post(name: .openAppURL, object: appURL)
-        } else if Self.isAchievementPushURL(url) {
-            let appURL = "ebookrequest://achievements"
-            UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
-            NotificationCenter.default.post(name: .openAppURL, object: appURL)
-        } else {
-            NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
+        // `nonisolated` (see the doc comment above) means this body has no MainActor guarantee —
+        // confirmed the hard way by a crash report: tapping a completion push to cold-launch the
+        // app aborted inside UIKit's own `_updateStateRestorationArchiveForBackgroundEvent...`,
+        // called right after this delegate method returns, with `NSAssertionHandler` raising
+        // because that UIKit-internal state-restoration bookkeeping needs to run on the main
+        // thread and wasn't guaranteed to be. Hopping onto `MainActor` explicitly before doing
+        // anything (including the `NotificationCenter.post`/`UserDefaults` calls below) fixes the
+        // thread this method's *completion* is observed on, which is what UIKit was asserting
+        // about — not something visible in our own stack frames, only in UIKit's.
+        await MainActor.run {
+            // The server puts a `url` in every push; completion/cancel pushes carry the request id in
+            // it (`?request=<id>`). Anything without one keeps the old behavior: the Notifications tab.
+            let url = response.notification.request.content.userInfo["url"] as? String
+            if Self.isAdminRequestPushURL(url), let requestId = Self.requestId(fromPushURL: url) {
+                let appURL = "ebookrequest://admin-request/\(requestId)"
+                UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+                NotificationCenter.default.post(name: .openAppURL, object: appURL)
+            } else if let requestId = Self.requestId(fromPushURL: url) {
+                let appURL = "ebookrequest://request/\(requestId)"
+                UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+                NotificationCenter.default.post(name: .openAppURL, object: appURL)
+            } else if Self.isAchievementPushURL(url) {
+                let appURL = "ebookrequest://achievements"
+                UserDefaults.standard.set(appURL, forKey: Self.pendingPushURLDefaultsKey)
+                NotificationCenter.default.post(name: .openAppURL, object: appURL)
+            } else {
+                NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
+            }
         }
     }
 

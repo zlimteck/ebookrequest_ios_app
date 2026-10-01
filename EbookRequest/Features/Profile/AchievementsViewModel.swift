@@ -6,6 +6,9 @@ import Observation
 final class AchievementsViewModel {
     var categories: [AchievementCategory] = []
     var summary: AchievementsSummary?
+    var topTier: AchievementCategory.Tier?
+    var streak: ActivityStreak?
+    var flags: [AchievementFlag] = []
     var isLoading = false
     var errorMessage: String?
 
@@ -19,7 +22,7 @@ final class AchievementsViewModel {
     /// boolean ones, each group in a fixed, hand-picked order — account/security first among the
     /// booleans, the "fun" ones (night owl, easter egg) last since they're the least consequential.
     private static let categoryOrder = [
-        "requests", "reading", "calibreSync", "hardcoverSync", "aiBestseller", "chatbot", "tenure",
+        "requests", "reading", "calibreSync", "hardcoverSync", "aiBestseller", "chatbot", "streak", "tenure",
         "emailVerified", "twoFactor", "kindle", "connectors", "readingShare", "iosConnected", "iosAlpha",
         "nightOwl", "easterEgg", "found404", "activityVisited",
     ]
@@ -32,6 +35,9 @@ final class AchievementsViewModel {
             let response = try await service.achievements()
             categories = Self.sorted(response.categories)
             summary = response.summary
+            topTier = response.topTier
+            streak = response.streak
+            flags = response.flags ?? []
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

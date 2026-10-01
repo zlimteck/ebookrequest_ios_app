@@ -43,7 +43,7 @@ struct ProfileView: View {
                     }
 
                     if let user = session.currentUser {
-                        accountCard(user)
+                        accountCard(user, topTier: viewModel?.topTier)
 
                         if let viewModel, !viewModel.currentlyReadingEntries.isEmpty {
                             currentlyReadingSection(viewModel.currentlyReadingEntries)
@@ -404,17 +404,26 @@ struct ProfileView: View {
 
     // MARK: Account
 
-    private func accountCard(_ user: User) -> some View {
+    private func accountCard(_ user: User, topTier: AchievementCategory.Tier?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
                 avatar(for: user)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(user.username)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
+                    HStack(spacing: 8) {
+                        Text(user.username)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        if user.showProfileTitle ?? true, let topTier {
+                            Label(AchievementDisplay.label(for: topTier), systemImage: "trophy.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AchievementDisplay.color(for: topTier))
+                                .lineLimit(1)
+                        }
+                    }
                     roleBadge(for: user)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity)
             }
 
             Divider().overlay(AppTheme.cardBorder)

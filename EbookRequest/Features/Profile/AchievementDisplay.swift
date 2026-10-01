@@ -57,6 +57,7 @@ enum AchievementDisplay {
         case "found404": return "questionmark.folder.fill"
         case "readingShare": return "person.2.fill"
         case "activityVisited": return "chart.bar.fill"
+        case "streak": return "flame.fill"
         default: return "trophy.fill"
         }
     }

@@ -68,6 +68,8 @@ final class SettingsViewModel {
     let client: APIClient
 
     var isEmailVerified = false
+    var showProfileTitle = true
+    var isUpdatingProfileTitle = false
 
     init(client: APIClient, user: User) {
         self.client = client
@@ -82,6 +84,25 @@ final class SettingsViewModel {
         kindleEmail = user.kindleEmail ?? ""
         notificationPreferences = user.notificationPreferences ?? NotificationPreferences()
         isEmailVerified = user.emailVerified ?? false
+        showProfileTitle = user.showProfileTitle ?? true
+    }
+
+    /// Immediate-apply toggle (like `setReadingShareEnabled`), not bundled into `saveProfile()` —
+    /// a cosmetic display preference, no reason to make it wait on the "Enregistrer" button.
+    @discardableResult
+    func setShowProfileTitle(_ value: Bool) async -> User? {
+        isUpdatingProfileTitle = true
+        defer { isUpdatingProfileTitle = false }
+        do {
+            let user = try await userService.updateProfile(showProfileTitle: value)
+            apply(user)
+            return user
+        } catch let error as APIError {
+            profileErrorMessage = error.errorDescription
+        } catch {
+            profileErrorMessage = error.localizedDescription
+        }
+        return nil
     }
 
     var canEnableKindle: Bool { isEmailVerified }

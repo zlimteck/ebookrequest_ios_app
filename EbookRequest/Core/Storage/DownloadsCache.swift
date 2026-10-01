@@ -22,16 +22,53 @@ enum DownloadsCache {
         let thumbnail: String
     }
 
-    static var directory: URL {
-        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Downloads", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
-    }
+    /// `.applicationSupportDirectory`, not `.cachesDirectory` — downloaded books used to live in
+    /// Caches, which iOS is explicitly allowed to purge whenever it wants (low disk space, and in
+    /// practice users reported losing every in-progress book across an app update or even just a
+    /// reboot). Application Support has none of that: it only goes away if the app itself is
+    /// deleted, which is exactly "persisted until I remove it myself" semantics a downloaded book
+    /// needs. Excluded from iCloud/iTunes backup (`isExcludedFromBackupKey`) since these are
+    /// redownloadable from the server, not user data worth backing up.
+    static var directory: URL { directoryAndMetadataURL.directory }
 
-    private static var metadataFileURL: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("DownloadsMetadata.json")
+    private static var metadataFileURL: URL { directoryAndMetadataURL.metadataURL }
+
+    /// Computed once per process (`static let`, lazy by construction): creates the new directory,
+    /// marks it excluded from backup, and migrates anything still sitting in the old Caches
+    /// location (files + metadata) from before this change — best-effort, a book that fails to
+    /// move just gets quietly left behind instead of blocking the app.
+    private static let directoryAndMetadataURL: (directory: URL, metadataURL: URL) = {
+        let supportBase = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let directory = supportBase.appendingPathComponent("Downloads", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var mutableDirectory = directory
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try? mutableDirectory.setResourceValues(resourceValues)
+
+        let metadataURL = supportBase.appendingPathComponent("DownloadsMetadata.json")
+        migrateLegacyCacheIfNeeded(newDirectory: directory, newMetadataURL: metadataURL)
+        return (directory, metadataURL)
+    }()
+
+    private static func migrateLegacyCacheIfNeeded(newDirectory: URL, newMetadataURL: URL) {
+        let cachesBase = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let legacyDirectory = cachesBase.appendingPathComponent("Downloads", isDirectory: true)
+        let legacyMetadataURL = cachesBase.appendingPathComponent("DownloadsMetadata.json")
+
+        if let legacyFiles = try? FileManager.default.contentsOfDirectory(at: legacyDirectory, includingPropertiesForKeys: nil) {
+            for fileURL in legacyFiles {
+                let destination = newDirectory.appendingPathComponent(fileURL.lastPathComponent)
+                guard !FileManager.default.fileExists(atPath: destination.path) else { continue }
+                try? FileManager.default.moveItem(at: fileURL, to: destination)
+            }
+            try? FileManager.default.removeItem(at: legacyDirectory)
+        }
+
+        if !FileManager.default.fileExists(atPath: newMetadataURL.path),
+           FileManager.default.fileExists(atPath: legacyMetadataURL.path) {
+            try? FileManager.default.moveItem(at: legacyMetadataURL, to: newMetadataURL)
+        }
     }
 
     static func listFiles() -> [File] {

@@ -178,6 +178,9 @@
     "Autre adresse" : {
 
     },
+    "Autres succès" : {
+
+    },
     "Bibliothèque (CSV)" : {
 
     },
@@ -358,6 +361,9 @@
     "Fenêtre glissante de %@ jours" : {
 
     },
+    "Flags" : {
+
+    },
     "Flux RSS" : {
 
     },
@@ -404,6 +410,9 @@
 
     },
     "Laisse vide pour utiliser ton étagère par défaut." : {
+
+    },
+    "Le palier de succès le plus prestigieux débloqué, affiché à côté de votre pseudo." : {
 
     },
     "Les autres appareils connectés à votre compte devront se reconnecter. La session actuelle n'est pas affectée." : {
@@ -551,6 +560,9 @@
     "Recommandations IA" : {
 
     },
+    "Record : %@j" : {
+
+    },
     "Régénérer révoque l'ancien lien : quiconque le détient perd l'accès immédiatement." : {
 
     },
@@ -661,6 +673,9 @@
 
     },
     "Texte" : {
+
+    },
+    "Titre actuel : %@" : {
 
     },
     "Top utilisateurs" : {

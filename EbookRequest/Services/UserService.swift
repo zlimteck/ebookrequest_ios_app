@@ -31,6 +31,7 @@ struct UserService {
         var email: String?
         var kindleEmail: String?
         var notificationPreferences: NotificationPreferencesUpdate?
+        var showProfileTitle: Bool?
     }
 
     private struct UpdateAvatarPayload: Encodable {
@@ -117,9 +118,10 @@ struct UserService {
     func updateProfile(
         email: String? = nil,
         kindleEmail: String? = nil,
-        notificationPreferences: NotificationPreferencesUpdate? = nil
+        notificationPreferences: NotificationPreferencesUpdate? = nil,
+        showProfileTitle: Bool? = nil
     ) async throws -> User {
-        let payload = UpdateProfilePayload(email: email, kindleEmail: kindleEmail, notificationPreferences: notificationPreferences)
+        let payload = UpdateProfilePayload(email: email, kindleEmail: kindleEmail, notificationPreferences: notificationPreferences, showProfileTitle: showProfileTitle)
         let endpoint = try APIEndpoint.json("/api/users/profile", method: .put, body: payload, encoder: await client.jsonEncoder)
         let response: MeResponse = try await client.send(endpoint)
         return response.user
