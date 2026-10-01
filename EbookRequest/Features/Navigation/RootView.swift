@@ -77,20 +77,31 @@ struct RootView: View {
         }
     }
 
-    /// Shown once per version, only after an actual *update* — never on a brand first install
+    /// Shown once per *build*, only after an actual update — never on a brand first install
     /// (nothing to compare against yet, so there's nothing "new" to announce) and never twice
-    /// for the same version (each dismissal — including a swipe-down — persists the version via
+    /// for the same build (each dismissal — including a swipe-down — persists the key via
     /// `.sheet(item:)`'s binding going back to `nil`, see below).
+    ///
+    /// Keyed on version **and** `CFBundleVersion` (build number), not version alone — a TestFlight
+    /// build can ship real fixes/features without a marketing version bump (v0.1.17 (1)→(2)→(3),
+    /// same `AppChangelogEntry` gaining bullets across builds as each one shipped), and comparing
+    /// only the version string meant anyone already on (1) who'd seen the sheet would never see it
+    /// again for (2)/(3), even once the entry's content caught up to describe what actually changed.
+    /// The entry lookup still only matches on the bare marketing version — `AppChangelogEntry` has
+    /// no per-build granularity, by design (one list of bullets per version, not duplicated per build).
     private func checkForWhatsNew() {
         let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        guard !currentVersion.isEmpty, currentVersion != lastSeenChangelogVersion else { return }
+        let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        guard !currentVersion.isEmpty else { return }
+        let currentKey = "\(currentVersion)+\(currentBuild)"
+        guard currentKey != lastSeenChangelogVersion else { return }
 
-        // Only pop the sheet when there was a previously-seen version at all (a real update) —
+        // Only pop the sheet when there was a previously-seen build at all (a real update) —
         // a brand first install has nothing to compare against, so nothing counts as "new".
         if !lastSeenChangelogVersion.isEmpty {
             whatsNewEntry = AppChangelogEntry.all.first { $0.version == currentVersion } ?? AppChangelogEntry.all.first
         }
-        lastSeenChangelogVersion = currentVersion
+        lastSeenChangelogVersion = currentKey
     }
 
     /// Widget taps and pushes naming a request: `ebookrequest://request/<id>` opens its detail. The short delay
