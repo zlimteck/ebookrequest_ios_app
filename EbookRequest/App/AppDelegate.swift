@@ -159,20 +159,25 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     /// Tapping a push (or a local `BackgroundRefreshService` fallback notification) routes to
     /// the same place as the "Notifications" home screen quick action.
+    ///
+    /// Deliberately the **completion-handler** overload, not `async` — tried `async` first
+    /// (wrapping the whole body in `await MainActor.run { ... }`) after a production crash
+    /// (TestFlight, v0.1.16: `EXC_CRASH`/`SIGABRT` inside UIKit's own
+    /// `_updateStateRestorationArchiveForBackgroundEvent...` right after this method returned,
+    /// from tapping a push to cold-launch the app), but the **same crash recurred in v0.1.17**
+    /// with that fix shipped. Root cause wasn't where our own body ran: it's the thread Swift's
+    /// auto-generated async-to-Objective-C completion thunk uses to signal UIKit that this
+    /// delegate call finished, which `await MainActor.run` inside the body has no control over —
+    /// that signal can still cross back on a non-main thread during a cold/background launch,
+    /// which is exactly what UIKit's internal state-restoration bookkeeping asserts about. The
+    /// completion-handler shape predates Swift Concurrency entirely and has no such bridge —
+    /// UIKit calls it directly, so there's nothing to race.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        // `nonisolated` (see the doc comment above) means this body has no MainActor guarantee —
-        // confirmed the hard way by a crash report: tapping a completion push to cold-launch the
-        // app aborted inside UIKit's own `_updateStateRestorationArchiveForBackgroundEvent...`,
-        // called right after this delegate method returns, with `NSAssertionHandler` raising
-        // because that UIKit-internal state-restoration bookkeeping needs to run on the main
-        // thread and wasn't guaranteed to be. Hopping onto `MainActor` explicitly before doing
-        // anything (including the `NotificationCenter.post`/`UserDefaults` calls below) fixes the
-        // thread this method's *completion* is observed on, which is what UIKit was asserting
-        // about — not something visible in our own stack frames, only in UIKit's.
-        await MainActor.run {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        Task { @MainActor in
             // The server puts a `url` in every push; completion/cancel pushes carry the request id in
             // it (`?request=<id>`). Anything without one keeps the old behavior: the Notifications tab.
             let url = response.notification.request.content.userInfo["url"] as? String
@@ -191,6 +196,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             } else {
                 NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
             }
+            completionHandler()
         }
     }
 
