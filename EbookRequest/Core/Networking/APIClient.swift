@@ -177,6 +177,9 @@ actor APIClient {
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         request.httpBody = endpoint.body
+        if let timeout = endpoint.timeout {
+            request.timeoutInterval = timeout
+        }
         return request
     }
 }

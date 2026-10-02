@@ -35,6 +35,8 @@ final class FileManagerViewModel {
     var errorMessage: String?
     var actioningPath: String?
     var isUploading = false
+    /// 0...1, only set while a file past the chunking threshold (80 MB) is going up in pieces.
+    var uploadProgress: Double?
     var searchText = ""
     // Restored on init, saved on every change — same reasoning as the request/library filters.
     var sortOption: FileSortOption = .dateDescending {
@@ -148,10 +150,19 @@ final class FileManagerViewModel {
 
     func upload(filename: String, mimeType: String, fileData: Data) async {
         isUploading = true
+        uploadProgress = nil
         errorMessage = nil
-        defer { isUploading = false }
+        defer {
+            isUploading = false
+            uploadProgress = nil
+        }
         do {
-            try await service.uploadManagedFile(filename: filename, mimeType: mimeType, fileData: fileData)
+            try await service.uploadManagedFile(
+                filename: filename, mimeType: mimeType, fileData: fileData,
+                onProgress: { [weak self] progress in
+                    Task { @MainActor in self?.uploadProgress = progress }
+                }
+            )
             await load()
         } catch let error as APIError {
             errorMessage = error.errorDescription

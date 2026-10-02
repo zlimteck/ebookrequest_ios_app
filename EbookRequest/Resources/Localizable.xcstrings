@@ -32,6 +32,9 @@
         }
       }
     },
+    "%@ %%" : {
+
+    },
     "%@ au total" : {
 
     },
@@ -332,6 +335,9 @@
 
     },
     "Entrez votre mot de passe pour confirmer." : {
+
+    },
+    "Envoi en cours (%@ %%)" : {
 
     },
     "Envoie automatiquement vos livres complétés vers votre instance Calibre-Web." : {

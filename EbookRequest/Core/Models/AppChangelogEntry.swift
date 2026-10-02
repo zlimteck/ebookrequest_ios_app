@@ -14,6 +14,19 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.18",
+            date: "2 octobre 2026",
+            highlights: [
+                "Bibliothèque : chaque livre affiche maintenant son état de synchronisation avec Hardcover et Calibre-Web (coche si tout est bon, point d'exclamation si une étagère n'a pas pu être assignée, croix en cas d'échec), avec le détail de l'erreur sur la fiche du livre",
+                "Admin : l'envoi d'un fichier de plus de 80 Mo se fait maintenant en plusieurs morceaux, pour passer derrière un proxy qui limite la taille des requêtes (Cloudflare...), avec le pourcentage d'envoi affiché et une reprise automatique d'un morceau en cas de coupure réseau",
+                "Correction : « Corriger les étagères » (Calibre-Web) pouvait afficher une erreur alors que l'envoi avait réussi, le délai d'attente de l'app étant plus court que le temps que prend le serveur à retrouver le livre",
+                "Bibliothèque : toucher le badge Calibre-Web d'un livre en échec ou partiel ouvre directement « Corriger les étagères », et le badge se met à jour une fois la correction faite",
+                "Lecteur : la progression et la position de lecture sont aussi enregistrées quand l'app passe en arrière-plan, plus seulement quand vous fermez le lecteur, pour ne rien perdre si iOS ferme l'app",
+                "Correction : « Corriger les étagères » n'ignore plus en silence l'échec de l'envoi vers les étagères d'autres comptes (admin)",
+                "Correction : Réglages > Calibre-Web > « Découvrir les étagères existantes » affichait « Impossible de lire la réponse du serveur » dès qu'une étagère existait, alors que le serveur répondait correctement. Même défaut corrigé dans « Corriger les étagères », qui pouvait afficher cette erreur après un envoi réussi",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.17",
             date: "1er octobre 2026",
             highlights: [

@@ -13,6 +13,36 @@ struct CalibreShelf: Decodable, Encodable, Equatable, Identifiable {
 struct CalibreDiscoveredShelf: Decodable, Identifiable {
     let id: String
     let name: String
+
+    private enum CodingKeys: String, CodingKey { case id, name }
+
+    /// Calibre-Web shelf ids are integers (both the "nextgen" JSON API and the scraped classic
+    /// pages end up as JSON numbers on our server), which a plain `String` decode rejects — the
+    /// whole response then failed with "Impossible de lire la réponse du serveur" as soon as one
+    /// shelf existed, while the web client (JavaScript, no types) read the same payload fine.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeFlexibleString(forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Accepts a JSON string or integer for a field the app only ever treats as an opaque id.
+    func decodeFlexibleString(forKey key: Key) throws -> String {
+        if let string = try? decode(String.self, forKey: key) { return string }
+        if let integer = try? decode(Int.self, forKey: key) { return String(integer) }
+        throw DecodingError.typeMismatch(
+            String.self,
+            DecodingError.Context(codingPath: codingPath + [key], debugDescription: "Expected a string or an integer")
+        )
+    }
+
+    /// Optional variant: absent or `null` is `nil`, anything else must be a string or integer.
+    func decodeFlexibleStringIfPresent(forKey key: Key) throws -> String? {
+        guard contains(key), try !decodeNil(forKey: key) else { return nil }
+        return try decodeFlexibleString(forKey: key)
+    }
 }
 
 struct CalibreConfig: Decodable {
@@ -83,6 +113,19 @@ struct CalibreShelfPushResult: Decodable {
     let removed: [String]?
     let failed: [Failure]?
     let calibreBookId: String?
+
+    private enum CodingKeys: String, CodingKey { case succeeded, removed, failed, calibreBookId }
+
+    /// `calibreBookId` is a JSON number server-side (parsed with `parseInt`), not a string — a
+    /// plain `String?` decode threw on every successful push and surfaced as an unreadable
+    /// response even though the shelves had been updated.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        succeeded = try container.decodeIfPresent([String].self, forKey: .succeeded)
+        removed = try container.decodeIfPresent([String].self, forKey: .removed)
+        failed = try container.decodeIfPresent([Failure].self, forKey: .failed)
+        calibreBookId = try container.decodeFlexibleStringIfPresent(forKey: .calibreBookId)
+    }
 }
 
 /// `POST /api/requests/:id/extra-shelves` — admin-only, pushing a completed request to other

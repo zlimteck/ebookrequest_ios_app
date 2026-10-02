@@ -72,6 +72,11 @@ final class FixShelvesViewModel {
         extraShelfSelections[userId] = set
     }
 
+    /// Keeps an earlier failure (own shelves) visible instead of overwriting it with a later one.
+    private func appendError(_ message: String) {
+        errorMessage = errorMessage.map { "\($0)\n\(message)" } ?? message
+    }
+
     @discardableResult
     func save() async -> Bool {
         isSaving = true
@@ -100,10 +105,20 @@ final class FixShelvesViewModel {
                     let shelves = extraShelfSelections[user.id] ?? []
                     return shelves.isEmpty ? nil : ExtraShelfTarget(userId: user.id, shelves: Array(shelves))
                 }
-                if !targets.isEmpty, let extraResults = try? await requestsService.pushExtraShelves(id: requestId, targets: targets) {
-                    let failedUsers = extraResults.filter { $0.status != "success" }
-                    if !failedUsers.isEmpty {
-                        errorMessage = "Étagères additionnelles, problème pour : \(failedUsers.map(\.username).joined(separator: ", "))"
+                if !targets.isEmpty {
+                    // Was `try?` — a failed call (network, timeout, 5xx) vanished without a trace and
+                    // the sheet then reported a clean save even though nothing reached the other
+                    // accounts' shelves. Now surfaced like any per-user failure below.
+                    do {
+                        let extraResults = try await requestsService.pushExtraShelves(id: requestId, targets: targets)
+                        let failedUsers = extraResults.filter { $0.status != "success" }
+                        if !failedUsers.isEmpty {
+                            appendError("Étagères additionnelles, problème pour : \(failedUsers.map(\.username).joined(separator: ", "))")
+                        }
+                    } catch let error as APIError {
+                        appendError("Étagères additionnelles : \(error.errorDescription ?? "échec de l'envoi")")
+                    } catch {
+                        appendError("Étagères additionnelles : \(error.localizedDescription)")
                     }
                 }
             }

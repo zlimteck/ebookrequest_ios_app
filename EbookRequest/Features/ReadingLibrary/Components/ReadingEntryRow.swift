@@ -33,6 +33,8 @@ struct ReadingEntryRow: View {
 
             Spacer()
 
+            ReadingSyncBadges(entry: entry)
+
             if entry.source == .request {
                 Image(systemName: "link")
                     .font(.caption)

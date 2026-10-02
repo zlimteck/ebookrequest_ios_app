@@ -132,6 +132,16 @@ final class ReadingLibraryDetailViewModel {
         }
     }
 
+    /// Re-reads the two sync outcomes (Calibre-Web push on the linked request, Hardcover on the
+    /// entry) from `GET /api/reading` — the only place `calibrePush` is populated — and leaves
+    /// everything else (notes being typed, slider position...) untouched. Best-effort: a failed
+    /// refresh just keeps what's on screen.
+    func refreshSyncState() async {
+        guard let entries = try? await service.list(), let fresh = entries.first(where: { $0.id == entry.id }) else { return }
+        entry.linkedRequest = fresh.linkedRequest
+        entry.hardcoverSync = fresh.hardcoverSync
+    }
+
     func commitProgress() async {
         await apply { try await self.service.update(id: self.entry.id, readingProgress: self.readingProgress) }
     }

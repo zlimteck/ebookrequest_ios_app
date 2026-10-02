@@ -8,6 +8,14 @@ struct MultipartFormData {
 
     var contentType: String { "multipart/form-data; boundary=\(boundary)" }
 
+    /// A plain text part (e.g. the `uploadId`/`index` fields next to a chunk's binary part).
+    mutating func addField(name: String, value: String) {
+        data.append("--\(boundary)\r\n".data(using: .utf8)!)
+        data.append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".data(using: .utf8)!)
+        data.append(value.data(using: .utf8)!)
+        data.append("\r\n".data(using: .utf8)!)
+    }
+
     mutating func addFile(fieldName: String, filename: String, mimeType: String, fileData: Data) {
         data.append("--\(boundary)\r\n".data(using: .utf8)!)
         data.append("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ReadiumNavigator
 
 /// SwiftUI wrapper for a Readium navigator's `UIViewController` (EPUB, CBZ/CBR or PDF — all three
@@ -11,6 +12,19 @@ private struct BookNavigatorRepresentable: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController { viewController }
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// Owns a `UIBackgroundTaskIdentifier` so the expiration handler and the normal completion path
+/// share one idempotent `end()` — `@MainActor`, which also makes it `Sendable` for the handler.
+@MainActor
+private final class BackgroundTaskHandle {
+    var identifier = UIBackgroundTaskIdentifier.invalid
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
+    }
 }
 
 /// Full-screen reader for a book file already downloaded locally (see `BookDownloadViewModel`) —
@@ -32,6 +46,7 @@ struct BookReaderView: View {
     @State private var isPresentingTableOfContents = false
     @State private var isPresentingReadingSettings = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     init(
         fileURL: URL, title: String, bookId: String, remoteLocatorJSON: String? = nil,
@@ -41,6 +56,37 @@ struct BookReaderView: View {
         self.onProgressUpdate = onProgressUpdate
         self.onLocationUpdate = onLocationUpdate
         _viewModel = State(initialValue: BookReaderViewModel(fileURL: fileURL, bookId: bookId, remoteLocatorJSON: remoteLocatorJSON))
+    }
+
+    /// Reports the last-known progress and position through the callers' commit closures. Safe to
+    /// call more than once (background, then close): the `PUT`s just repeat the same values.
+    private func flushProgress() {
+        if let percent = viewModel.currentProgressPercent {
+            onProgressUpdate?(percent)
+        }
+        if let locatorJSON = viewModel.currentLocatorJSON {
+            onLocationUpdate?(locatorJSON)
+        }
+    }
+
+    /// The commit closures start their own fire-and-forget `Task`s that this view can't await,
+    /// and a backgrounded app is suspended within moments — so hold a background-task assertion
+    /// for a short grace period (a `PUT` is a fraction of a second) before letting it go.
+    private func flushProgressInBackground() {
+        // A reference-type handle, not a captured `var`: the expiration handler is a `@Sendable`
+        // closure, and mutating a local after it captured it ("mutated after capture by sendable
+        // closure") is exactly what that rule rejects. The handle is also what makes ending the
+        // task safe to call twice (iOS expiring it early, then our own timer below).
+        let task = BackgroundTaskHandle()
+        task.identifier = UIApplication.shared.beginBackgroundTask(withName: "reader-progress-sync") {
+            task.end()
+        }
+        flushProgress()
+        guard task.identifier != .invalid else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            task.end()
+        }
     }
 
     var body: some View {
@@ -119,13 +165,13 @@ struct BookReaderView: View {
             .task {
                 await viewModel.load()
             }
-            .onDisappear {
-                if let percent = viewModel.currentProgressPercent {
-                    onProgressUpdate?(percent)
-                }
-                if let locatorJSON = viewModel.currentLocatorJSON {
-                    onLocationUpdate?(locatorJSON)
-                }
+            .onDisappear { flushProgress() }
+            // Closing the reader isn't the only way a reading session ends: iOS can suspend and then
+            // kill a backgrounded app without this view ever disappearing, which used to lose the
+            // whole session's progress and position (and with them the cross-device resume).
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .background else { return }
+                flushProgressInBackground()
             }
             .sheet(isPresented: $isPresentingTableOfContents) {
                 ReaderTableOfContentsSheet(viewModel: viewModel) {

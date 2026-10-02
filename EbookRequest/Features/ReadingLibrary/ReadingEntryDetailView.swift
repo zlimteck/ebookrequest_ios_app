@@ -100,7 +100,11 @@ struct ReadingEntryDetailView: View {
                 }
             }
         }
-        .sheet(isPresented: $isPresentingFixShelves) {
+        .sheet(isPresented: $isPresentingFixShelves, onDismiss: {
+            // The sheet may have just changed the push outcome — re-read it so the badge above
+            // reflects the fix instead of keeping the stale failure on screen.
+            Task { await viewModel.refreshSyncState() }
+        }) {
             if let linkedRequestId = entry.linkedRequest?.id {
                 NavigationStack {
                     FixShelvesView(requestId: linkedRequestId, isAdmin: session.currentUser?.isAdmin ?? false, client: session.apiClient)
@@ -134,6 +138,10 @@ struct ReadingEntryDetailView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(entry.title).font(.title3.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
                 Text(entry.author).foregroundStyle(AppTheme.textSecondary)
+                ReadingSyncBadges(
+                    entry: entry, showsDetails: true,
+                    onFixCalibre: entry.linkedRequest == nil ? nil : { isPresentingFixShelves = true }
+                )
             }
         }
     }

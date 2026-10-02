@@ -66,8 +66,12 @@ struct CalibreService {
     /// this for the request owner's account, not just their own.
     func pushShelves(id: String, shelves: [String]) async throws -> CalibreShelfPushResult {
         struct Payload: Encodable { let shelves: [String] }
+        // 180 s like the web: the server now waits (patiently) for Calibre to ingest the book
+        // before resolving its id, which can take about a minute — past URLSession's 60 s
+        // default the app would show an error while the push actually succeeded.
         let endpoint = try APIEndpoint.json(
-            "/api/users/calibre/requests/\(id)/shelves", method: .post, body: Payload(shelves: shelves), encoder: await client.jsonEncoder
+            "/api/users/calibre/requests/\(id)/shelves", method: .post, body: Payload(shelves: shelves),
+            encoder: await client.jsonEncoder, timeout: 180
         )
         return try await client.send(endpoint)
     }

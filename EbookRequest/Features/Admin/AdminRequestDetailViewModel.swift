@@ -13,6 +13,9 @@ final class AdminRequestDetailViewModel {
     var isSavingComment = false
     var isSavingLink = false
     var isUploadingFile = false
+    /// 0...1, only set while a file past the chunking threshold (80 MB) is going up in pieces —
+    /// `nil` for a normal single-request upload, which has no meaningful progress to show.
+    var uploadProgress: Double?
     var isSelectingExistingFile = false
     var errorMessage: String?
 
@@ -113,9 +116,18 @@ final class AdminRequestDetailViewModel {
 
     func uploadFile(filename: String, mimeType: String, data: Data) async {
         isUploadingFile = true
-        defer { isUploadingFile = false }
+        uploadProgress = nil
+        defer {
+            isUploadingFile = false
+            uploadProgress = nil
+        }
         await apply {
-            try await self.service.uploadDownloadFile(id: self.request.id, filename: filename, mimeType: mimeType, fileData: data)
+            try await self.service.uploadDownloadFile(
+                id: self.request.id, filename: filename, mimeType: mimeType, fileData: data,
+                onProgress: { [weak self] progress in
+                    Task { @MainActor in self?.uploadProgress = progress }
+                }
+            )
         }
     }
 

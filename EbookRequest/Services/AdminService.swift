@@ -2,6 +2,9 @@ import Foundation
 
 struct AdminService {
     let client: APIClient
+    /// Base wait before re-sending a chunk that failed transiently (attempt n waits n x this).
+    /// Injectable only so tests don't sit through real seconds.
+    var chunkRetryDelay: TimeInterval = 2
 
     private struct StatsResponse: Decodable { let success: Bool; let data: AdminStats }
     private struct HealthResponse: Decodable { let success: Bool; let services: ServicesHealth }
@@ -23,6 +26,19 @@ struct AdminService {
         let linkedRequests: [LinkedRequestSummary]?
         let unlinkedRequests: Int?
     }
+    private struct ChunkInitPayload: Encodable { let filename: String }
+    private struct ChunkInitResponse: Decodable { let uploadId: String }
+    private struct ChunkFinalizePayload: Encodable { let uploadId: String; let totalChunks: Int; let filename: String }
+    private struct ChunkFinalizeResponse: Decodable { let success: Bool; let filename: String; let filePath: String }
+    private struct ChunkAbortPayload: Encodable { let uploadId: String }
+    private struct ChunkAckResponse: Decodable { let success: Bool }
+
+    /// Same numbers as the web (`frontend/src/utils/chunkedUpload.js`): chunk only past 80 MB, to
+    /// stay under a 100 MB per-request payload cap a proxy in front of the instance may enforce
+    /// (Cloudflare's free plan, not configurable) — 20 MB chunks, well under the server's own 25 MB
+    /// per-chunk limit.
+    static let chunkThreshold = 80 * 1024 * 1024
+    private static let chunkSize = 20 * 1024 * 1024
 
     func stats() async throws -> AdminStats {
         let response: StatsResponse = try await client.send(APIEndpoint(path: "/api/admin/stats"))
@@ -112,10 +128,100 @@ struct AdminService {
         return .deleted(unlinkedRequests: response.unlinkedRequests ?? 0)
     }
 
+    /// Uploads a large file in pieces (`/api/admin/chunked-upload/*`) and returns the server-side
+    /// `filePath` (`books/<name>`) of the reassembled file, already sitting in `uploads/books` —
+    /// usable straight away as an "existing file" (see `selectExistingFile`), or just listed by the
+    /// file manager. Best-effort `abort` on any failure so the server doesn't keep orphan chunks
+    /// (it also sweeps stale ones after 24 h on its own).
+    func uploadChunked(
+        filename: String, mimeType: String, fileData: Data,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ChunkedUploadResult {
+        let initEndpoint = try APIEndpoint.json(
+            "/api/admin/chunked-upload/init", method: .post, body: ChunkInitPayload(filename: filename),
+            encoder: await client.jsonEncoder
+        )
+        let initResponse: ChunkInitResponse = try await client.send(initEndpoint)
+        let uploadId = initResponse.uploadId
+        let totalChunks = (fileData.count + Self.chunkSize - 1) / Self.chunkSize
+
+        do {
+            for index in 0..<totalChunks {
+                try Task.checkCancellation()
+                let start = fileData.startIndex + index * Self.chunkSize
+                let end = min(start + Self.chunkSize, fileData.endIndex)
+                var form = MultipartFormData()
+                form.addField(name: "uploadId", value: uploadId)
+                form.addField(name: "index", value: String(index))
+                form.addFile(fieldName: "chunk", filename: filename, mimeType: mimeType, fileData: fileData.subdata(in: start..<end))
+                let chunkEndpoint = APIEndpoint(
+                    path: "/api/admin/chunked-upload/chunk", method: .post,
+                    body: form.finalize(), contentType: form.contentType
+                )
+                try await sendChunk(chunkEndpoint)
+                onProgress?(Double(index + 1) / Double(totalChunks))
+            }
+
+            let finalizeEndpoint = try APIEndpoint.json(
+                "/api/admin/chunked-upload/finalize", method: .post,
+                body: ChunkFinalizePayload(uploadId: uploadId, totalChunks: totalChunks, filename: filename),
+                encoder: await client.jsonEncoder
+            )
+            let finalizeResponse: ChunkFinalizeResponse = try await client.send(finalizeEndpoint)
+            return ChunkedUploadResult(filename: finalizeResponse.filename, filePath: finalizeResponse.filePath)
+        } catch {
+            if let abortEndpoint = try? APIEndpoint.json(
+                "/api/admin/chunked-upload/abort", method: .post, body: ChunkAbortPayload(uploadId: uploadId),
+                encoder: await client.jsonEncoder
+            ) {
+                let _: ChunkAckResponse? = try? await client.send(abortEndpoint)
+            }
+            throw error
+        }
+    }
+
+    /// A phone upload over cellular/Wi-Fi hand-offs loses a request now and then — one dropped
+    /// 20 MB chunk shouldn't throw away every chunk already sent. Re-sending is safe: the server
+    /// writes a chunk to a file named after its index, so a repeat just overwrites it. Only
+    /// transient failures are retried (network, 5xx, 408, 429); a 4xx (bad extension, unknown
+    /// upload id...) won't get better by waiting and fails immediately.
+    private func sendChunk(_ endpoint: APIEndpoint, maxAttempts: Int = 3) async throws {
+        var attempt = 1
+        while true {
+            do {
+                let _: ChunkAckResponse = try await client.send(endpoint)
+                return
+            } catch let error as APIError where attempt < maxAttempts && Self.isTransient(error) {
+                try await Task.sleep(for: .seconds(chunkRetryDelay * Double(attempt)))
+                attempt += 1
+            }
+        }
+    }
+
+    private static func isTransient(_ error: APIError) -> Bool {
+        switch error {
+        case .network: true
+        case .server(let status, _): status >= 500 || status == 408 || status == 429
+        default: false
+        }
+    }
+
+    struct ChunkedUploadResult: Sendable {
+        let filename: String
+        let filePath: String
+    }
+
     /// Generic upload straight into `uploads/books` — unlike `uploadDownloadFile`, not tied to
-    /// any request.
+    /// any request. Past `chunkThreshold` it goes through `uploadChunked` instead of one request.
     @discardableResult
-    func uploadManagedFile(filename: String, mimeType: String, fileData: Data) async throws -> AdminManagedFile {
+    func uploadManagedFile(
+        filename: String, mimeType: String, fileData: Data,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> AdminManagedFile {
+        if fileData.count > Self.chunkThreshold {
+            let result = try await uploadChunked(filename: filename, mimeType: mimeType, fileData: fileData, onProgress: onProgress)
+            return AdminManagedFile(name: result.filename, filePath: result.filePath, size: fileData.count, modifiedAt: Date(), linkedRequests: [])
+        }
         var form = MultipartFormData()
         form.addFile(fieldName: "file", filename: filename, mimeType: mimeType, fileData: fileData)
         let endpoint = APIEndpoint(
@@ -135,8 +241,17 @@ struct AdminService {
         return try await client.send(endpoint)
     }
 
+    /// Past `chunkThreshold` the file goes up through `uploadChunked` first, then is attached to
+    /// the request as an "existing file" — same two-step flow as the web's `handleSaveDownloadLink`.
     @discardableResult
-    func uploadDownloadFile(id: String, filename: String, mimeType: String, fileData: Data) async throws -> BookRequest {
+    func uploadDownloadFile(
+        id: String, filename: String, mimeType: String, fileData: Data,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> BookRequest {
+        if fileData.count > Self.chunkThreshold {
+            let result = try await uploadChunked(filename: filename, mimeType: mimeType, fileData: fileData, onProgress: onProgress)
+            return try await selectExistingFile(id: id, filePath: result.filePath)
+        }
         var form = MultipartFormData()
         form.addFile(fieldName: "file", filename: filename, mimeType: mimeType, fileData: fileData)
         let endpoint = APIEndpoint(

@@ -130,7 +130,11 @@ struct AdminRequestDetailView: View {
                             isPresentingFileImporter = true
                         } label: {
                             if viewModel.isUploadingFile {
-                                ProgressView().tint(.white)
+                                if let progress = viewModel.uploadProgress {
+                                    Text("Envoi en cours (\(Int(progress * 100)) %)")
+                                } else {
+                                    ProgressView().tint(.white)
+                                }
                             } else {
                                 Text("Téléverser un fichier")
                             }

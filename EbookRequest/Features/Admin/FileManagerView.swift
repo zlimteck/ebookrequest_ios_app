@@ -39,7 +39,13 @@ struct FileManagerView: View {
                     isPresentingFileImporter = true
                 } label: {
                     if viewModel?.isUploading == true {
-                        ProgressView()
+                        if let progress = viewModel?.uploadProgress {
+                            Text("\(Int(progress * 100)) %")
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
+                        } else {
+                            ProgressView()
+                        }
                     } else {
                         Label("Envoyer un fichier", systemImage: "plus")
                             .labelStyle(.iconOnly)

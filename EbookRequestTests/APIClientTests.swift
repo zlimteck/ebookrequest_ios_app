@@ -48,6 +48,24 @@ struct APIClientTests {
         #expect(capturedAuthHeader == "Bearer secret-token")
     }
 
+    @Test func perEndpointTimeoutOverridesTheSessionDefault() async throws {
+        struct Ack: Decodable { let success: Bool }
+        var capturedTimeouts: [TimeInterval] = []
+        MockURLProtocol.handler = { request in
+            capturedTimeouts.append(request.timeoutInterval)
+            return (200, #"{"success": true}"#.data(using: .utf8)!)
+        }
+
+        let client = makeClient()
+        await client.configure(baseURL: URL(string: "https://example.test")!, accessToken: "t")
+        let _: Ack = try await client.send(APIEndpoint(path: "/api/slow", method: .post, timeout: 180))
+        let _: Ack = try await client.send(APIEndpoint(path: "/api/fast"))
+
+        #expect(capturedTimeouts.first == 180)
+        // No override: URLSession's own default (60 s), untouched.
+        #expect(capturedTimeouts.last == 60)
+    }
+
     @Test func throwsNotConfiguredWithoutCredentials() async {
         let client = makeClient()
         await #expect(throws: APIError.notConfigured) {

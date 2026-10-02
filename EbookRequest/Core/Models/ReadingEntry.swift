@@ -30,16 +30,41 @@ struct LinkedRequest: Codable, Hashable, Sendable {
     let status: RequestStatus?
     let downloadLink: String?
     let filePath: String?
+    /// `BookRequest.calibrePush` — only populated on `GET /api/reading` (added server-side
+    /// 2026-10-02 for the per-book Calibre-Web sync badge); `nil` on `POST`/`PUT` responses.
+    var calibrePush: CalibrePush?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
-        case status, downloadLink, filePath
+        case status, downloadLink, filePath, calibrePush
     }
 
     /// Whether `GET /api/requests/download/:id` has something to serve for this request.
     var hasDownloadableContent: Bool {
         !(downloadLink?.isEmpty ?? true) || !(filePath?.isEmpty ?? true)
     }
+}
+
+/// Outcome of the last Calibre-Web push for a request (`BookRequest.calibrePush`). `status` is
+/// kept as a plain string, not an enum, so a value the server adds later can never fail the
+/// decoding of a whole library entry — see `SyncBadgeState` for the typed reading of it.
+struct CalibrePush: Codable, Hashable, Sendable {
+    let status: String?
+    let error: String?
+}
+
+/// Outcome of the last Hardcover sync for a library entry (`ReadingList.hardcoverSync`) — same
+/// plain-string `status` reasoning as `CalibrePush`.
+struct HardcoverSync: Codable, Hashable, Sendable {
+    let status: String?
+    let error: String?
+}
+
+/// What a per-book sync badge shows: nothing at all when no sync was ever attempted (`nil` at the
+/// call site), otherwise one of these. `partial` is Calibre-Web only (upload went through, but at
+/// least one shelf couldn't be assigned).
+enum SyncBadgeState: Sendable {
+    case success, partial, failed
 }
 
 struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
@@ -58,11 +83,31 @@ struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
     let notes: String
     let createdAt: Date
     let updatedAt: Date?
+    var hardcoverSync: HardcoverSync?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case title, author, thumbnail, googleBooksId, status, source, requestId
-        case readAt, rating, epubLocation, readingProgress, notes, createdAt, updatedAt
+        case readAt, rating, epubLocation, readingProgress, notes, createdAt, updatedAt, hardcoverSync
+    }
+
+    /// `nil` when no Calibre-Web push was ever attempted for the linked request (no badge shown).
+    var calibreSyncState: SyncBadgeState? {
+        switch linkedRequest?.calibrePush?.status {
+        case "success": .success
+        case "partial": .partial
+        case "failed": .failed
+        default: nil
+        }
+    }
+
+    /// `nil` when no Hardcover sync was ever attempted for this entry (no badge shown).
+    var hardcoverSyncState: SyncBadgeState? {
+        switch hardcoverSync?.status {
+        case "synced": .success
+        case "error": .failed
+        default: nil
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -81,6 +126,7 @@ struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+        hardcoverSync = try? container.decodeIfPresent(HardcoverSync.self, forKey: .hardcoverSync)
 
         if let plainId = try? container.decodeIfPresent(String.self, forKey: .requestId) {
             linkedRequest = LinkedRequest(id: plainId, status: nil, downloadLink: nil, filePath: nil)
@@ -110,6 +156,7 @@ struct ReadingEntry: Codable, Identifiable, Hashable, Sendable {
         try container.encode(notes, forKey: .notes)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(hardcoverSync, forKey: .hardcoverSync)
         try container.encodeIfPresent(linkedRequest, forKey: .requestId)
     }
 

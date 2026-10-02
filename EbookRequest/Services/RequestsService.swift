@@ -65,8 +65,10 @@ struct RequestsService {
     func pushExtraShelves(id: String, targets: [ExtraShelfTarget]) async throws -> [ExtraShelfPushResult] {
         struct Payload: Encodable { let targets: [ExtraShelfTarget] }
         struct Response: Decodable { let results: [ExtraShelfPushResult] }
+        // 180 s like the web, same reason as `CalibreService.pushShelves`.
         let endpoint = try APIEndpoint.json(
-            "/api/requests/\(id)/extra-shelves", method: .post, body: Payload(targets: targets), encoder: await client.jsonEncoder
+            "/api/requests/\(id)/extra-shelves", method: .post, body: Payload(targets: targets),
+            encoder: await client.jsonEncoder, timeout: 180
         )
         let response: Response = try await client.send(endpoint)
         return response.results

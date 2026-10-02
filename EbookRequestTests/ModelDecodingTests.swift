@@ -29,7 +29,7 @@ struct ModelDecodingTests {
         let user = User(
             id: "1", username: "alice", email: nil, role: .user, emailVerified: nil, kindleEmail: nil,
             avatar: "data:image/png;base64,\(pngBase64)", createdAt: nil, updatedAt: nil, twoFactor: nil,
-            notificationPreferences: nil
+            notificationPreferences: nil, showProfileTitle: nil
         )
         let data = try #require(user.avatarImageData)
         #expect(Data(base64Encoded: pngBase64) == data)
@@ -37,7 +37,7 @@ struct ModelDecodingTests {
         let noAvatar = User(
             id: "1", username: "alice", email: nil, role: .user, emailVerified: nil, kindleEmail: nil,
             avatar: nil, createdAt: nil, updatedAt: nil, twoFactor: nil,
-            notificationPreferences: nil
+            notificationPreferences: nil, showProfileTitle: nil
         )
         #expect(noAvatar.avatarImageData == nil)
     }
@@ -140,6 +140,80 @@ struct ModelDecodingTests {
         #expect(manual.linkedRequest == nil)
         #expect(manual.status == .read)
         #expect(manual.rating == 5)
+    }
+
+    @Test func decodesDiscoveredCalibreShelvesWithNumericIds() throws {
+        // The server returns Calibre's integer shelf ids as JSON numbers (nextgen API and classic
+        // scraping alike) — decoding them as strings used to fail the whole response.
+        let json = #"{"shelves":[{"id":3,"name":"À lire"},{"id":"7","name":"Favoris"}],"detectedFlavor":"classic"}"#
+        let response = try makeDecoder().decode(CalibreShelvesResponse.self, from: Data(json.utf8))
+        #expect(response.shelves.map(\.id) == ["3", "7"])
+        #expect(response.shelves.map(\.name) == ["À lire", "Favoris"])
+        #expect(response.detectedFlavor == "classic")
+
+        let empty = try makeDecoder().decode(CalibreShelvesResponse.self, from: Data(#"{"shelves":[],"detectedFlavor":"nextgen"}"#.utf8))
+        #expect(empty.shelves.isEmpty)
+    }
+
+    @Test func decodesCalibreShelfPushResultWithNumericBookId() throws {
+        let numeric = try makeDecoder().decode(
+            CalibreShelfPushResult.self,
+            from: Data(#"{"succeeded":["À lire"],"removed":[],"failed":[{"name":"Favoris","action":"add"}],"calibreBookId":42}"#.utf8)
+        )
+        #expect(numeric.calibreBookId == "42")
+        #expect(numeric.succeeded == ["À lire"])
+        #expect(numeric.failed?.first?.name == "Favoris")
+
+        // Absent and explicit null both mean "no id", not a decoding failure.
+        let absent = try makeDecoder().decode(CalibreShelfPushResult.self, from: Data(#"{"succeeded":[]}"#.utf8))
+        #expect(absent.calibreBookId == nil)
+        let null = try makeDecoder().decode(CalibreShelfPushResult.self, from: Data(#"{"calibreBookId":null}"#.utf8))
+        #expect(null.calibreBookId == nil)
+    }
+
+    @Test func decodesPerBookSyncBadgeStates() throws {
+        func entry(calibre: String, hardcover: String) -> Data {
+            """
+            {"_id":"e1","title":"Dune","author":"Frank Herbert","status":"unread","createdAt":"2024-06-01T10:00:00.000Z",
+             "hardcoverSync":\(hardcover),
+             "requestId":{"_id":"r1","status":"completed","filePath":"books/dune.epub","calibrePush":\(calibre)}}
+            """.data(using: .utf8)!
+        }
+
+        let partial = try makeDecoder().decode(
+            ReadingEntry.self,
+            from: entry(calibre: #"{"status":"partial","error":"étagère introuvable"}"#, hardcover: #"{"status":"synced","error":""}"#)
+        )
+        #expect(partial.calibreSyncState == .partial)
+        #expect(partial.linkedRequest?.calibrePush?.error == "étagère introuvable")
+        #expect(partial.hardcoverSyncState == .success)
+
+        let failed = try makeDecoder().decode(
+            ReadingEntry.self, from: entry(calibre: #"{"status":"failed","error":"timeout"}"#, hardcover: #"{"status":"error","error":"clé invalide"}"#)
+        )
+        #expect(failed.calibreSyncState == .failed)
+        #expect(failed.hardcoverSyncState == .failed)
+
+        // Never attempted (`status: null`) and a status value the app doesn't know yet: no badge,
+        // and crucially no decoding failure for the whole entry.
+        let neverSynced = try makeDecoder().decode(
+            ReadingEntry.self, from: entry(calibre: #"{"status":null,"error":null}"#, hardcover: #"{"status":null,"error":""}"#)
+        )
+        #expect(neverSynced.calibreSyncState == nil)
+        #expect(neverSynced.hardcoverSyncState == nil)
+
+        let futureValue = try makeDecoder().decode(
+            ReadingEntry.self, from: entry(calibre: #"{"status":"queued","error":null}"#, hardcover: #"{"status":"pending"}"#)
+        )
+        #expect(futureValue.calibreSyncState == nil)
+        #expect(futureValue.hardcoverSyncState == nil)
+
+        // OfflineCache round-trip keeps the badges (`encode(to:)` is hand-written).
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let reencoded = try makeDecoder().decode(ReadingEntry.self, from: encoder.encode(failed))
+        #expect(reencoded.calibreSyncState == .failed)
+        #expect(reencoded.hardcoverSyncState == .failed)
     }
 
     @Test func mergingLinkedRequestKeepsDownloadInfoAfterAnUpdateResponse() throws {
