@@ -67,7 +67,7 @@ L'app n'est pas publiée sur l'App Store public, le contenu qu'elle permet de co
 Elle est disponible via une source AltStore auto-hébergée :
 
 <a href="https://repository.ebookrequest.fr">
-  <img src="https://cdn.jsdelivr.net/gh/vapidinfinity/altstore-badges/english_badge.png" alt="Download on AltStore" width="180" height="50" />
+  <img src="assets/altstore-badge.png" alt="Download on AltStore" height="50" />
 </a>
 
 Ajoute `https://repository.ebookrequest.fr` comme source dans AltStore ou SideStore pour installer et mettre à jour l'app directement, sans passer par TestFlight.
