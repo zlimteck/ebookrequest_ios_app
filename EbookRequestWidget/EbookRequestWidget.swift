@@ -66,6 +66,12 @@ struct EbookRequestWidgetEntryView: View {
                 SmallWidgetView(entry: entry)
             case .systemLarge:
                 LargeWidgetView(entry: entry)
+            case .systemExtraLarge:
+                // iPad's extra-large family (landscape only) — existed since iPadOS 15, so no
+                // availability guard needed. Reuses the same content layout as the iOS 27 portrait
+                // version below: the "pick one section with more room" logic doesn't depend on
+                // orientation, just on having more space than Large.
+                ExtraLargePortraitWidgetView(entry: entry)
             default:
                 // `.systemExtraLargePortrait` (iOS 27+, a new "full page" Home Screen size) isn't
                 // a case this `switch` can pattern-match directly on a 26.0 deployment target —
@@ -266,9 +272,13 @@ private struct SectionLabel: View {
 private struct PendingCount: View {
     let entry: SnapshotEntry
     var compact = false
+    /// Centers the number over the (wider) label below it instead of left-aligning both —
+    /// left-aligned, the shorter digit sits flush against the text's left edge rather than over
+    /// its middle, which reads as misaligned in a narrow, horizontally-centered column.
+    var centered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 4 : 2) {
+        VStack(alignment: centered ? .center : .leading, spacing: compact ? 4 : 2) {
             Text("\(entry.snapshot.pendingRequestsCount)")
                 .font(.system(size: compact ? 30 : 36, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
@@ -283,18 +293,18 @@ private struct SmallWidgetView: View {
     let entry: SnapshotEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .center, spacing: 6) {
             Image(systemName: "list.bullet.rectangle.fill")
                 .font(.title3)
                 .foregroundStyle(entry.theme.brand)
-            Spacer(minLength: 4)
+            SectionLabel(text: "DEMANDES", theme: entry.theme)
             // `compact: true` — the full variant's "demandes en attente" doesn't fit this
             // family's width at `.caption2` and was clipping to "demandes en at…". The compact
             // one ("en attente") is exactly what the medium widget already uses for the same
             // reason, in its own narrower left column.
-            PendingCount(entry: entry, compact: true)
+            PendingCount(entry: entry, compact: true, centered: true)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding()
     }
 }
@@ -304,13 +314,14 @@ private struct MediumWidgetView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .center, spacing: 6) {
                 Image(systemName: "list.bullet.rectangle.fill")
                     .font(.title3)
                     .foregroundStyle(entry.theme.brand)
-                PendingCount(entry: entry, compact: true)
+                SectionLabel(text: "DEMANDES", theme: entry.theme)
+                PendingCount(entry: entry, compact: true, centered: true)
             }
-            .frame(width: 90, alignment: .leading)
+            .frame(width: 90, alignment: .center)
 
             Rectangle()
                 .fill(.white.opacity(0.15))
@@ -459,9 +470,42 @@ private struct LargeWidgetView: View {
 /// `LargeWidgetView` already avoid it: exactly one section at a time via `resolvedSection(for:)`,
 /// just with bigger prefixes since this size has more room than they do.
 private struct ExtraLargePortraitWidgetView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
 
+    /// `.systemExtraLarge` (iPad) is wide and short, the opposite aspect ratio of
+    /// `.systemExtraLargePortrait` (iPhone, tall and narrow) this view was first built for —
+    /// stacking the header/count card above the section (fine in portrait) left the section a
+    /// short, squashed strip on iPad. On iPad, put them side by side instead so the section gets
+    /// the full height of the widget.
+    private var isLandscape: Bool { family == .systemExtraLarge }
+
     var body: some View {
+        if isLandscape {
+            HStack(alignment: .top, spacing: 16) {
+                compactHeader
+                    .frame(width: 100, alignment: .leading)
+
+                Rectangle()
+                    .fill(.white.opacity(0.15))
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+
+                section
+            }
+            .padding()
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                section
+            }
+            .padding()
+        }
+    }
+
+    /// Full-width card header, used only on the iPhone portrait layout — matches the original
+    /// design. The iPad landscape layout uses `compactHeader` instead (see below).
+    private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "books.vertical.fill")
@@ -482,13 +526,40 @@ private struct ExtraLargePortraitWidgetView: View {
             }
             .padding(14)
             .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+        }
+    }
 
+    /// Narrow sidebar used on iPad (same proportions as `MediumWidgetView`'s own left column,
+    /// scaled up) — a boxed card with a fixed height left a lot of dead space below it on the
+    /// much taller iPad slot, so this just stacks icon/title/count directly, vertically centered.
+    private var compactHeader: some View {
+        VStack(alignment: .center, spacing: 10) {
+            Image(systemName: "books.vertical.fill")
+                .font(.title2)
+                .foregroundStyle(entry.theme.brand)
+            Text("EbookRequest")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            SectionLabel(text: "DEMANDES", theme: entry.theme)
+            PendingCount(entry: entry, compact: true, centered: true)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var section: some View {
+        Group {
             switch resolvedSection(for: entry) {
             case .completed(let books):
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel(text: "PRÊTS À LIRE", theme: entry.theme)
-                    ForEach(books.prefix(5)) { book in
-                        CompletedRow(book: book, theme: entry.theme, coverHeight: 56)
+                    sectionGrid {
+                        ForEach(books.prefix(isLandscape ? 8 : 5)) { book in
+                            CompletedRow(book: book, theme: entry.theme, coverHeight: 56)
+                        }
                     }
                 }
                 .padding(14)
@@ -497,8 +568,10 @@ private struct ExtraLargePortraitWidgetView: View {
             case .reading(let books):
                 VStack(alignment: .leading, spacing: 14) {
                     SectionLabel(text: "EN COURS DE LECTURE", theme: entry.theme)
-                    ForEach(books.prefix(4)) { book in
-                        ReadingRow(book: book, theme: entry.theme)
+                    sectionGrid {
+                        ForEach(books.prefix(isLandscape ? 6 : 4)) { book in
+                            ReadingRow(book: book, theme: entry.theme)
+                        }
                     }
                 }
                 .padding(14)
@@ -518,8 +591,10 @@ private struct ExtraLargePortraitWidgetView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionLabel(text: "EN ATTENTE", theme: entry.theme)
-                        ForEach(pending.prefix(6)) { request in
-                            PendingRow(request: request, theme: entry.theme)
+                        sectionGrid {
+                            ForEach(pending.prefix(isLandscape ? 10 : 6)) { request in
+                                PendingRow(request: request, theme: entry.theme)
+                            }
                         }
                     }
                     .padding(14)
@@ -538,15 +613,32 @@ private struct ExtraLargePortraitWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding()
+    }
+
+    /// iPad landscape has enough width for two columns of rows instead of one long single-file
+    /// list with gaps between short rows — iPhone portrait stays a plain single column.
+    @ViewBuilder
+    private func sectionGrid<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if isLandscape {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], alignment: .leading, spacing: 10) {
+                content()
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                content()
+            }
+        }
     }
 }
 
-/// Built once, not inline in `supportedFamilies(...)` — `.systemExtraLargePortrait` only exists
-/// from iOS 27, so including it has to go through its own availability check rather than a bare
-/// array literal (which would need the whole file's deployment target raised to 27 otherwise).
+/// Built once, not inline in `supportedFamilies(...)`. `.systemExtraLarge` (iPad, landscape only)
+/// has existed since iPadOS 15, so it's always included. `.systemExtraLargePortrait` (iPhone,
+/// iOS 27+) only exists from iOS 27, so including it has to go through its own availability check
+/// rather than a bare array literal (which would need the whole file's deployment target raised
+/// to 27 otherwise) — without this, iPad showed the XL slot greyed out since no XL family was
+/// ever declared for it.
 private var supportedWidgetFamilies: [WidgetFamily] {
-    var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
     if #available(iOS 27.0, *) {
         families.append(.systemExtraLargePortrait)
     }

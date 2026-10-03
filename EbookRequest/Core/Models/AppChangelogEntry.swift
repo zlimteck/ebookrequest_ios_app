@@ -31,6 +31,8 @@ extension AppChangelogEntry {
                 "Widget : les couvertures des livres s'affichent maintenant aussi sur les demandes en attente et les lectures en cours, plus seulement sur les livres prêts à lire",
                 "Bibliothèque : nouveau tri par ordre alphabétique (activé par défaut) ou par ajout récent, dans le même menu que le filtre par statut",
                 "Correction : toucher le petit widget (nombre de demandes en attente) ouvrait l'app sur le dernier écran affiché au lieu d'aller directement sur Demandes",
+                "Widget plein écran : disponible aussi sur iPad, pas seulement iPhone, avec une disposition adaptée au format plus large (build 2)",
+                "Widget plein écran et petit widget : le nombre de demandes en attente est maintenant centré, plus lisible (build 2)",
             ]
         ),
         AppChangelogEntry(
