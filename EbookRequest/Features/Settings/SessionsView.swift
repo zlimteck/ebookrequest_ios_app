@@ -82,6 +82,7 @@ struct SessionsView: View {
                                 } label: {
                                     Label("Déconnecter", systemImage: "xmark.circle")
                                 }
+                                .tint(AppTheme.statusRed)
                             }
                         }
                 }

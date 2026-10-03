@@ -27,6 +27,22 @@ final class ConnectorsViewModel {
     var isPingingAnnas = false
     var annasErrorMessage: String?
 
+    // LibGen (fallback when Anna's Archive is behind its anti-bot challenge)
+    var libgenEnabled = false
+    var libgenURL = ""
+    var libgenPingResult: Bool?
+    var isSavingLibgen = false
+    var isPingingLibgen = false
+    var libgenErrorMessage: String?
+
+    // Fourtoutici
+    var fourtouticiEnabled = false
+    var fourtouticiURL = ""
+    var fourtouticiPingResult: Bool?
+    var isSavingFourtoutici = false
+    var isPingingFourtoutici = false
+    var fourtouticiErrorMessage: String?
+
     // Email notification prefs
     var emailEnabled = true
     var emailNotifyNewRequest = true
@@ -160,6 +176,8 @@ final class ConnectorsViewModel {
         do {
             async let valentine = service.valentineConfig()
             async let annas = service.annasArchiveConfig()
+            async let libgen = service.libgenConfig()
+            async let fourtoutici = service.fourtouticiConfig()
             async let email = service.emailPrefs()
             async let nextScan = service.valentineNextScan()
 
@@ -176,6 +194,14 @@ final class ConnectorsViewModel {
             annasEnabled = a.enabled
             annasURL = a.url
             annasLang = a.lang ?? ""
+
+            let lg = try? await libgen
+            libgenEnabled = lg?.enabled ?? false
+            libgenURL = lg?.url ?? ""
+
+            let ftc = try? await fourtoutici
+            fourtouticiEnabled = ftc?.enabled ?? false
+            fourtouticiURL = ftc?.url ?? ""
 
             let e = try await email
             emailEnabled = e.enabled
@@ -665,6 +691,64 @@ final class ConnectorsViewModel {
         } catch {
             annasPingResult = false
             annasErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveLibgen() async {
+        isSavingLibgen = true
+        libgenErrorMessage = nil
+        defer { isSavingLibgen = false }
+        do {
+            try await service.updateLibgen(SimpleConnectorConfig(enabled: libgenEnabled, url: libgenURL))
+        } catch let error as APIError {
+            libgenErrorMessage = error.errorDescription
+        } catch {
+            libgenErrorMessage = error.localizedDescription
+        }
+    }
+
+    func pingLibgen() async {
+        isPingingLibgen = true
+        libgenPingResult = nil
+        libgenErrorMessage = nil
+        defer { isPingingLibgen = false }
+        do {
+            libgenPingResult = try await service.pingLibgen()
+        } catch let error as APIError {
+            libgenPingResult = false
+            libgenErrorMessage = error.errorDescription
+        } catch {
+            libgenPingResult = false
+            libgenErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveFourtoutici() async {
+        isSavingFourtoutici = true
+        fourtouticiErrorMessage = nil
+        defer { isSavingFourtoutici = false }
+        do {
+            try await service.updateFourtoutici(SimpleConnectorConfig(enabled: fourtouticiEnabled, url: fourtouticiURL))
+        } catch let error as APIError {
+            fourtouticiErrorMessage = error.errorDescription
+        } catch {
+            fourtouticiErrorMessage = error.localizedDescription
+        }
+    }
+
+    func pingFourtoutici() async {
+        isPingingFourtoutici = true
+        fourtouticiPingResult = nil
+        fourtouticiErrorMessage = nil
+        defer { isPingingFourtoutici = false }
+        do {
+            fourtouticiPingResult = try await service.pingFourtoutici()
+        } catch let error as APIError {
+            fourtouticiPingResult = false
+            fourtouticiErrorMessage = error.errorDescription
+        } catch {
+            fourtouticiPingResult = false
+            fourtouticiErrorMessage = error.localizedDescription
         }
     }
 

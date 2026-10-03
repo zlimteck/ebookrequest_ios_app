@@ -6,5 +6,9 @@
 	<array>
 		<string>group.com.ebookrequest.ios</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)group.com.ebookrequest.ios</string>
+	</array>
 </dict>
 </plist>

@@ -18,6 +18,21 @@ enum LibraryFilter: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Client-side sort — the server always returns entries newest-first (`createdAt: -1`), which
+/// made sense as a plain activity feed but gets harder to scan once the library has more than a
+/// handful of books. Alphabetical is the default now (the user's own call: a shelf you're meant
+/// to actually find something on reads better sorted by title than by "whenever I added it").
+enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
+    case title, recent
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .title: return "Ordre alphabétique"
+        case .recent: return "Ajout récent"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class ReadingLibraryViewModel {
@@ -25,6 +40,9 @@ final class ReadingLibraryViewModel {
     // Restored on init, saved on every change — same reasoning as `RequestListViewModel`.
     var statusFilter: LibraryFilter = .all {
         didSet { Self.persist(statusFilter) }
+    }
+    var sortOption: LibrarySort = .title {
+        didSet { Self.persistSort(sortOption) }
     }
     var searchText: String = ""
     var isLoading = false
@@ -36,11 +54,13 @@ final class ReadingLibraryViewModel {
     private let requestsService: RequestsService
     private static let cacheKey = "reading.entries"
     private static let statusFilterDefaultsKey = "readingLibrary.statusFilter"
+    private static let sortDefaultsKey = "readingLibrary.sortOption"
 
     init(client: APIClient) {
         self.service = ReadingService(client: client)
         self.requestsService = RequestsService(client: client)
         self.statusFilter = Self.restoredStatusFilter()
+        self.sortOption = Self.restoredSort()
     }
 
     private static func restoredStatusFilter() -> LibraryFilter {
@@ -49,6 +69,16 @@ final class ReadingLibraryViewModel {
 
     private static func persist(_ statusFilter: LibraryFilter) {
         UserDefaults.standard.set(statusFilter.rawValue, forKey: statusFilterDefaultsKey)
+    }
+
+    /// Defaults to `.title` for a brand new install/first launch — only a value explicitly
+    /// written by a *previous* choice (including `.recent`, picked on purpose) overrides it.
+    private static func restoredSort() -> LibrarySort {
+        UserDefaults.standard.string(forKey: sortDefaultsKey).flatMap(LibrarySort.init(rawValue:)) ?? .title
+    }
+
+    private static func persistSort(_ sortOption: LibrarySort) {
+        UserDefaults.standard.set(sortOption.rawValue, forKey: sortDefaultsKey)
     }
 
     var filteredEntries: [ReadingEntry] {
@@ -65,6 +95,16 @@ final class ReadingLibraryViewModel {
                 }
             }
             .filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.author.localizedCaseInsensitiveContains(searchText) }
+            .sorted { lhs, rhs in
+                switch sortOption {
+                case .title:
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                case .recent:
+                    // Matches the server's own default order (`createdAt: -1`) — explicit here
+                    // rather than relying on `entries` never being re-sorted upstream.
+                    return lhs.createdAt > rhs.createdAt
+                }
+            }
     }
 
     func load() async {

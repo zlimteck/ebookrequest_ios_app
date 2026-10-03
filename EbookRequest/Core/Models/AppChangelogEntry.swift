@@ -14,6 +14,26 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.19",
+            date: "3 octobre 2026",
+            highlights: [
+                "Demandes : boutons « Voir sur… » pour consulter la fiche du livre (Valentine, Fourtoutici, Google Books, Hardcover ou tout autre site déjà enregistré), avec repli automatique vers une recherche Google Books/Hardcover si aucun lien n'est encore disponible",
+                "Admin > Connecteurs : LibGen et Fourtoutici peuvent maintenant être activés et configurés depuis l'app (URL du miroir, test d'accès), comme Anna's Archive, alors qu'ils n'étaient accessibles qu'au web jusqu'ici",
+                "Admin : possibilité de supprimer une demande d'un geste (glisser sur la ligne), quel que soit son statut (en attente, complétée, signalée...), pas seulement les siennes en attente ou annulées",
+                "Correction : les boutons d'action irréversible (supprimer, déconnecter une session...) prenaient la teinte de l'app au lieu du rouge habituel, sur un glissement comme ailleurs",
+                "Siri/Raccourcis : nouvelle commande « Marque [livre] comme lu », avec reconnaissance du vrai titre plutôt qu'une dictée libre",
+                "Siri/Raccourcis : nouvelle commande « Combien de livres prêts à lire ? »",
+                "Siri/Raccourcis : les réponses sur le quota et la lecture en cours s'accompagnent maintenant d'un aperçu visuel, pas seulement d'une réponse parlée",
+                "Widget : nouvelle taille plein écran sur les appareils compatibles, qui liste en même temps vos demandes en attente, vos lectures en cours et vos livres prêts à lire, chacun cliquable vers le bon écran",
+                "Correction : toucher une lecture en cours depuis le widget ouvrait toujours Demandes au lieu du livre concerné",
+                "Widget : possibilité de choisir ce qu'affiche chaque widget (demandes en attente, lecture en cours ou livres prêts à lire) depuis « Modifier le widget »",
+                "Widget : un bouton sur chaque livre prêt à lire permet de le marquer comme lu directement, sans ouvrir l'app",
+                "Widget : les couvertures des livres s'affichent maintenant aussi sur les demandes en attente et les lectures en cours, plus seulement sur les livres prêts à lire",
+                "Bibliothèque : nouveau tri par ordre alphabétique (activé par défaut) ou par ajout récent, dans le même menu que le filtre par statut",
+                "Correction : toucher le petit widget (nombre de demandes en attente) ouvrait l'app sur le dernier écran affiché au lieu d'aller directement sur Demandes",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.18",
             date: "2 octobre 2026",
             highlights: [

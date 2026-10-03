@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: N5X9SZ4Q5B
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.18"
+    MARKETING_VERSION: "0.1.19"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_PREVIEWS: YES
 
@@ -114,6 +114,12 @@ targets:
   # paid-account-only like Associated Domains — see EbookRequestFull above). Shares
   # `EbookRequest/Core/Widget` and `AppThemeOption.swift` with the app so both render the exact
   # same accent color, read from the App Group's shared UserDefaults suite.
+  #
+  # Also pulls in a minimal, self-contained slice of the app's own networking/model/keychain
+  # layer (pure Foundation/Security, no UIKit/SwiftUI dependency — safe to compile into an
+  # extension) so the interactive "marquer comme lu" widget button can hit the server directly
+  # from the extension's own process, without round-tripping through the main app. Needs the
+  # shared keychain access group entitlement below to read `CredentialsStore`'s token.
   EbookRequestWidgetExtension:
     type: app-extension
     platform: iOS
@@ -122,6 +128,15 @@ targets:
       - path: EbookRequestWidget
       - path: EbookRequest/Core/Widget
       - path: EbookRequest/Core/Design/AppThemeOption.swift
+      - path: EbookRequest/Core/Networking/APIClient.swift
+      - path: EbookRequest/Core/Networking/APIEndpoint.swift
+      - path: EbookRequest/Core/Networking/AppUserAgent.swift
+      - path: EbookRequest/Core/Networking/APIError.swift
+      - path: EbookRequest/Core/Keychain/KeychainStore.swift
+      - path: EbookRequest/Core/Session/ServerCredentials.swift
+      - path: EbookRequest/Core/Models/RequestStatus.swift
+      - path: EbookRequest/Core/Models/ReadingEntry.swift
+      - path: EbookRequest/Services/ReadingService.swift
     info:
       path: EbookRequestWidget/Info.plist
       properties:
@@ -139,6 +154,8 @@ targets:
     entitlements:
       path: EbookRequestWidget/EbookRequestWidget.entitlements
       properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)group.com.ebookrequest.ios
         com.apple.security.application-groups:
           - group.com.ebookrequest.ios
 

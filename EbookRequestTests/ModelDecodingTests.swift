@@ -171,6 +171,84 @@ struct ModelDecodingTests {
         #expect(null.calibreBookId == nil)
     }
 
+    @Test func decodesBookRequestSourceLinkFields() throws {
+        // Older fixture, no `sourceLink`/`sourceConnector` keys at all — must decode to `nil`,
+        // not fail the whole array (these are server fields added 2026-10-03).
+        let legacy = try makeDecoder().decode([BookRequest].self, from: fixtureData("my_requests_response"))
+        #expect(legacy.first?.sourceLink == nil)
+        #expect(legacy.first?.sourceConnector == nil)
+        #expect(legacy.first?.sourceConnectorLabel == nil)
+
+        let json = """
+        {"_id":"r1","username":"bob","author":"Frank Herbert","title":"Dune","link":"",
+         "sourceLink":"https://valentine.wtf/book/42","sourceConnector":"valentine",
+         "thumbnail":"","description":"","pageCount":0,"publishedDate":"","seriesName":"","seriesIndex":null,
+         "downloadLink":"","filePath":"","status":"completed","downloadedAt":null,"completedAt":null,
+         "canceledAt":null,"cancelReason":null,"reportedAt":null,"reportReason":null,"adminComment":"",
+         "userComment":"","comments":[],"format":"epub","category":"ebook",
+         "createdAt":"2024-06-01T10:00:00.000Z","updatedAt":null}
+        """.data(using: .utf8)!
+        let request = try makeDecoder().decode(BookRequest.self, from: json)
+        #expect(request.sourceLink == "https://valentine.wtf/book/42")
+        #expect(request.sourceConnectorLabel == "Valentine")
+    }
+
+    @Test func buildsInfoLinksRowItemsWithTheWebsPriorityOrder() throws {
+        func request(link: String, sourceLink: String?, sourceConnector: String?) throws -> BookRequest {
+            let sourceLinkField = sourceLink.map { "\"sourceLink\":\"\($0)\"," } ?? ""
+            let sourceConnectorField = sourceConnector.map { "\"sourceConnector\":\"\($0)\"," } ?? ""
+            let json = """
+            {"_id":"r1","username":"bob","author":"Frank Herbert","title":"Dune","link":"\(link)",
+             \(sourceLinkField)\(sourceConnectorField)
+             "thumbnail":"","description":"","pageCount":0,"publishedDate":"","seriesName":"","seriesIndex":null,
+             "downloadLink":"","filePath":"","status":"completed","downloadedAt":null,"completedAt":null,
+             "canceledAt":null,"cancelReason":null,"reportedAt":null,"reportReason":null,"adminComment":"",
+             "userComment":"","comments":[],"format":"epub","category":"ebook",
+             "createdAt":"2024-06-01T10:00:00.000Z","updatedAt":null}
+            """.data(using: .utf8)!
+            return try makeDecoder().decode(BookRequest.self, from: json)
+        }
+
+        // Direct-search request, no Google Books link recovered yet: source link + Google Books
+        // + Hardcover search fallbacks, no redundant generic "link" row (it's empty).
+        let direct = try request(link: "", sourceLink: "https://valentine.wtf/book/42", sourceConnector: "valentine")
+        let shown = InfoLinksRow.items(for: direct, showsSourceLink: true)
+        #expect(shown.map(\.label) == ["Valentine", "Google Books", "Hardcover"])
+        #expect(shown[0].url.absoluteString == "https://valentine.wtf/book/42")
+        #expect(shown[1].url.host == "www.google.com")
+        #expect(shown[2].url.host == "hardcover.app")
+
+        // Not allowed to show the source link (shared admin account) — falls through to the
+        // generic fallbacks only, same request otherwise.
+        let hidden = InfoLinksRow.items(for: direct, showsSourceLink: false)
+        #expect(hidden.map(\.label) == ["Google Books", "Hardcover"])
+
+        // A real Google Books link recovered after the fact: the generic "link" row is skipped
+        // (already covered by the dedicated Google Books button), which reuses that exact URL
+        // instead of building a search.
+        let recovered = try request(link: "https://books.google.com/books?id=abc", sourceLink: "https://valentine.wtf/book/42", sourceConnector: "valentine")
+        let recoveredItems = InfoLinksRow.items(for: recovered, showsSourceLink: true)
+        #expect(recoveredItems.map(\.label) == ["Valentine", "Google Books", "Hardcover"])
+        #expect(recoveredItems[1].url.absoluteString == "https://books.google.com/books?id=abc")
+
+        // An Amazon link stored directly (share-extension request): shown under its own guessed
+        // label, in addition to the Google Books/Hardcover search fallbacks.
+        let amazon = try request(link: "https://amazon.fr/dp/123", sourceLink: nil, sourceConnector: nil)
+        let amazonItems = InfoLinksRow.items(for: amazon, showsSourceLink: true)
+        #expect(amazonItems.map(\.label) == ["Amazon", "Google Books", "Hardcover"])
+
+        // The Share Extension's `extractLink` often captures Amazon's own shortened domain
+        // instead of the canonical `amazon.fr/…` one — must still read as "Amazon", not fall
+        // through to the generic "Fiche".
+        let amazonShort = try request(link: "https://amzn.to/abc123", sourceLink: nil, sourceConnector: nil)
+        #expect(InfoLinksRow.items(for: amazonShort, showsSourceLink: true).map(\.label) == ["Amazon", "Google Books", "Hardcover"])
+
+        // An unrecognized domain falls back to a standalone "Fiche" (not "la fiche", which read
+        // fine inside a sentence but not as a bare button label).
+        let unknown = try request(link: "https://example.test/book/42", sourceLink: nil, sourceConnector: nil)
+        #expect(InfoLinksRow.items(for: unknown, showsSourceLink: true).map(\.label) == ["Fiche", "Google Books", "Hardcover"])
+    }
+
     @Test func decodesPerBookSyncBadgeStates() throws {
         func entry(calibre: String, hardcover: String) -> Data {
             """

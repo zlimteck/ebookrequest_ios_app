@@ -121,6 +121,7 @@ struct RequestListView: View {
                                     } label: {
                                         Label("Supprimer", systemImage: "trash")
                                     }
+                                    .tint(AppTheme.statusRed)
                                 }
                             }
                         }

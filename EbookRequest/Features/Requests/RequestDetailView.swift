@@ -13,6 +13,11 @@ struct RequestDetailView: View {
     /// always restarting from the beginning. Re-looked-up on close for the commit, since by then
     /// it may have just been created (a request completing *during* this screen's lifetime).
     @State private var linkedReadingEntry: ReadingEntry?
+    /// Gates the Valentine "Voir sur…" button — only shown for a request whose connector is
+    /// Valentine if this user has their *own* configured account (same restriction as the web's
+    /// `getUserInfoLink`: a request fulfilled through the shared admin account isn't this user's
+    /// to browse on Valentine's own site). Fourtoutici has no such account/gating.
+    @State private var hasOwnValentineAccount = false
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionManager.self) private var session
     private let client: APIClient
@@ -54,6 +59,9 @@ struct RequestDetailView: View {
                     }
                     if request.thumbnail.isEmpty {
                         metadataSuggestionCard
+                    }
+                    if !infoLinks.isEmpty {
+                        infoLinksCard
                     }
                     metadata
                     if !request.userComment.isEmpty {
@@ -101,6 +109,7 @@ struct RequestDetailView: View {
                     } label: {
                         Label("Supprimer", systemImage: "trash")
                     }
+                    .tint(AppTheme.statusRed)
                 }
             }
         }
@@ -159,6 +168,11 @@ struct RequestDetailView: View {
             guard request.status == .completed && request.hasDownloadableContent else { return }
             linkedReadingEntry = try? await ReadingService(client: client).list()
                 .first(where: { $0.linkedRequest?.id == request.id })
+        }
+        .task {
+            guard request.sourceConnector == "valentine" else { return }
+            let quota = try? await UserService(client: client).valentineQuota()
+            hasOwnValentineAccount = quota?.source == "own"
         }
     }
 
@@ -327,6 +341,18 @@ struct RequestDetailView: View {
                 }
             }
         }
+    }
+
+    private var infoLinks: [InfoLinksRow.Item] {
+        InfoLinksRow.items(for: request, showsSourceLink: request.sourceConnector == "fourtoutici" || hasOwnValentineAccount)
+    }
+
+    private var infoLinksCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("Liens", systemImage: "link")
+            InfoLinksRow(items: infoLinks)
+        }
+        .dashboardCard(cornerRadius: 16)
     }
 
     private var metadata: some View {

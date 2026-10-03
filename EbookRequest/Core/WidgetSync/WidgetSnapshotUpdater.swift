@@ -1,14 +1,15 @@
 import Foundation
-import UIKit
 import WidgetKit
 
-/// Keeps the widget's "latest completed books" in step with the requests list — called after
-/// every successful load of Mes demandes, since that's the screen that knows when a book has
-/// arrived. Merges into the existing snapshot rather than replacing it: the reading-progress
+/// Keeps the widget's "latest completed books" and "pending requests" in step with the requests
+/// list — called after every successful load of Mes demandes, since that's the screen that knows
+/// about both. Merges into the existing snapshot rather than replacing it: the reading-progress
 /// half is still written by `ProfileViewModel`.
 enum WidgetSnapshotUpdater {
-    private static let maxBooks = 3
-    private static let coverMaxDimension: CGFloat = 240
+    /// Was 3 — raised so the new whole-page widget (`.systemExtraLargePortrait`, iOS 27+) has
+    /// more than the 2-3 the cramped medium/large sizes ever show at once to actually list.
+    private static let maxBooks = 6
+    private static let maxPending = 10
 
     static func update(with requests: [BookRequest]) async {
         let completed = requests
@@ -18,50 +19,39 @@ enum WidgetSnapshotUpdater {
 
         var books: [WidgetSnapshot.CompletedBook] = []
         for request in completed {
-            let filename = await storeCover(for: request)
+            let filename = await WidgetCoverSync.storeCover(id: request.id, thumbnail: request.thumbnail)
             books.append(.init(id: request.id, title: request.title, author: request.author, coverFilename: filename))
         }
-        pruneCovers(keeping: Set(books.compactMap(\.coverFilename)))
+
+        let pendingSource = requests
+            .filter { $0.status == .pending }
+            .sorted { $0.createdAt > $1.createdAt }
+            .prefix(maxPending)
+
+        var pending: [WidgetSnapshot.PendingRequest] = []
+        for request in pendingSource {
+            let filename = await WidgetCoverSync.storeCover(id: request.id, thumbnail: request.thumbnail)
+            pending.append(.init(id: request.id, title: request.title, author: request.author, coverFilename: filename))
+        }
 
         let previous = WidgetSharedStore.loadSnapshot()
+        // This writer only ever touches `recentCompleted`/`pendingRequests` — `ProfileViewModel`
+        // owns `currentlyReadingBooks`' covers, which live in the very same shared directory.
+        // Pruning here must keep its filenames too, or the next prune pass would delete covers
+        // that writer stored just moments ago.
+        let keepFilenames = Set(books.compactMap(\.coverFilename))
+            .union(pending.compactMap(\.coverFilename))
+            .union((previous?.currentlyReadingBooks ?? []).compactMap(\.coverFilename))
+        WidgetCoverSync.pruneCovers(keeping: keepFilenames)
+
         let snapshot = WidgetSnapshot(
             pendingRequestsCount: requests.filter { $0.status == .pending }.count,
-            currentlyReading: previous?.currentlyReading,
             updatedAt: Date(),
+            pendingRequests: pending,
+            currentlyReadingBooks: previous?.currentlyReadingBooks,
             recentCompleted: books
         )
         WidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    /// Downloads and downscales the cover once per request (later updates reuse the file).
-    private static func storeCover(for request: BookRequest) async -> String? {
-        guard let directory = WidgetCoverStore.directory else { return nil }
-        let filename = "\(request.id).jpg"
-        let destination = directory.appendingPathComponent(filename)
-        if FileManager.default.fileExists(atPath: destination.path) { return filename }
-        guard let url = request.thumbnail.secureImageURL,
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let image = UIImage(data: data) else { return nil }
-
-        let scale = min(1, coverMaxDimension / max(image.size.width, image.size.height))
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
-        do {
-            try resized.write(to: destination)
-            return filename
-        } catch {
-            return nil
-        }
-    }
-
-    private static func pruneCovers(keeping keep: Set<String>) {
-        guard let directory = WidgetCoverStore.directory,
-              let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
-        for file in files where !keep.contains(file) {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(file))
-        }
     }
 }

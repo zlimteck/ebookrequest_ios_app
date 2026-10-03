@@ -25,6 +25,13 @@ struct AnnasArchiveConfig: Codable, Equatable, Sendable {
     var lang: String?
 }
 
+/// `GET/PUT /api/connectors/libgen` and `/fourtoutici` — same shape for both, just enabled + a
+/// configurable mirror URL (both domains change occasionally due to ISP DNS blocks).
+struct SimpleConnectorConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+}
+
 struct EmailNotificationPrefs: Codable, Equatable, Sendable {
     var enabled: Bool
     var notifyOnNewRequest: Bool

@@ -152,7 +152,7 @@ struct ProfileView: View {
                 viewModel = ProfileViewModel(client: session.apiClient)
             }
             await viewModel?.load()
-            viewModel?.updateWidgetSnapshot()
+            await viewModel?.updateWidgetSnapshot()
         }
     }
 

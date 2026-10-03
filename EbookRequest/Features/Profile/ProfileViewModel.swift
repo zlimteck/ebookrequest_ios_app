@@ -40,12 +40,14 @@ final class ProfileViewModel {
 
     private let userService: UserService
     private let readingService: ReadingService
+    private let requestsService: RequestsService
     private static let statsCacheKey = "profile.stats"
     private static let readingCacheKey = "profile.reading"
 
     init(client: APIClient) {
         self.userService = UserService(client: client)
         self.readingService = ReadingService(client: client)
+        self.requestsService = RequestsService(client: client)
     }
 
     /// Single entry point — resets the "showing cached data" flag, then loads both halves of
@@ -104,16 +106,63 @@ final class ProfileViewModel {
 
     /// Feeds the home screen widget — call once `stats` and `currentlyReading` are both
     /// settled.
-    func updateWidgetSnapshot() {
-        let reading = currentlyReadingEntries.first.map {
-            WidgetSnapshot.CurrentlyReading(title: $0.title, author: $0.author, progress: $0.readingProgress)
+    func updateWidgetSnapshot() async {
+        // Capped the same as `WidgetSnapshotUpdater.maxBooks` — the whole-page widget is the
+        // only size with room to list more than one.
+        let source = Array(currentlyReadingEntries.prefix(6))
+        // `ReadingEntry.thumbnail` is frequently empty or stale for a request-backed entry whose
+        // cover was only set/fixed on the request *after* the entry was created — same gap
+        // `ReadingLibraryViewModel.backfillMissingCovers()` works around for the Bibliothèque
+        // list itself. Without this, these rows silently got no cover at all (the widget's
+        // generic book-icon placeholder), unlike "prêts à lire"/"en attente", which read
+        // straight from `BookRequest.thumbnail` and don't have this gap. Fetched for every
+        // request-backed entry up front (one round-trip), not just ones with an empty
+        // `thumbnail` — used as a retry target below whenever the direct value fails to
+        // actually download, not only when it's visibly blank.
+        let fallbackThumbnails = await Self.resolveLinkedThumbnails(for: source, requestsService: requestsService)
+
+        var reading: [WidgetSnapshot.ReadingBook] = []
+        for entry in source {
+            var filename = await WidgetCoverSync.storeCover(id: entry.id, thumbnail: entry.thumbnail)
+            if filename == nil, let fallback = fallbackThumbnails[entry.id] {
+                filename = await WidgetCoverSync.storeCover(id: entry.id, thumbnail: fallback)
+            }
+            reading.append(.init(id: entry.id, title: entry.title, author: entry.author, progress: entry.readingProgress, coverFilename: filename))
         }
+
+        let previous = WidgetSharedStore.loadSnapshot()
+        // This writer only ever touches `currentlyReadingBooks` — `WidgetSnapshotUpdater` owns
+        // `recentCompleted`/`pendingRequests`' covers, same shared directory. Keep its filenames
+        // too, or this prune pass would delete covers that writer stored just moments ago.
+        let keepFilenames = Set(reading.compactMap(\.coverFilename))
+            .union((previous?.recentCompleted ?? []).compactMap(\.coverFilename))
+            .union((previous?.pendingRequests ?? []).compactMap(\.coverFilename))
+        WidgetCoverSync.pruneCovers(keeping: keepFilenames)
+
         let snapshot = WidgetSnapshot(
-            pendingRequestsCount: stats?.pending ?? 0, currentlyReading: reading, updatedAt: Date(),
-            recentCompleted: WidgetSharedStore.loadSnapshot()?.recentCompleted
+            pendingRequestsCount: stats?.pending ?? 0, updatedAt: Date(),
+            pendingRequests: previous?.pendingRequests,
+            currentlyReadingBooks: reading,
+            recentCompleted: previous?.recentCompleted
         )
         WidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// One `myRequests()` round-trip (not one per entry), only when actually needed — mirrors
+    /// `ReadingLibraryViewModel.backfillMissingCovers()`'s approach, but read-only here (doesn't
+    /// also `PUT` the fix back onto the entry; this is only for the widget snapshot, not worth
+    /// persisting a second mutation path for).
+    private static func resolveLinkedThumbnails(for entries: [ReadingEntry], requestsService: RequestsService) async -> [String: String] {
+        let linked = entries.filter { $0.linkedRequest != nil }
+        guard !linked.isEmpty, let requests = try? await requestsService.myRequests() else { return [:] }
+        var result: [String: String] = [:]
+        for entry in linked {
+            guard let requestId = entry.linkedRequest?.id,
+                  let cover = requests.first(where: { $0.id == requestId })?.thumbnail, !cover.isEmpty else { continue }
+            result[entry.id] = cover
+        }
+        return result
     }
 
     func loadStats() async {

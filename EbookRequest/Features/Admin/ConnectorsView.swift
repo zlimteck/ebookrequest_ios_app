@@ -41,6 +41,8 @@ struct ConnectorsView: View {
 
             valentineSection(viewModel)
             annasArchiveSection(viewModel)
+            libgenSection(viewModel)
+            fourtouticiSection(viewModel)
             googleBooksSection(viewModel)
             hardcoverSection(viewModel)
             aiProviderSection(viewModel)
@@ -163,6 +165,108 @@ struct ConnectorsView: View {
             Text("Anna's Archive")
         } footer: {
             Text("Accès via FlareSolverr, aucun identifiant requis.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func libgenSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Toggle("Activé", isOn: $viewModel.libgenEnabled)
+                .tint(AppTheme.brand)
+            TextField("URL du miroir", text: $viewModel.libgenURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+
+            if let pingResult = viewModel.libgenPingResult {
+                Label(
+                    pingResult ? "Accessible" : "Inaccessible",
+                    systemImage: pingResult ? "checkmark.circle.fill" : "xmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(pingResult ? AppTheme.statusGreen : AppTheme.statusRed)
+            }
+
+            HStack {
+                Button("Tester l'accès") {
+                    Task { await viewModel.pingLibgen() }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isPingingLibgen)
+
+                Spacer()
+
+                Button("Enregistrer") {
+                    Task { await viewModel.saveLibgen() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSavingLibgen)
+            }
+            if viewModel.isPingingLibgen || viewModel.isSavingLibgen {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.libgenErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("LibGen")
+        } footer: {
+            Text("Repli quand Anna's Archive est inaccessible (protection anti-bot) — aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func fourtouticiSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Toggle("Activé", isOn: $viewModel.fourtouticiEnabled)
+                .tint(AppTheme.brand)
+            TextField("URL du miroir", text: $viewModel.fourtouticiURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+
+            if let pingResult = viewModel.fourtouticiPingResult {
+                Label(
+                    pingResult ? "Accessible" : "Inaccessible",
+                    systemImage: pingResult ? "checkmark.circle.fill" : "xmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(pingResult ? AppTheme.statusGreen : AppTheme.statusRed)
+            }
+
+            HStack {
+                Button("Tester l'accès") {
+                    Task { await viewModel.pingFourtoutici() }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isPingingFourtoutici)
+
+                Spacer()
+
+                Button("Enregistrer") {
+                    Task { await viewModel.saveFourtoutici() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSavingFourtoutici)
+            }
+            if viewModel.isPingingFourtoutici || viewModel.isSavingFourtoutici {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.fourtouticiErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("Fourtoutici")
+        } footer: {
+            Text("Bibliothèque communautaire, API native — aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

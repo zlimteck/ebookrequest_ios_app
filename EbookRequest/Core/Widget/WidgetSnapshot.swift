@@ -1,15 +1,30 @@
 import Foundation
 
-/// What the widget needs to render. Written by the main app (`ProfileViewModel`) after it loads
-/// matching data, read by the widget extension's timeline provider — the only channel between
-/// them, since the widget runs in its own process with no access to the app's `APIClient`/
-/// `SessionManager`. Kept intentionally small: this crosses the App Group boundary via
-/// `UserDefaults`, not a place for large payloads.
+/// What the widget needs to render. Written by the main app (`ProfileViewModel`/
+/// `WidgetSnapshotUpdater`) after it loads matching data, read by the widget extension's
+/// timeline provider — the only channel between them, since the widget runs in its own process
+/// with no access to the app's `APIClient`/`SessionManager`. Kept intentionally small: this
+/// crosses the App Group boundary via `UserDefaults`, not a place for large payloads.
 struct WidgetSnapshot: Codable {
-    struct CurrentlyReading: Codable {
+    /// A book actually being read (`ReadingEntry.id`, not the request id — the widget deep-links
+    /// straight to its Bibliothèque entry, see `ebookrequest://reading/<id>`).
+    struct ReadingBook: Codable, Identifiable {
+        let id: String
         let title: String
         let author: String
         let progress: Int
+        /// Same `WidgetCoverStore` JPEG scheme as `CompletedBook.coverFilename` — `nil` on a
+        /// snapshot written before this field existed, or if the download failed.
+        var coverFilename: String? = nil
+    }
+
+    /// A still-pending request — just enough to list it and deep-link to it
+    /// (`ebookrequest://request/<id>`, the same route a completed book already uses).
+    struct PendingRequest: Codable, Identifiable {
+        let id: String
+        let title: String
+        let author: String
+        var coverFilename: String? = nil
     }
 
     /// A completed request the user can open right away. `coverFilename` points at a small JPEG
@@ -22,8 +37,13 @@ struct WidgetSnapshot: Codable {
     }
 
     let pendingRequestsCount: Int
-    let currentlyReading: CurrentlyReading?
     let updatedAt: Date
-    /// Newest first. Optional so a snapshot written by an older app version still decodes.
+    /// All of these are optional/defaulted so a snapshot written by an older app version (or
+    /// mid-migration, one half updated before the other — `ProfileViewModel` and
+    /// `WidgetSnapshotUpdater` each only ever touch their own slice) still decodes instead of
+    /// losing the whole cached snapshot over one missing field.
+    var pendingRequests: [PendingRequest]? = nil
+    var currentlyReadingBooks: [ReadingBook]? = nil
+    /// Newest first.
     var recentCompleted: [CompletedBook]? = nil
 }

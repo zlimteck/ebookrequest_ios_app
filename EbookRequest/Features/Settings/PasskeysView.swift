@@ -103,6 +103,7 @@ struct PasskeysView: View {
                             } label: {
                                 Label("Supprimer", systemImage: "trash")
                             }
+                            .tint(AppTheme.statusRed)
                             Button {
                                 renameText = passkey.name
                                 renamingPasskey = passkey

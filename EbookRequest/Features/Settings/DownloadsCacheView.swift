@@ -48,6 +48,7 @@ struct DownloadsCacheView: View {
                                                 Text("Supprimer")
                                             }
                                         }
+                                        .tint(AppTheme.statusRed)
                                     }
                             }
                         } header: {

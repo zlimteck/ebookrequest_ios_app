@@ -4,11 +4,20 @@ import AppIntents
 /// from Siri and the Shortcuts app too. `openAppWhenRun` brings the app to the foreground,
 /// where `perform()` posts the shared `.shortcutAction` notification `RootView` already
 /// listens to — no separate handling path to maintain.
+///
+/// `@MainActor` on every `perform()` below (not the type itself — that trips a Swift 6
+/// "conformance crosses into main actor-isolated code" error, since `AppIntent`'s own
+/// requirements aren't MainActor-isolated): `perform()` has no actor guarantee by default and
+/// can run on a background thread, but `RootView`'s `.onReceive` turns this notification
+/// straight into a `@State` write (`selection = ...`) — SwiftUI requires that on the main
+/// thread ("Publishing changes from background threads is not allowed"), which fired as a
+/// real runtime warning in practice.
 
 struct OpenRequestsIntent: AppIntent {
     static let title: LocalizedStringResource = "Voir mes demandes"
     static let openAppWhenRun: Bool = true
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.requests)
         return .result()
@@ -19,6 +28,7 @@ struct OpenNewRequestIntent: AppIntent {
     static let title: LocalizedStringResource = "Nouvelle demande"
     static let openAppWhenRun: Bool = true
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.newRequest)
         return .result()
@@ -29,6 +39,7 @@ struct OpenLibraryIntent: AppIntent {
     static let title: LocalizedStringResource = "Ouvrir ma bibliothèque"
     static let openAppWhenRun: Bool = true
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.readingLibrary)
         return .result()
@@ -39,6 +50,7 @@ struct OpenNotificationsIntent: AppIntent {
     static let title: LocalizedStringResource = "Voir mes notifications"
     static let openAppWhenRun: Bool = true
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.notifications)
         return .result()
@@ -65,22 +77,12 @@ struct EbookRequestShortcuts: AppShortcutsProvider {
             shortTitle: "Mes demandes",
             systemImageName: "list.bullet.rectangle"
         )
-        AppShortcut(
-            intent: OpenLibraryIntent(),
-            phrases: [
-                "Ouvre ma bibliothèque dans \(.applicationName)"
-            ],
-            shortTitle: "Bibliothèque",
-            systemImageName: "books.vertical"
-        )
-        AppShortcut(
-            intent: OpenNotificationsIntent(),
-            phrases: [
-                "Mes notifications dans \(.applicationName)"
-            ],
-            shortTitle: "Notifications",
-            systemImageName: "bell"
-        )
+        // `OpenLibraryIntent`/`OpenNotificationsIntent` deliberately have no `AppShortcut` entry
+        // (Apple caps an app at 10) — plain navigation is the least useful thing to ask Siri for
+        // versus the data-answering/action intents below, which are the whole point of using
+        // voice instead of just tapping a tab. Both intents still exist and can be added manually
+        // from the Shortcuts app; they just aren't proactively suggested or donated a phrase.
+        //
         // Free-text `String` parameters (`bookTitle`/`author`) can't be embedded in a phrase's
         // interpolation slot — only `AppEntity`/`AppEnum` types can. Siri still prompts for
         // both, one at a time, once the shortcut is triggered by this plain phrase.
@@ -141,6 +143,27 @@ struct EbookRequestShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Mon quota",
             systemImageName: "gauge.with.dots.needle.50percent"
+        )
+        AppShortcut(
+            intent: ReadyToReadCountIntent(),
+            phrases: [
+                "Combien de livres prêts à lire dans \(.applicationName)",
+                "Mes livres prêts à lire dans \(.applicationName)"
+            ],
+            shortTitle: "Livres prêts à lire",
+            systemImageName: "checkmark.circle"
+        )
+        // `book` (a `BookEntity`) can be embedded directly in the phrase, same reasoning as
+        // `source` on `DirectDownloadBookIntent` — unlike `bookTitle` on `CreateBookRequestIntent`
+        // (a free `String`), an `AppEntity` parameter resolves through Siri's own picker/
+        // autocompletion against the real library, not dictation.
+        AppShortcut(
+            intent: MarkBookAsReadIntent(),
+            phrases: [
+                "Marque \(\.$book) comme lu dans \(.applicationName)"
+            ],
+            shortTitle: "Marquer comme lu",
+            systemImageName: "checkmark.circle.fill"
         )
     }
 }

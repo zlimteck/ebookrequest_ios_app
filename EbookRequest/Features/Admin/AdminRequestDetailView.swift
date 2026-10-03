@@ -60,6 +60,17 @@ struct AdminRequestDetailView: View {
                 }
                 .listRowBackground(AppTheme.cardFill)
 
+                // No `hasOwnValentineAccount` gating here unlike the user-facing
+                // `RequestDetailView` — an admin may legitimately want to check any request's
+                // Valentine page regardless of whose account (shared or personal) fulfilled it.
+                let infoLinks = InfoLinksRow.items(for: request, showsSourceLink: true)
+                if !infoLinks.isEmpty {
+                    Section("Liens") {
+                        InfoLinksRow(items: infoLinks)
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
+
                 if request.thumbnail.isEmpty {
                     Section {
                         metadataSuggestionContent

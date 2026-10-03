@@ -32,7 +32,20 @@
         }
       }
     },
+    "%@ / %@ sur %@ jours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@ sur %3$@ jours"
+          }
+        }
+      }
+    },
     "%@ %%" : {
+
+    },
+    "%@ %% lu" : {
 
     },
     "%@ au total" : {
@@ -187,6 +200,9 @@
     "Bibliothèque (CSV)" : {
 
     },
+    "Bibliothèque communautaire, API native — aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès." : {
+
+    },
     "Ça peut prendre quelques secondes, merci de patienter." : {
 
     },
@@ -194,6 +210,9 @@
 
     },
     "Ces commandes fonctionnent avec « Dis Siri, » ou depuis l'app Raccourcis. La première utilisation demande d'activer les raccourcis EbookRequest." : {
+
+    },
+    "Cette action est définitive, quel que soit le statut de la demande." : {
 
     },
     "Cette fonctionnalité n'est pas activée sur votre serveur." : {
@@ -436,6 +455,9 @@
     "Les livres téléchargés depuis la Bibliothèque ou les Demandes s'affichent ici tant qu'ils restent sur l'appareil." : {
 
     },
+    "LibGen" : {
+
+    },
     "Lié à %@ demande(s)" : {
 
     },
@@ -551,6 +573,9 @@
     "Quota d'envois par email" : {
 
     },
+    "Quota de demandes" : {
+
+    },
     "Quota Valentine" : {
 
     },
@@ -573,6 +598,9 @@
 
     },
     "Répartition des demandes" : {
+
+    },
+    "Repli quand Anna's Archive est inaccessible (protection anti-bot) — aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics." : {
 
     },
     "Repli uniquement" : {

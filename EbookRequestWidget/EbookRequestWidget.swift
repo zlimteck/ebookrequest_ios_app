@@ -1,40 +1,48 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 import UIKit
 
-struct Provider: TimelineProvider {
+struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(
             date: Date(),
             snapshot: WidgetSnapshot(
                 pendingRequestsCount: 3,
-                currentlyReading: .init(title: "Le nom du vent", author: "Patrick Rothfuss", progress: 42),
                 updatedAt: Date(),
+                pendingRequests: [
+                    .init(id: "p1", title: "Le Trône de fer", author: "George R. R. Martin"),
+                    .init(id: "p2", title: "Fondation", author: "Isaac Asimov"),
+                ],
+                currentlyReadingBooks: [
+                    .init(id: "r1", title: "Le nom du vent", author: "Patrick Rothfuss", progress: 42),
+                ],
                 recentCompleted: [
                     .init(id: "1", title: "Le nom du vent", author: "Patrick Rothfuss", coverFilename: nil),
                     .init(id: "2", title: "Dune", author: "Frank Herbert", coverFilename: nil),
                 ]
             ),
-            themeID: "violet"
+            themeID: "violet",
+            displayMode: .auto
         )
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        completion(currentEntry())
+    func snapshot(for configuration: WidgetDisplayModeIntent, in context: Context) async -> SnapshotEntry {
+        currentEntry(mode: configuration.mode)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+    func timeline(for configuration: WidgetDisplayModeIntent, in context: Context) async -> Timeline<SnapshotEntry> {
         // The app pushes a fresh snapshot + reload every time Profile loads, so this scheduled
         // refresh is just a safety net for whenever the app hasn't been opened in a while.
         let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date().addingTimeInterval(1800)
-        completion(Timeline(entries: [currentEntry()], policy: .after(nextUpdate)))
+        return Timeline(entries: [currentEntry(mode: configuration.mode)], policy: .after(nextUpdate))
     }
 
-    private func currentEntry() -> SnapshotEntry {
+    private func currentEntry(mode: WidgetDisplayMode) -> SnapshotEntry {
         let snapshot = WidgetSharedStore.loadSnapshot()
-            ?? WidgetSnapshot(pendingRequestsCount: 0, currentlyReading: nil, updatedAt: Date())
+            ?? WidgetSnapshot(pendingRequestsCount: 0, updatedAt: Date())
         let themeID = WidgetSharedStore.defaults.string(forKey: "selectedThemeID") ?? "violet"
-        return SnapshotEntry(date: Date(), snapshot: snapshot, themeID: themeID)
+        return SnapshotEntry(date: Date(), snapshot: snapshot, themeID: themeID, displayMode: mode)
     }
 }
 
@@ -42,6 +50,7 @@ struct SnapshotEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
     let themeID: String
+    var displayMode: WidgetDisplayMode = .auto
 
     var theme: AppThemeOption { AppThemeOption.all.first { $0.id == themeID } ?? .violet }
 }
@@ -58,9 +67,22 @@ struct EbookRequestWidgetEntryView: View {
             case .systemLarge:
                 LargeWidgetView(entry: entry)
             default:
-                MediumWidgetView(entry: entry)
+                // `.systemExtraLargePortrait` (iOS 27+, a new "full page" Home Screen size) isn't
+                // a case this `switch` can pattern-match directly on a 26.0 deployment target —
+                // compared by value instead, inside its own availability guard, the standard way
+                // to react to a newer enum case without raising the whole target's minimum OS.
+                if #available(iOS 27.0, *), family == .systemExtraLargePortrait {
+                    ExtraLargePortraitWidgetView(entry: entry)
+                } else {
+                    MediumWidgetView(entry: entry)
+                }
             }
         }
+        // Falls back to opening Demandes for any tap not already covered by a more specific
+        // `Link`/`Button` inside the widget (e.g. the small widget's pending count has no inner
+        // tap target of its own) — previously this widget had no `widgetURL` at all, so a tap on
+        // the small widget just opened the app to whatever screen it last had open.
+        .widgetURL(URL(string: "ebookrequest://requests"))
         .containerBackground(for: .widget) {
             LinearGradient(
                 colors: [entry.theme.backgroundTop, entry.theme.backgroundMid, entry.theme.backgroundBottom],
@@ -75,13 +97,21 @@ private func requestURL(_ id: String) -> URL {
     URL(string: "ebookrequest://request/\(id)") ?? URL(string: "ebookrequest://requests")!
 }
 
+private func readingEntryURL(_ id: String) -> URL {
+    URL(string: "ebookrequest://reading/\(id)") ?? URL(string: "ebookrequest://requests")!
+}
+
+/// Was specific to `CompletedBook` — generalized to a plain filename so "en attente" and "en
+/// cours de lecture" rows can show a real cover too, same as "prêts à lire" already did (there
+/// was never a technical reason the other two couldn't, just nothing had populated a filename
+/// for them yet — see `WidgetCoverSync`).
 private struct CoverView: View {
-    let book: WidgetSnapshot.CompletedBook
+    let coverFilename: String?
     let theme: AppThemeOption
 
     var body: some View {
         Group {
-            if let filename = book.coverFilename,
+            if let filename = coverFilename,
                let data = WidgetCoverStore.imageData(filename: filename),
                let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
@@ -102,23 +132,123 @@ private struct CompletedRow: View {
     var coverHeight: CGFloat = 54
 
     var body: some View {
-        Link(destination: requestURL(book.id)) {
+        HStack(spacing: 8) {
+            // Opens that request's detail in the app — a separate tap target from the checkmark
+            // button below, not nested inside it (a `Button` nested in a `Link`, or vice versa,
+            // doesn't work reliably in a widget).
+            Link(destination: requestURL(book.id)) {
+                HStack(spacing: 10) {
+                    CoverView(coverFilename: book.coverFilename, theme: theme)
+                        .frame(width: coverHeight * 0.68, height: coverHeight)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(book.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        Text(book.author)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            // Marks the book read in place, via `MarkRequestAsReadIntent` — no need to open the
+            // app at all for this one action. `.plain` so the whole row doesn't inherit a
+            // standard button chrome/tint from this child.
+            Button(intent: MarkRequestAsReadIntent(requestId: book.id)) {
+                Image(systemName: "checkmark.circle")
+                    .font(.title3)
+                    .foregroundStyle(theme.brand)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+private struct ReadingRow: View {
+    let book: WidgetSnapshot.ReadingBook
+    let theme: AppThemeOption
+    var coverHeight: CGFloat = 54
+
+    var body: some View {
+        // The whole row is one tap target (unlike `CompletedRow`, there's no second action here
+        // yet) — opens that book's own Bibliothèque entry, not the generic Demandes screen the
+        // widget used to fall back to (no `Link` at all here previously, just static text, so
+        // any tap landed on the widget's own `widgetURL` fallback instead).
+        Link(destination: readingEntryURL(book.id)) {
             HStack(spacing: 10) {
-                CoverView(book: book, theme: theme)
+                CoverView(coverFilename: book.coverFilename, theme: theme)
                     .frame(width: coverHeight * 0.68, height: coverHeight)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(book.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
-                        .lineLimit(2)
+                        .lineLimit(1)
                     Text(book.author)
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                    ProgressView(value: Double(book.progress), total: 100)
+                        .tint(theme.brand)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+private struct PendingRow: View {
+    let request: WidgetSnapshot.PendingRequest
+    let theme: AppThemeOption
+    var coverHeight: CGFloat = 40
+
+    var body: some View {
+        Link(destination: requestURL(request.id)) {
+            HStack(spacing: 8) {
+                CoverView(coverFilename: request.coverFilename, theme: theme)
+                    .frame(width: coverHeight * 0.68, height: coverHeight)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(request.title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(request.author)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
         }
+    }
+}
+
+/// What the right-hand (medium) / main (large) pane of the widget actually shows, resolved from
+/// `SnapshotEntry.displayMode` — `.auto` keeps the original "completed if any, else reading, else
+/// empty" behavior; the other three force one section even when it's empty, for someone who
+/// configured the widget (long-press → "Modifier le widget") to only ever show one thing.
+private enum ResolvedSection {
+    case completed([WidgetSnapshot.CompletedBook])
+    case reading([WidgetSnapshot.ReadingBook])
+    case pendingFocus([WidgetSnapshot.PendingRequest])
+    case empty
+}
+
+private func resolvedSection(for entry: SnapshotEntry) -> ResolvedSection {
+    switch entry.displayMode {
+    case .completed:
+        if let books = entry.snapshot.recentCompleted, !books.isEmpty { return .completed(books) }
+        return .empty
+    case .reading:
+        if let books = entry.snapshot.currentlyReadingBooks, !books.isEmpty { return .reading(books) }
+        return .empty
+    case .pending:
+        return .pendingFocus(entry.snapshot.pendingRequests ?? [])
+    case .auto:
+        if let books = entry.snapshot.recentCompleted, !books.isEmpty { return .completed(books) }
+        if let reading = entry.snapshot.currentlyReadingBooks, !reading.isEmpty { return .reading(reading) }
+        return .empty
     }
 }
 
@@ -153,12 +283,16 @@ private struct SmallWidgetView: View {
     let entry: SnapshotEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "list.bullet.rectangle.fill")
                 .font(.title3)
                 .foregroundStyle(entry.theme.brand)
-            Spacer()
-            PendingCount(entry: entry)
+            Spacer(minLength: 4)
+            // `compact: true` — the full variant's "demandes en attente" doesn't fit this
+            // family's width at `.caption2` and was clipping to "demandes en at…". The compact
+            // one ("en attente") is exactly what the medium widget already uses for the same
+            // reason, in its own narrower left column.
+            PendingCount(entry: entry, compact: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding()
@@ -182,7 +316,8 @@ private struct MediumWidgetView: View {
                 .fill(.white.opacity(0.15))
                 .frame(width: 1)
 
-            if let books = entry.snapshot.recentCompleted, !books.isEmpty {
+            switch resolvedSection(for: entry) {
+            case .completed(let books):
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: "PRÊTS À LIRE", theme: entry.theme)
                     ForEach(books.prefix(2)) { book in
@@ -191,22 +326,29 @@ private struct MediumWidgetView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            } else if let reading = entry.snapshot.currentlyReading {
+            case .reading(let books):
                 VStack(alignment: .leading, spacing: 6) {
                     SectionLabel(text: "EN COURS DE LECTURE", theme: entry.theme)
-                    Text(reading.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    Text(reading.author)
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .lineLimit(1)
-                    ProgressView(value: Double(reading.progress), total: 100)
-                        .tint(entry.theme.brand)
+                    if let first = books.first {
+                        ReadingRow(book: first, theme: entry.theme)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
+            case .pendingFocus(let pending):
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel(text: "EN ATTENTE", theme: entry.theme)
+                    if pending.isEmpty {
+                        Text(entry.snapshot.pendingRequestsCount > 1 ? "\(entry.snapshot.pendingRequestsCount) demandes en cours de traitement" : "\(entry.snapshot.pendingRequestsCount) demande en cours de traitement")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.8))
+                    } else {
+                        ForEach(pending.prefix(2)) { request in
+                            PendingRow(request: request, theme: entry.theme)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            case .empty:
                 Text("Aucun livre prêt pour le moment")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
@@ -241,7 +383,8 @@ private struct LargeWidgetView: View {
             .padding(10)
             .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
 
-            if let books = entry.snapshot.recentCompleted, !books.isEmpty {
+            switch resolvedSection(for: entry) {
+            case .completed(let books):
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: "PRÊTS À LIRE", theme: entry.theme)
                     ForEach(books.prefix(3)) { book in
@@ -252,27 +395,42 @@ private struct LargeWidgetView: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
-            } else if let reading = entry.snapshot.currentlyReading {
-                VStack(alignment: .leading, spacing: 8) {
+            case .reading(let books):
+                VStack(alignment: .leading, spacing: 10) {
                     SectionLabel(text: "EN COURS DE LECTURE", theme: entry.theme)
-                    Text(reading.title)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    Text(reading.author)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.7))
-                    ProgressView(value: Double(reading.progress), total: 100)
-                        .tint(entry.theme.brand)
-                    Text("\(reading.progress)% lu")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.6))
+                    ForEach(books.prefix(2)) { book in
+                        ReadingRow(book: book, theme: entry.theme)
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
-            } else {
+            case .pendingFocus(let pending):
+                if pending.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "clock.fill")
+                            .font(.title)
+                            .foregroundStyle(entry.theme.brand.opacity(0.8))
+                        Text(entry.snapshot.pendingRequestsCount > 1 ? "\(entry.snapshot.pendingRequestsCount) demandes en cours de traitement" : "\(entry.snapshot.pendingRequestsCount) demande en cours de traitement")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionLabel(text: "EN ATTENTE", theme: entry.theme)
+                        ForEach(pending.prefix(3)) { request in
+                            PendingRow(request: request, theme: entry.theme)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
+                }
+            case .empty:
                 VStack(spacing: 8) {
                     Image(systemName: "book.closed")
                         .font(.title)
@@ -289,16 +447,126 @@ private struct LargeWidgetView: View {
     }
 }
 
+/// `.systemExtraLargePortrait` (iOS 27+) — a whole-page Home Screen widget, genuinely more room
+/// than `LargeWidgetView` has. Rather than reuse `resolvedSection`'s "pick exactly one section"
+/// logic (built for the cramped medium/large sizes), this shows pending count, completed books
+/// (more of them) AND currently-reading progress together whenever each is actually available —
+/// a forced `displayMode` still narrows it to one section, same as the other sizes, for someone
+/// who wants this instance focused on a single thing despite the space.
+/// Even on the whole-page family there's no scrolling in a widget — stacking the pending/
+/// reading/completed sections unconstrained (the first version of this view) could render taller
+/// than the actual canvas and get clipped mid-row. Fixed the same way `MediumWidgetView`/
+/// `LargeWidgetView` already avoid it: exactly one section at a time via `resolvedSection(for:)`,
+/// just with bigger prefixes since this size has more room than they do.
+private struct ExtraLargePortraitWidgetView: View {
+    let entry: SnapshotEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "books.vertical.fill")
+                    .font(.title2)
+                    .foregroundStyle(entry.theme.brand)
+                Text("EbookRequest")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+
+            HStack {
+                PendingCount(entry: entry)
+                Spacer()
+                Image(systemName: "list.bullet.rectangle.fill")
+                    .font(.title)
+                    .foregroundStyle(entry.theme.brand)
+            }
+            .padding(14)
+            .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+
+            switch resolvedSection(for: entry) {
+            case .completed(let books):
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionLabel(text: "PRÊTS À LIRE", theme: entry.theme)
+                    ForEach(books.prefix(5)) { book in
+                        CompletedRow(book: book, theme: entry.theme, coverHeight: 56)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+            case .reading(let books):
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionLabel(text: "EN COURS DE LECTURE", theme: entry.theme)
+                    ForEach(books.prefix(4)) { book in
+                        ReadingRow(book: book, theme: entry.theme)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+            case .pendingFocus(let pending):
+                if pending.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "clock.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(entry.theme.brand.opacity(0.8))
+                        Text(entry.snapshot.pendingRequestsCount > 1 ? "\(entry.snapshot.pendingRequestsCount) demandes en cours de traitement" : "\(entry.snapshot.pendingRequestsCount) demande en cours de traitement")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(text: "EN ATTENTE", theme: entry.theme)
+                        ForEach(pending.prefix(6)) { request in
+                            PendingRow(request: request, theme: entry.theme)
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+                }
+            case .empty:
+                VStack(spacing: 10) {
+                    Image(systemName: "book.closed")
+                        .font(.largeTitle)
+                        .foregroundStyle(.white.opacity(0.35))
+                    Text("Aucun livre prêt pour le moment")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding()
+    }
+}
+
+/// Built once, not inline in `supportedFamilies(...)` — `.systemExtraLargePortrait` only exists
+/// from iOS 27, so including it has to go through its own availability check rather than a bare
+/// array literal (which would need the whole file's deployment target raised to 27 otherwise).
+private var supportedWidgetFamilies: [WidgetFamily] {
+    var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    if #available(iOS 27.0, *) {
+        families.append(.systemExtraLargePortrait)
+    }
+    return families
+}
+
 struct EbookRequestWidget: Widget {
     let kind: String = "EbookRequestWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+        // `AppIntentConfiguration`, not `StaticConfiguration` — lets someone long-press →
+        // "Modifier le widget" and pick what this instance focuses on (`WidgetDisplayModeIntent`),
+        // instead of the app always deciding for them. An already-placed widget gets the
+        // `.auto` default automatically, so this is not a breaking change for existing users.
+        AppIntentConfiguration(kind: kind, intent: WidgetDisplayModeIntent.self, provider: Provider()) { entry in
             EbookRequestWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("EbookRequest")
         .description("Vos derniers livres prêts à lire et vos demandes en attente.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies(supportedWidgetFamilies)
     }
 }
 

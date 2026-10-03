@@ -51,6 +51,36 @@ struct ConnectorsService {
         return response.ok
     }
 
+    // MARK: LibGen / Fourtoutici — same shape, same three endpoints each
+
+    func libgenConfig() async throws -> SimpleConnectorConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/libgen"))
+    }
+
+    func updateLibgen(_ config: SimpleConnectorConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/connectors/libgen", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    func pingLibgen() async throws -> Bool {
+        let response: PingResponse = try await client.send(APIEndpoint(path: "/api/connectors/libgen/ping"))
+        return response.ok
+    }
+
+    func fourtouticiConfig() async throws -> SimpleConnectorConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/fourtoutici"))
+    }
+
+    func updateFourtoutici(_ config: SimpleConnectorConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/connectors/fourtoutici", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    func pingFourtoutici() async throws -> Bool {
+        let response: PingResponse = try await client.send(APIEndpoint(path: "/api/connectors/fourtoutici/ping"))
+        return response.ok
+    }
+
     // MARK: Email notification prefs (admin-wide, not SMTP config)
 
     func emailPrefs() async throws -> EmailNotificationPrefs {

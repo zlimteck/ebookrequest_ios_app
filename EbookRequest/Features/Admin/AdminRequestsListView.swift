@@ -3,6 +3,10 @@ import SwiftUI
 struct AdminRequestsListView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: AdminRequestsViewModel?
+    /// Swiping sets this instead of deleting immediately — a confirmation step, same as the
+    /// toolbar button this swipe action replaced used to show, since this bypasses the
+    /// pending/canceled-only restriction a regular user is held to and notifies them either way.
+    @State private var pendingDelete: BookRequest?
     var pendingRequestId: Binding<String?> = .constant(nil)
     var path: Binding<NavigationPath> = .constant(NavigationPath())
 
@@ -34,6 +38,19 @@ struct AdminRequestsListView: View {
             await viewModel?.load()
             pushPendingRequestIfNeeded()
         }
+        .confirmationDialog("Supprimer cette demande ?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Supprimer", role: .destructive) {
+                if let request = pendingDelete {
+                    Task { await viewModel?.delete(request) }
+                }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("Cette action est définitive, quel que soit le statut de la demande.")
+        }
     }
 
     private func pushPendingRequestIfNeeded() {
@@ -63,6 +80,17 @@ struct AdminRequestsListView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+                // Swipe, not a toolbar button on the detail screen — deleting straight from the
+                // list is one gesture instead of "open the request, then tap trash", and matches
+                // every other destructive list action in this app (Bibliothèque, Demandes...).
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        pendingDelete = request
+                    } label: {
+                        Label("Supprimer", systemImage: "trash")
+                    }
+                    .tint(AppTheme.statusRed)
+                }
             }
         }
         .listStyle(.plain)

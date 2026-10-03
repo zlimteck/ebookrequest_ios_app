@@ -117,6 +117,7 @@ struct InvitationsView: View {
                     } label: {
                         Label("Annuler", systemImage: "trash")
                     }
+                    .tint(AppTheme.statusRed)
                     if invitation.status == .pending || invitation.status == .expired {
                         Button {
                             Task { await viewModel.resend(invitation) }
@@ -215,6 +216,7 @@ struct InvitationsView: View {
                     } label: {
                         Label("Supprimer", systemImage: "trash")
                     }
+                    .tint(AppTheme.statusRed)
                     Button {
                         Task { await viewModel.toggleCode(code) }
                     } label: {

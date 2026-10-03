@@ -70,6 +70,7 @@ struct AdminUsersListView: View {
                     } label: {
                         Label("Supprimer", systemImage: "trash")
                     }
+                    .tint(AppTheme.statusRed)
                     Button {
                         Task { await viewModel.toggleActive(user) }
                     } label: {

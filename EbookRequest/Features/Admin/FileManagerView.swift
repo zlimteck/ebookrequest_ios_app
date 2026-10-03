@@ -124,6 +124,7 @@ struct FileManagerView: View {
                         } label: {
                             Label("Supprimer", systemImage: "trash")
                         }
+                        .tint(AppTheme.statusRed)
                     }
                     .swipeActions(edge: .leading) {
                         Button {

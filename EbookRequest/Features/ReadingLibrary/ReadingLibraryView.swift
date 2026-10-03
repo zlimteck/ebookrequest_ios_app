@@ -111,6 +111,7 @@ struct ReadingLibraryView: View {
                             } label: {
                                 Label("Retirer", systemImage: "trash")
                             }
+                            .tint(AppTheme.statusRed)
                         }
                         .swipeActions(edge: .leading) {
                             Button {
@@ -138,6 +139,11 @@ struct ReadingLibraryView: View {
     private func statusFilterMenu(_ viewModel: ReadingLibraryViewModel) -> some View {
         @Bindable var viewModel = viewModel
         return Menu {
+            Picker("Trier par", selection: $viewModel.sortOption) {
+                ForEach(LibrarySort.allCases) { sort in
+                    Text(sort.displayName).tag(sort)
+                }
+            }
             Picker("Statut", selection: $viewModel.statusFilter) {
                 ForEach(LibraryFilter.allCases) { filter in
                     Text(filter.displayName).tag(filter)

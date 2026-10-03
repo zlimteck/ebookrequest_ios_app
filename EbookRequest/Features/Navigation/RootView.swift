@@ -118,6 +118,14 @@ struct RootView: View {
             }
             return
         }
+        if url.host == "reading", let entryId = url.pathComponents.last, entryId != "/" {
+            selection = .readingLibrary
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                NotificationCenter.default.post(name: .openReadingEntry, object: entryId)
+            }
+            return
+        }
         if url.host == "admin-request", let requestId = url.pathComponents.last, requestId != "/" {
             selection = .profile
             Task {
@@ -127,7 +135,15 @@ struct RootView: View {
             return
         }
         selection = .requests
-        guard url.host == "request", let requestId = url.pathComponents.last, requestId != "/" else { return }
+        guard url.host == "request", let requestId = url.pathComponents.last, requestId != "/" else {
+            // No specific request named (the small widget's bare `ebookrequest://requests`,
+            // its `widgetURL` for the whole tap area) — switching tabs alone isn't enough if
+            // Demandes already had something pushed (a request detail left open before the app
+            // was backgrounded): without this, tapping the widget looked like it did nothing,
+            // since the tab was already `.requests` and that stale detail screen stayed on top.
+            requestsPath = NavigationPath()
+            return
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             NotificationCenter.default.post(name: .openRequest, object: requestId)
