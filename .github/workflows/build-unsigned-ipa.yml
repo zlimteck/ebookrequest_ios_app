@@ -19,7 +19,13 @@ permissions:
 
 jobs:
   build-unsigned-ipa:
-    runs-on: macos-15
+    # `xcode-27` is GitHub's dedicated Xcode 27 runner image (arm64-only, no Intel fallback if
+    # the label is ever renamed). Needed because EbookRequestWidget.swift references
+    # `.systemExtraLargePortrait` (iOS 27+ SDK symbol) — the old `macos-15` + Xcode 26.2 image
+    # doesn't define that symbol at all, so no runtime #available guard can help at compile time.
+    # No explicit `xcode-select` needed: this image's default Xcode *is* 27 — the version-logging
+    # step below exists so a future failure shows exactly what's installed instead of assuming.
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
@@ -34,8 +40,11 @@ jobs:
             echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Select Xcode 26.2
-        run: sudo xcode-select -s /Applications/Xcode_26.2.app
+      - name: Log toolchain versions
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version
 
       - name: Install XcodeGen
         run: brew install xcodegen
