@@ -81,6 +81,22 @@ struct ConnectorsService {
         return response.ok
     }
 
+    // MARK: Ultim-Zone — search-only (no download), two separately-masked session secrets
+
+    func ultimZoneConfig() async throws -> UltimZoneConnectorConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/ultimzone"))
+    }
+
+    func updateUltimZone(_ config: UltimZoneConnectorConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/connectors/ultimzone", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    func pingUltimZone() async throws -> Bool {
+        let response: PingResponse = try await client.send(APIEndpoint(path: "/api/connectors/ultimzone/ping"))
+        return response.ok
+    }
+
     // MARK: Email notification prefs (admin-wide, not SMTP config)
 
     func emailPrefs() async throws -> EmailNotificationPrefs {

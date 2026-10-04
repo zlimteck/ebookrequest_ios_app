@@ -58,6 +58,14 @@ struct ConnectorsSearchView: View {
                                 fourtouticiRow(result)
                             }
                         }
+                        connectorSection(
+                            title: "Ultim-Zone", systemImage: "u.circle",
+                            state: viewModel.ultimZoneState, isLoading: viewModel.isSearching
+                        ) {
+                            ForEach(viewModel.ultimZoneResults) { result in
+                                ultimZoneRow(result)
+                            }
+                        }
                     }
                 }
                 .padding(20)
@@ -173,6 +181,29 @@ struct ConnectorsSearchView: View {
         ) {
             Task { await viewModel.download(mirror: result) }
         }
+    }
+
+    /// No download action — Ultim-Zone only lists forum topics with links to third-party hosts,
+    /// the admin has to open the topic and fetch the file by hand (matches the web admin's own
+    /// row: title + category + a single "open" link, nothing else).
+    private func ultimZoneRow(_ result: AdminUltimZoneSearchResult) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.title).font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
+                if let category = result.category, !category.isEmpty {
+                    Text(category).font(.caption2).foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+            Spacer()
+            if let urlString = result.annaUrl, let url = URL(string: urlString) {
+                Link(destination: url) {
+                    Label("Ouvrir le topic", systemImage: "arrow.up.right.square")
+                        .labelStyle(.iconOnly)
+                }
+                .foregroundStyle(AppTheme.textSecondary)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private func fourtouticiRow(_ result: AdminFourtouticiSearchResult) -> some View {

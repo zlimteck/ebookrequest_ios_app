@@ -14,6 +14,14 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.20",
+            date: "4 octobre 2026",
+            highlights: [
+                "Admin > Connecteurs : prise en charge d'un nouveau connecteur de recherche, sans téléchargement automatique",
+                "Admin : ce connecteur apparaît aussi dans Santé des services et dans le filtre des logs de téléchargement",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.19",
             date: "3 octobre 2026",
             highlights: [

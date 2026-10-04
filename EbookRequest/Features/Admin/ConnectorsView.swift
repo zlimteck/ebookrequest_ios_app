@@ -43,6 +43,7 @@ struct ConnectorsView: View {
             annasArchiveSection(viewModel)
             libgenSection(viewModel)
             fourtouticiSection(viewModel)
+            ultimZoneSection(viewModel)
             googleBooksSection(viewModel)
             hardcoverSection(viewModel)
             aiProviderSection(viewModel)
@@ -215,7 +216,7 @@ struct ConnectorsView: View {
         } header: {
             Text("LibGen")
         } footer: {
-            Text("Repli quand Anna's Archive est inaccessible (protection anti-bot) — aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics.")
+            Text("Repli quand Anna's Archive est inaccessible (protection anti-bot), aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics.")
         }
         .listRowBackground(AppTheme.cardFill)
     }
@@ -266,7 +267,64 @@ struct ConnectorsView: View {
         } header: {
             Text("Fourtoutici")
         } footer: {
-            Text("Bibliothèque communautaire, API native — aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès.")
+            Text("Bibliothèque communautaire, API native, aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func ultimZoneSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Toggle("Activé", isOn: $viewModel.ultimZoneEnabled)
+                .tint(AppTheme.brand)
+            TextField("URL", text: $viewModel.ultimZoneURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            SecureField(viewModel.ultimZoneHasPhpsessid ? "PHPSESSID enregistré" : "PHPSESSID", text: $viewModel.ultimZonePhpsessid)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            SecureField(viewModel.ultimZoneHasFluxCookie ? "flux_cookie enregistré" : "__Host-flux_cookie", text: $viewModel.ultimZoneFluxCookie)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+            if let pingResult = viewModel.ultimZonePingResult {
+                Label(
+                    pingResult ? "Session valide" : "Session invalide ou expirée",
+                    systemImage: pingResult ? "checkmark.circle.fill" : "xmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(pingResult ? AppTheme.statusGreen : AppTheme.statusRed)
+            }
+
+            HStack {
+                Button("Tester la session") {
+                    Task { await viewModel.pingUltimZone() }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isPingingUltimZone)
+
+                Spacer()
+
+                Button("Enregistrer") {
+                    Task { await viewModel.saveUltimZone() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSavingUltimZone)
+            }
+            if viewModel.isPingingUltimZone || viewModel.isSavingUltimZone {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.ultimZoneErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("Ultim-Zone")
+        } footer: {
+            Text("Forum listant des liens vers des hébergeurs tiers (BD, Comics, Mangas, Romans, Livres), recherche uniquement, pas de téléchargement automatique : ouvrez le topic pour récupérer le lien vous-même. Le PHPSESSID et le __Host-flux_cookie se récupèrent depuis les cookies de votre navigateur, une fois connecté au forum. Comme le site n'autorise pas de connexion automatisée, une session expirée doit être renouvelée à la main, vous serez alerté par email/notification le cas échéant.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

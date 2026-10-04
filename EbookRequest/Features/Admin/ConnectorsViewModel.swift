@@ -43,6 +43,19 @@ final class ConnectorsViewModel {
     var isPingingFourtoutici = false
     var fourtouticiErrorMessage: String?
 
+    // Ultim-Zone (forum BD/Comics/Mangas, recherche seule — pas de téléchargement auto, deux
+    // secrets de session collés depuis le navigateur de l'admin, chacun masqué séparément)
+    var ultimZoneEnabled = false
+    var ultimZoneURL = ""
+    var ultimZonePhpsessid = ""
+    var ultimZoneHasPhpsessid = false
+    var ultimZoneFluxCookie = ""
+    var ultimZoneHasFluxCookie = false
+    var ultimZonePingResult: Bool?
+    var isSavingUltimZone = false
+    var isPingingUltimZone = false
+    var ultimZoneErrorMessage: String?
+
     // Email notification prefs
     var emailEnabled = true
     var emailNotifyNewRequest = true
@@ -178,6 +191,7 @@ final class ConnectorsViewModel {
             async let annas = service.annasArchiveConfig()
             async let libgen = service.libgenConfig()
             async let fourtoutici = service.fourtouticiConfig()
+            async let ultimZone = service.ultimZoneConfig()
             async let email = service.emailPrefs()
             async let nextScan = service.valentineNextScan()
 
@@ -202,6 +216,14 @@ final class ConnectorsViewModel {
             let ftc = try? await fourtoutici
             fourtouticiEnabled = ftc?.enabled ?? false
             fourtouticiURL = ftc?.url ?? ""
+
+            let uz = try? await ultimZone
+            ultimZoneEnabled = uz?.enabled ?? false
+            ultimZoneURL = uz?.url ?? ""
+            ultimZonePhpsessid = uz?.phpsessid ?? ""
+            ultimZoneHasPhpsessid = uz?.hasPhpsessid ?? false
+            ultimZoneFluxCookie = uz?.fluxCookie ?? ""
+            ultimZoneHasFluxCookie = uz?.hasFluxCookie ?? false
 
             let e = try await email
             emailEnabled = e.enabled
@@ -749,6 +771,48 @@ final class ConnectorsViewModel {
         } catch {
             fourtouticiPingResult = false
             fourtouticiErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveUltimZone() async {
+        isSavingUltimZone = true
+        ultimZoneErrorMessage = nil
+        defer { isSavingUltimZone = false }
+        do {
+            let config = UltimZoneConnectorConfig(
+                enabled: ultimZoneEnabled, url: ultimZoneURL,
+                phpsessid: ultimZonePhpsessid, hasPhpsessid: ultimZoneHasPhpsessid,
+                fluxCookie: ultimZoneFluxCookie, hasFluxCookie: ultimZoneHasFluxCookie
+            )
+            try await service.updateUltimZone(config)
+        } catch let error as APIError {
+            ultimZoneErrorMessage = error.errorDescription
+        } catch {
+            ultimZoneErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Saves first (same as the web's own "Tester" button) — a ping tests whatever's already
+    /// persisted server-side, so an edited-but-unsaved cookie would otherwise test the stale one.
+    func pingUltimZone() async {
+        isPingingUltimZone = true
+        ultimZonePingResult = nil
+        ultimZoneErrorMessage = nil
+        defer { isPingingUltimZone = false }
+        do {
+            let config = UltimZoneConnectorConfig(
+                enabled: ultimZoneEnabled, url: ultimZoneURL,
+                phpsessid: ultimZonePhpsessid, hasPhpsessid: ultimZoneHasPhpsessid,
+                fluxCookie: ultimZoneFluxCookie, hasFluxCookie: ultimZoneHasFluxCookie
+            )
+            try await service.updateUltimZone(config)
+            ultimZonePingResult = try await service.pingUltimZone()
+        } catch let error as APIError {
+            ultimZonePingResult = false
+            ultimZoneErrorMessage = error.errorDescription
+        } catch {
+            ultimZonePingResult = false
+            ultimZoneErrorMessage = error.localizedDescription
         }
     }
 

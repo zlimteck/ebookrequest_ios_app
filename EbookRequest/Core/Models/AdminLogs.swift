@@ -55,6 +55,7 @@ struct DownloadLogEntry: Decodable, Identifiable, Hashable, Sendable {
         case "valentine": return "Valentine"
         case "annasarchive": return "Anna's Archive"
         case "fourtoutici": return "Fourtoutici"
+        case "ultimzone": return "Ultim-Zone"
         case "manual": return "Manuel"
         default: return connector.capitalized
         }

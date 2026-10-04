@@ -209,7 +209,7 @@
     "Bibliothèque (CSV)" : {
 
     },
-    "Bibliothèque communautaire, API native — aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès." : {
+    "Bibliothèque communautaire, API native, aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès." : {
 
     },
     "Ça peut prendre quelques secondes, merci de patienter." : {
@@ -408,6 +408,9 @@
 
     },
     "Format attendu : 2024, 2024-06 ou 2024-06-15." : {
+
+    },
+    "Forum listant des liens vers des hébergeurs tiers (BD, Comics, Mangas, Romans, Livres), recherche uniquement, pas de téléchargement automatique : ouvrez le topic pour récupérer le lien vous-même. Le PHPSESSID et le __Host-flux_cookie se récupèrent depuis les cookies de votre navigateur, une fois connecté au forum. Comme le site n'autorise pas de connexion automatisée, une session expirée doit être renouvelée à la main, vous serez alerté par email/notification le cas échéant." : {
 
     },
     "Fournisseur email (SMTP/Resend)" : {
@@ -615,7 +618,7 @@
     "Répartition des demandes" : {
 
     },
-    "Repli quand Anna's Archive est inaccessible (protection anti-bot) — aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics." : {
+    "Repli quand Anna's Archive est inaccessible (protection anti-bot), aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics." : {
 
     },
     "Repli uniquement" : {
@@ -743,6 +746,9 @@
 
     },
     "Toutes vos demandes, votre bibliothèque et vos sessions seront supprimées définitivement. Tapez « confirme » pour valider." : {
+
+    },
+    "Ultim-Zone" : {
 
     },
     "Un email vérifié est requis pour activer la livraison Kindle." : {

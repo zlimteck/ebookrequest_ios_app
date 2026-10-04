@@ -1,8 +1,10 @@
 import Foundation
 
-/// Admin-only manual search across the 4 direct-download connectors, and the matching
-/// "download this result and complete the request" actions — the iOS counterpart of the web
-/// admin's "Rechercher sur les connecteurs" modal.
+/// Admin-only manual search across the direct-download connectors (Valentine, Anna's Archive,
+/// LibGen, Fourtoutici), and the matching "download this result and complete the request"
+/// actions — the iOS counterpart of the web admin's "Rechercher sur les connecteurs" modal.
+/// Also searches Ultim-Zone, a search-only forum connector with no download action of its own
+/// (see `searchUltimZone`).
 struct ConnectorsSearchService {
     let client: APIClient
 
@@ -24,6 +26,10 @@ struct ConnectorsSearchService {
 
     func searchFourtoutici(query: String) async throws -> ConnectorSearchResponse<AdminFourtouticiSearchResult> {
         try await client.send(APIEndpoint(path: "/api/connectors/fourtoutici/search", queryItems: [URLQueryItem(name: "q", value: query)]))
+    }
+
+    func searchUltimZone(query: String) async throws -> ConnectorSearchResponse<AdminUltimZoneSearchResult> {
+        try await client.send(APIEndpoint(path: "/api/connectors/ultimzone/search", queryItems: [URLQueryItem(name: "q", value: query)]))
     }
 
     func downloadFromValentine(requestId: String, ebookId: String) async throws {

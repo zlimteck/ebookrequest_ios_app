@@ -86,3 +86,16 @@ struct AdminFourtouticiSearchResult: Decodable, Identifiable, Hashable, Sendable
         category = try container.decodeIfPresent(String.self, forKey: .category)
     }
 }
+
+/// `GET /api/connectors/ultimzone/search` — a forum that only lists links to third-party
+/// hosts, never files of its own: no `md5`/`format`/`size`/download, just enough to open the
+/// topic (`annaUrl` is the server's field name, reused from the Anna's Archive/LibGen shape it
+/// was copy-adapted from — it's really just "the link to open", not an Anna's Archive URL).
+struct AdminUltimZoneSearchResult: Decodable, Identifiable, Hashable, Sendable {
+    let topicId: String
+    let title: String
+    let category: String?
+    let annaUrl: String?
+
+    var id: String { topicId }
+}

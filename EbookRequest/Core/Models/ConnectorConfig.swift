@@ -32,6 +32,28 @@ struct SimpleConnectorConfig: Codable, Equatable, Sendable {
     var url: String
 }
 
+/// `GET/PUT /api/connectors/ultimzone` — a search-only forum connector (BD/Comics/Mangas/
+/// Romans/Livres), no automated download: the forum only lists links to third-party hosts
+/// (1fichier, Uptobox...), so an admin opens the topic link and fetches the file by hand.
+/// Auth is two separate session values pasted from the admin's own logged-in browser (no
+/// programmatic login — the site's login page has an hCaptcha), each encrypted/masked
+/// independently server-side, same `"••••••••"`/`_hasX` pattern as `ValentineConnectorConfig`'s
+/// password.
+struct UltimZoneConnectorConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+    var phpsessid: String
+    var hasPhpsessid: Bool
+    var fluxCookie: String
+    var hasFluxCookie: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, url, phpsessid, fluxCookie
+        case hasPhpsessid = "_hasPhpsessid"
+        case hasFluxCookie = "_hasFluxCookie"
+    }
+}
+
 struct EmailNotificationPrefs: Codable, Equatable, Sendable {
     var enabled: Bool
     var notifyOnNewRequest: Bool

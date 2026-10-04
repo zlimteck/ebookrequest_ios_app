@@ -87,6 +87,8 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
     let valentine: ServiceStatus?
     let annasArchive: ServiceStatus?
     let mcp: ServiceStatus?
+    let fourtoutici: ServiceStatus?
+    let ultimZone: ServiceStatus?
 
     var entries: [(name: String, status: ServiceStatus?)] {
         [
@@ -96,6 +98,8 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
             ("Calibre-Web", calibreWeb),
             ("Valentine", valentine),
             ("Anna's Archive", annasArchive),
+            ("Fourtoutici", fourtoutici),
+            ("Ultim-Zone", ultimZone),
             ("MCP", mcp),
         ]
     }

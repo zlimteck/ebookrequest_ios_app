@@ -31,6 +31,11 @@ final class ConnectorsSearchViewModel {
     var fourtouticiResults: [AdminFourtouticiSearchResult] = []
     var fourtouticiState = ConnectorState()
 
+    /// Search-only — no `download(ultimZone:)`, see `ConnectorsSearchView`'s row for this one
+    /// (just an "Ouvrir le topic" link, matching the web admin's own minimal result row).
+    var ultimZoneResults: [AdminUltimZoneSearchResult] = []
+    var ultimZoneState = ConnectorState()
+
     private let requestId: String
     private let service: ConnectorsSearchService
 
@@ -55,7 +60,8 @@ final class ConnectorsSearchViewModel {
         async let annas = try? service.searchAnnasArchive(query: trimmed)
         async let libgen = try? service.searchLibgen(query: trimmed)
         async let fourtoutici = try? service.searchFourtoutici(query: trimmed)
-        let (valentineResponse, annasResponse, libgenResponse, fourtouticiResponse) = await (valentine, annas, libgen, fourtoutici)
+        async let ultimZone = try? service.searchUltimZone(query: trimmed)
+        let (valentineResponse, annasResponse, libgenResponse, fourtouticiResponse, ultimZoneResponse) = await (valentine, annas, libgen, fourtoutici, ultimZone)
 
         valentineResults = valentineResponse?.results ?? []
         valentineState = ConnectorState(disabled: valentineResponse?.disabled ?? false, unavailable: valentineResponse?.unavailable ?? (valentineResponse == nil))
@@ -69,6 +75,9 @@ final class ConnectorsSearchViewModel {
 
         fourtouticiResults = fourtouticiResponse?.results ?? []
         fourtouticiState = ConnectorState(disabled: fourtouticiResponse?.disabled ?? false, unavailable: fourtouticiResponse?.unavailable ?? (fourtouticiResponse == nil))
+
+        ultimZoneResults = ultimZoneResponse?.results ?? []
+        ultimZoneState = ConnectorState(disabled: ultimZoneResponse?.disabled ?? false, unavailable: ultimZoneResponse?.unavailable ?? (ultimZoneResponse == nil))
     }
 
     func download(valentine result: AdminValentineSearchResult) async {

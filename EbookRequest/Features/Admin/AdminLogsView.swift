@@ -131,6 +131,7 @@ struct AdminLogsView: View {
                     Text("Valentine").tag(String?.some("valentine"))
                     Text("Anna's Archive").tag(String?.some("annasarchive"))
                     Text("Fourtoutici").tag(String?.some("fourtoutici"))
+                    Text("Ultim-Zone").tag(String?.some("ultimzone"))
                     Text("Manuel").tag(String?.some("manual"))
                 }
                 Picker("Résultat", selection: $viewModel.downloadSuccessFilter) {
