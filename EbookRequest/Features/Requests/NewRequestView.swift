@@ -109,6 +109,13 @@ struct NewRequestView: View {
         }
         .fullScreenCover(isPresented: $isPresentingScanner) {
             BarcodeScannerSheet { isbn in
+                // The scanner button only shows in `.googleBooks` source, but `googleMode` can
+                // still be left on "Auteur"/"Titre + auteur" from a previous search — in which
+                // case the scanned ISBN was sent as an author name (or combined with a leftover
+                // author query) instead of a plain query, and the server's ISBN detection (which
+                // only looks at a bare `q`) never got a chance to kick in. Force `.title` so a
+                // scan always searches the ISBN itself, regardless of whatever mode was active.
+                viewModel?.googleMode = .title
                 viewModel?.query = isbn
                 Task { await viewModel?.search() }
             }
@@ -132,13 +139,22 @@ struct NewRequestView: View {
         }
         .task {
             if viewModel == nil {
+                // `initialQuery` is applied here, AFTER the view (and its `.searchable` search
+                // bar) has already appeared, rather than passed into the view model's init —
+                // `.searchable(text:)`'s backing UISearchBar syncs its displayed text
+                // asynchronously, and a value already set before the search bar exists for the
+                // first time can silently fail to show up (the `@State`/binding is correct, the
+                // UIKit text field just never picks it up). Setting it a beat after first
+                // appearance, once the search bar actually exists on screen, avoids that race.
                 let newViewModel = NewRequestViewModel(
-                    client: session.apiClient, initialQuery: initialQuery,
+                    client: session.apiClient,
                     isAdmin: session.currentUser?.isAdmin ?? false
                 )
                 viewModel = newViewModel
                 await newViewModel.loadGates()
                 if !initialQuery.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    newViewModel.query = initialQuery
                     await newViewModel.search()
                 }
             }
@@ -203,7 +219,17 @@ struct NewRequestView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .overlay {
-                if isCurrentResultListEmpty(viewModel) && !viewModel.isSearching && !viewModel.query.isEmpty && viewModel.searchError == nil {
+                // Previously showed nothing at all while `isSearching` — a scan (or any search)
+                // left a blank list for however long the request took, easy to mistake for a
+                // frozen screen rather than an in-progress one.
+                if isCurrentResultListEmpty(viewModel) && viewModel.isSearching {
+                    VStack(spacing: 10) {
+                        ProgressView().tint(AppTheme.brand)
+                        Text("Recherche en cours…")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                } else if isCurrentResultListEmpty(viewModel) && !viewModel.isSearching && !viewModel.query.isEmpty && viewModel.searchError == nil {
                     ContentUnavailableView.search(text: viewModel.query)
                 }
             }

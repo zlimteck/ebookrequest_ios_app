@@ -4,6 +4,7 @@ struct AddToReadingListView: View {
     @Environment(SessionManager.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: AddToReadingListViewModel?
+    var initialQuery: String = ""
     var onAdded: (() -> Void)?
 
     var body: some View {
@@ -61,7 +62,14 @@ struct AddToReadingListView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .overlay {
-                        if viewModel.results.isEmpty && !viewModel.isSearching && !viewModel.query.isEmpty {
+                        if viewModel.results.isEmpty && viewModel.isSearching {
+                            VStack(spacing: 10) {
+                                ProgressView().tint(AppTheme.brand)
+                                Text("Recherche en cours…")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                        } else if viewModel.results.isEmpty && !viewModel.isSearching && !viewModel.query.isEmpty {
                             ContentUnavailableView.search(text: viewModel.query)
                         }
                     }
@@ -87,7 +95,17 @@ struct AddToReadingListView: View {
         }
         .task {
             if viewModel == nil {
-                viewModel = AddToReadingListViewModel(client: session.apiClient)
+                // See the matching comment in `NewRequestView` — `initialQuery` is applied after
+                // a short delay, once the `.searchable` search bar already exists on screen,
+                // to avoid a UIKit/SwiftUI race where a value set before the search bar is
+                // created can silently fail to display.
+                let newViewModel = AddToReadingListViewModel(client: session.apiClient)
+                viewModel = newViewModel
+                if !initialQuery.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    newViewModel.query = initialQuery
+                    await newViewModel.search()
+                }
             }
         }
     }

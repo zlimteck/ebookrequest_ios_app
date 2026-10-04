@@ -43,9 +43,19 @@ final class RequestListViewModel {
     }
 
     var filteredRequests: [BookRequest] {
-        requests
-            .filter { statusFilter == nil || $0.status == statusFilter }
-            .filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.author.localizedCaseInsensitiveContains(searchText) }
+        searchMatches.filter { statusFilter == nil || $0.status == statusFilter }
+    }
+
+    /// Search applied alone, ignoring `statusFilter` — lets the empty state tell "nothing
+    /// matches this search at all" apart from "it matches, but the active status filter is
+    /// hiding it", so it doesn't offer to create a request that already exists under a
+    /// different status.
+    private var searchMatches: [BookRequest] {
+        requests.filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.author.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var searchMatchesHiddenByStatusFilter: Bool {
+        statusFilter != nil && !searchText.isEmpty && !searchMatches.isEmpty && filteredRequests.isEmpty
     }
 
     func load() async {

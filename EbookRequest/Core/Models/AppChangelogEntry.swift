@@ -33,6 +33,9 @@ extension AppChangelogEntry {
                 "Correction : toucher le petit widget (nombre de demandes en attente) ouvrait l'app sur le dernier écran affiché au lieu d'aller directement sur Demandes",
                 "Widget plein écran : disponible aussi sur iPad, pas seulement iPhone, avec une disposition adaptée au format plus large (build 2)",
                 "Widget plein écran et petit widget : le nombre de demandes en attente est maintenant centré, plus lisible (build 2)",
+                "Demandes et Bibliothèque : une recherche sans résultat propose désormais de créer la demande ou d'ajouter le livre directement, au lieu d'un message générique (build 3)",
+                "Correction : scanner un code-barres ISBN alors que le mode de recherche n'était pas sur « Titre » envoyait l'ISBN au mauvais endroit et ne trouvait jamais rien (build 3)",
+                "Nouvelle demande et Ajouter un livre : indicateur « Recherche en cours… » pendant qu'une recherche s'exécute, au lieu d'un écran vide (build 3)",
             ]
         ),
         AppChangelogEntry(

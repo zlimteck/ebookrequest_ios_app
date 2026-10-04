@@ -9,6 +9,17 @@ struct RequestListView: View {
     @State private var pendingOpenRequestId: String?
     @State private var viewModel: RequestListViewModel?
     @State private var isPresentingNewRequest = false
+    /// Set right before presenting the sheet, from the empty-search-results "Créer une demande"
+    /// button — lets `NewRequestView` start pre-filled with what was already typed in the search
+    /// bar instead of making the user retype it. The plain toolbar "+" button resets it to empty.
+    @State private var newRequestInitialQuery = ""
+    /// Forces a fresh `NewRequestView` identity on every presentation — without this, reopening
+    /// the sheet after it's already been opened once in this screen's lifetime can reuse the
+    /// previous `NewRequestView`'s own `@State private var viewModel` (already non-nil), whose
+    /// `.task { if viewModel == nil { ... } }` guard then never re-runs, so a new
+    /// `newRequestInitialQuery` never reaches it and the search field stays stuck on whatever
+    /// (or nothing) was typed the first time the sheet was opened.
+    @State private var newRequestSheetID = UUID()
 
     var body: some View {
         ZStack {
@@ -32,6 +43,8 @@ struct RequestListView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
+                    newRequestInitialQuery = ""
+                    newRequestSheetID = UUID()
                     isPresentingNewRequest = true
                 } label: {
                     Label("Nouvelle demande", systemImage: "plus")
@@ -40,11 +53,12 @@ struct RequestListView: View {
         }
         .sheet(isPresented: $isPresentingNewRequest) {
             NavigationStack {
-                NewRequestView(onCreated: {
+                NewRequestView(initialQuery: newRequestInitialQuery, onCreated: {
                     isPresentingNewRequest = false
                     Task { await viewModel?.load() }
                 })
             }
+            .id(newRequestSheetID)
         }
         .task {
             if viewModel == nil {
@@ -96,13 +110,9 @@ struct RequestListView: View {
             }
 
             if viewModel.filteredRequests.isEmpty && !viewModel.isLoading {
-                ContentUnavailableView(
-                    "Aucune demande",
-                    systemImage: "list.bullet.rectangle",
-                    description: Text("Créez votre première demande avec le bouton +.")
-                )
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+                emptyState(viewModel)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             } else {
                 ForEach(groupedRequests(viewModel.filteredRequests), id: \.day) { group in
                     Section {
@@ -140,6 +150,65 @@ struct RequestListView: View {
         .refreshable { await viewModel.load() }
         .navigationDestination(for: BookRequest.self) { request in
             RequestDetailView(request: request, client: session.apiClient)
+        }
+    }
+
+    /// The plain "no requests at all" message was shown verbatim even while a search was active,
+    /// claiming there were no requests when really the account just had none matching the typed
+    /// text — user feedback: "le texte est faux car on a déjà fait des demandes juste pas pour ce
+    /// livre là". While searching, name the actual search text and offer creating a request for
+    /// it directly (pre-filled, see `newRequestInitialQuery`) instead of sending back to the "+"
+    /// button to retype it.
+    @ViewBuilder
+    private func emptyState(_ viewModel: RequestListViewModel) -> some View {
+        let query = viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if query.isEmpty {
+            ContentUnavailableView(
+                "Aucune demande",
+                systemImage: "list.bullet.rectangle",
+                description: Text("Créez votre première demande avec le bouton +.")
+            )
+        } else if viewModel.searchMatchesHiddenByStatusFilter {
+            // A matching request exists, just not under the currently selected status — offering
+            // "Créer une demande" here would risk creating a duplicate of something that already
+            // exists. Clearing the filter is the correct fix, not pre-filling a new request.
+            VStack(spacing: 16) {
+                ContentUnavailableView(
+                    "Masquée par le filtre",
+                    systemImage: "line.3.horizontal.decrease.circle",
+                    description: Text("Une demande correspond à « \(query) », mais pas au statut sélectionné.")
+                )
+                Button {
+                    viewModel.statusFilter = nil
+                } label: {
+                    Text("Afficher toutes les demandes")
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+            }
+            .padding(.horizontal)
+        } else {
+            VStack(spacing: 16) {
+                WrappingContentUnavailableView(
+                    title: "Aucune demande pour « \(query) »",
+                    systemImage: "list.bullet.rectangle",
+                    description: "Aucune de vos demandes ne correspond à cette recherche."
+                )
+                Button {
+                    newRequestInitialQuery = query
+                    newRequestSheetID = UUID()
+                    isPresentingNewRequest = true
+                } label: {
+                    Text("Créer une demande pour « \(query) »")
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+            }
+            .padding(.horizontal)
         }
     }
 

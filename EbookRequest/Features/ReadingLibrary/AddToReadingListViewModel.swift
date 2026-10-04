@@ -13,9 +13,10 @@ final class AddToReadingListViewModel {
     private let booksSearchService: BooksSearchService
     private let readingService: ReadingService
 
-    init(client: APIClient) {
+    init(client: APIClient, initialQuery: String = "") {
         self.booksSearchService = BooksSearchService(client: client)
         self.readingService = ReadingService(client: client)
+        self.query = initialQuery
     }
 
     func search() async {

@@ -82,7 +82,7 @@ final class ReadingLibraryViewModel {
     }
 
     var filteredEntries: [ReadingEntry] {
-        entries
+        searchMatches
             .filter { entry in
                 switch statusFilter {
                 case .all: return true
@@ -94,7 +94,6 @@ final class ReadingLibraryViewModel {
                 case .read: return entry.status == .read
                 }
             }
-            .filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.author.localizedCaseInsensitiveContains(searchText) }
             .sorted { lhs, rhs in
                 switch sortOption {
                 case .title:
@@ -105,6 +104,19 @@ final class ReadingLibraryViewModel {
                     return lhs.createdAt > rhs.createdAt
                 }
             }
+    }
+
+    /// Search applied alone, ignoring `statusFilter` — same reasoning as `RequestListViewModel`:
+    /// lets the empty state tell "nothing in the library matches this search" apart from "it
+    /// matches, but the active status filter is hiding it", instead of a generic message either
+    /// way (user feedback on the equivalent Demandes bug: "le texte est faux car on a déjà fait
+    /// des demandes juste pas pour ce livre là" — same trap here with entries instead of requests).
+    private var searchMatches: [ReadingEntry] {
+        entries.filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.author.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var searchMatchesHiddenByStatusFilter: Bool {
+        statusFilter != .all && !searchText.isEmpty && !searchMatches.isEmpty && filteredEntries.isEmpty
     }
 
     func load() async {
