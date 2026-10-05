@@ -216,8 +216,48 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
 
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
         currentLocator = locator
-        currentProgressPercent = locator.locations.totalProgression.map { Int(($0 * 100).rounded()) }
+        currentProgressPercent = computeProgressPercent(for: locator)
         scheduleLocationSave(locator)
+    }
+
+    /// Readium's weighted `totalProgression` can cap below 1.0 even on the very last page/chapter
+    /// of a book — two distinct root causes, found by reading Readium's own
+    /// `EPUBPositionsService` source (`totalProgression = (position - 1) / totalPageCount`,
+    /// 1-indexed):
+    /// 1. **Fixed-layout (CBZ/comics/manga)**: "a fixed-layout resource always has a single
+    ///    position" (Readium's own comment) — one page = one absolute position, no sub-position.
+    ///    On the very last page, `position == totalPageCount`, so `totalProgression` is
+    ///    *mathematically* `(totalPageCount - 1) / totalPageCount` — a 50-page comic caps at
+    ///    49/50 = 98%, and can never reach 100% by this formula, confirmed exactly by two
+    ///    separate user reports (98% and 99% depending on page count). Fix: compare the absolute
+    ///    `position` directly to the total page count (`publication.readingOrder.count` — true
+    ///    for fixed-layout specifically, since each resource there is exactly one position) and
+    ///    treat the last position itself as 100%, bypassing the fraction entirely.
+    /// 2. **Reflowable EPUB**: no such hard cap, but can still read ~99% on the last page of the
+    ///    last chapter for softer reasons (resource-weighting rounding). Fix: once on the book's
+    ///    last reading-order resource, treat a near-complete within-resource `progression` as done.
+    /// "Marquer comme lu" has always been a manual action regardless of this number, but a reader
+    /// reasonably expects 100% once there's genuinely nothing left to read.
+    private func computeProgressPercent(for locator: Locator) -> Int? {
+        guard let totalProgression = locator.locations.totalProgression else { return nil }
+        if case .ready(let publication, _) = state {
+            if let position = locator.locations.position, position == publication.readingOrder.count {
+                return 100
+            }
+            if let lastLink = publication.readingOrder.last,
+               // Comparing the raw strings directly is fragile — `Link.href` is the
+               // publication's legacy/raw HREF (can contain unescaped spaces, a relative path
+               // without leading `/`, etc.), while `Locator.href` is already a normalized
+               // `AnyURL` — they can refer to the same resource and still fail a plain string
+               // `==`. Parse both through the same normalization instead.
+               let lastURL = AnyURL(legacyHREF: lastLink.href),
+               locator.href.isEquivalentTo(lastURL),
+               let withinResourceProgression = locator.locations.progression,
+               withinResourceProgression >= 0.99 {
+                return 100
+            }
+        }
+        return Int((totalProgression * 100).rounded())
     }
 
     // No default implementation exists for this one (unlike `locationDidChange`) — nothing to

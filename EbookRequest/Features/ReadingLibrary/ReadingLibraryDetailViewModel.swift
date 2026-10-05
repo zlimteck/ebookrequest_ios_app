@@ -142,8 +142,21 @@ final class ReadingLibraryDetailViewModel {
         entry.hardcoverSync = fresh.hardcoverSync
     }
 
+    /// Reaching 100% auto-marks the entry as read, whether that came from the in-app reader
+    /// finishing the last page (see `BookReaderViewModel.computeProgressPercent`) or from
+    /// dragging the progress slider to the end by hand — "Marquer comme lu" stays available as
+    /// its own separate action for entries that never reach 100% this way (added without a
+    /// linked downloadable file, for instance). Only flips `.unread`/`.reading` → `.read`, never
+    /// un-marks an already-read book just because the slider gets dragged back down afterwards.
     func commitProgress() async {
-        await apply { try await self.service.update(id: self.entry.id, readingProgress: self.readingProgress) }
+        let shouldMarkRead = readingProgress >= 100 && entry.status != .read
+        await apply {
+            try await self.service.update(
+                id: self.entry.id,
+                status: shouldMarkRead ? .read : nil,
+                readingProgress: self.readingProgress
+            )
+        }
     }
 
     /// Pushes the in-app reader's resume-position locator to the server, for cross-device resume

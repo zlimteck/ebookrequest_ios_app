@@ -20,6 +20,8 @@ extension AppChangelogEntry {
                 "Admin > Connecteurs : prise en charge d'un nouveau connecteur de recherche, sans téléchargement automatique",
                 "Admin : ce connecteur apparaît aussi dans Santé des services et dans le filtre des logs de téléchargement",
                 "Admin > Connecteurs : Anna's Archive accepte maintenant une clé API de compte membre payant (facultatif), pour un téléchargement direct plus fiable (la recherche reste bloquée par leur protection anti-bot quel que soit l'abonnement) (build 2)",
+                "Correction : la progression de lecture pouvait rester bloquée à 98-99% même en terminant un livre (EPUB) ou une BD/manga/comics (CBZ) jusqu'à la toute dernière page (build 3)",
+                "Lecteur et Bibliothèque : atteindre 100% de progression marque maintenant le livre comme lu automatiquement (build 3)",
             ]
         ),
         AppChangelogEntry(

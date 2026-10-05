@@ -399,9 +399,14 @@ struct RequestDetailView: View {
     /// Bibliothèque's progress bar in sync too. Silently no-ops if the lookup fails or finds
     /// nothing (e.g. the entry was since removed from the library) — matches the low-stakes
     /// nature of this app-wide already (see `ReadingLibraryDetailViewModel.commitProgress`).
+    /// Mirrors `ReadingLibraryDetailViewModel.commitProgress()` — reaching 100% in the reader
+    /// auto-marks the entry as read here too, not just when reading from Bibliothèque directly.
     private func commitReadingProgress(_ percent: Int) async {
         guard let entry = await resolvedLinkedReadingEntry() else { return }
-        _ = try? await ReadingService(client: client).update(id: entry.id, readingProgress: percent)
+        let shouldMarkRead = percent >= 100 && entry.status != .read
+        _ = try? await ReadingService(client: client).update(
+            id: entry.id, status: shouldMarkRead ? .read : nil, readingProgress: percent
+        )
     }
 
     private func commitReadingLocation(_ locatorJSON: String) async {
