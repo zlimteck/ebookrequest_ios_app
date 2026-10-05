@@ -130,6 +130,9 @@ struct ConnectorsView: View {
             TextField("Langue (optionnel)", text: $viewModel.annasLang)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+            SecureField(viewModel.annasHasApiKey ? "Clé API membre enregistrée" : "Clé API membre (facultatif)", text: $viewModel.annasApiKey)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
             if let pingResult = viewModel.annasPingResult {
                 Label(
@@ -165,7 +168,7 @@ struct ConnectorsView: View {
         } header: {
             Text("Anna's Archive")
         } footer: {
-            Text("Accès via FlareSolverr, aucun identifiant requis.")
+            Text("Accès via FlareSolverr, aucun identifiant requis. Pour un compte membre payant (Brilliant Bookworm ou plus, trouvable sur « Mon compte » du site), la clé API permet un téléchargement direct plus fiable que l'habituel, mais ne débloque pas la recherche : elle reste bloquée par leur protection anti-bot quel que soit l'abonnement.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

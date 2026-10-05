@@ -22,6 +22,10 @@ final class ConnectorsViewModel {
     var annasEnabled = false
     var annasURL = ""
     var annasLang = ""
+    /// Optional paid-member API key, download-only (search stays behind Anna's Archive's own
+    /// anti-bot challenge regardless of membership tier) — see `AnnasArchiveConfig`.
+    var annasApiKey = ""
+    var annasHasApiKey = false
     var annasPingResult: Bool?
     var isSavingAnnas = false
     var isPingingAnnas = false
@@ -208,6 +212,8 @@ final class ConnectorsViewModel {
             annasEnabled = a.enabled
             annasURL = a.url
             annasLang = a.lang ?? ""
+            annasApiKey = a.apiKey
+            annasHasApiKey = a.hasApiKey
 
             let lg = try? await libgen
             libgenEnabled = lg?.enabled ?? false
@@ -690,7 +696,10 @@ final class ConnectorsViewModel {
         isSavingAnnas = true
         annasErrorMessage = nil
         defer { isSavingAnnas = false }
-        let config = AnnasArchiveConfig(enabled: annasEnabled, url: annasURL, lang: annasLang.isEmpty ? nil : annasLang)
+        let config = AnnasArchiveConfig(
+            enabled: annasEnabled, url: annasURL, lang: annasLang.isEmpty ? nil : annasLang,
+            apiKey: annasApiKey, hasApiKey: annasHasApiKey
+        )
         do {
             try await service.updateAnnasArchive(config)
         } catch let error as APIError {

@@ -23,6 +23,18 @@ struct AnnasArchiveConfig: Codable, Equatable, Sendable {
     var enabled: Bool
     var url: String
     var lang: String?
+    /// Optional paid-member API key ("Brilliant Bookworm" tier and above, found on Anna's
+    /// Archive's own "Mon compte" page) — used only for `fast_download.json` direct downloads,
+    /// NOT search (still behind their anti-bot challenge regardless of membership tier). Server
+    /// masks it the same way as every other secret in this schema (`"••••••••"`/`_hasApiKey`);
+    /// falls back to the existing scraping path if absent, invalid, or the call fails.
+    var apiKey: String = ""
+    var hasApiKey: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, url, lang, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
 }
 
 /// `GET/PUT /api/connectors/libgen` and `/fourtoutici` — same shape for both, just enabled + a

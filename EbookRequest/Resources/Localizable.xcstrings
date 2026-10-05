@@ -128,7 +128,7 @@
     "2. Entrez le code à 6 chiffres généré" : {
 
     },
-    "Accès via FlareSolverr, aucun identifiant requis." : {
+    "Accès via FlareSolverr, aucun identifiant requis. Pour un compte membre payant (Brilliant Bookworm ou plus, trouvable sur « Mon compte » du site), la clé API permet un téléchargement direct plus fiable que l'habituel, mais ne débloque pas la recherche : elle reste bloquée par leur protection anti-bot quel que soit l'abonnement." : {
 
     },
     "Active %@" : {
