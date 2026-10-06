@@ -157,7 +157,12 @@ jobs:
           echo "--- Signature ---"
           TMPDIR=$(mktemp -d)
           unzip -q "$IPA" -d "$TMPDIR"
-          SIGN_INFO=$(codesign -d --verbose=4 "$TMPDIR/Payload/EbookRequest Full.app" 2>&1 | grep -E "TeamIdentifier|Authority" || true)
+          # A bare `TeamIdentifier`/`Authority` grep also catches ldid's ad-hoc entitlements
+          # signature (see the "Embed Keychain Sharing entitlements hint" step above) — that one
+          # reports `TeamIdentifier=not set` and never has an `Authority=` certificate chain line
+          # at all, unlike a genuine Apple-signed binary. Only flag a *real* signature: a
+          # `TeamIdentifier=` with an actual value, or any `Authority=` line.
+          SIGN_INFO=$(codesign -d --verbose=4 "$TMPDIR/Payload/EbookRequest Full.app" 2>&1 | grep -E "Authority=|TeamIdentifier=[A-Z0-9]" || true)
           rm -rf "$TMPDIR"
           if [ -n "$SIGN_INFO" ]; then
             echo "::error::Une signature a été détectée — publication bloquée."
