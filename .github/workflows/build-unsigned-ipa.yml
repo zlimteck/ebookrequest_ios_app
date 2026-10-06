@@ -49,6 +49,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Install ldid
+        run: brew install ldid
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -64,6 +67,55 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
+
+      # Resigning tools (AltStore, SideStore, Feather...) have to synthesize entitlements
+      # themselves since this binary is genuinely unsigned (nothing embedded for them to read).
+      # App Groups come through fine from the provisioning profile they generate (it's a
+      # toggleable App ID capability, visible to their profile-creation API call), but Keychain
+      # Sharing isn't a capability in that sense — it's pure entitlements-file content with no
+      # portal equivalent, so those tools fall back to a generic wildcard
+      # (`<TeamID>.*`), which does NOT grant access to a specific shared group like
+      # `group.com.ebookrequest.ios` (confirmed: a Feather-signed build hit
+      # `KeychainStore.KeychainError` on login, traced to exactly this — the resigned app only
+      # had `<TeamID>.*` in `keychain-access-groups`, not the explicit group entry
+      # `CredentialsStore.swift` actually requests).
+      #
+      # Fix: use `ldid` to write a fake/ad-hoc entitlements blob into the still-unsigned binary
+      # (no real Apple certificate involved — this is not a valid code signature and still fails
+      # the "Verify unsigned" step's signature check the same as before, which is the point).
+      # Feather's own resigning code (`SigningHandler._mergeEntitlements`, confirmed by reading
+      # its source) reads whatever `keychain-access-groups` is already embedded in the binary via
+      # `LCGetMachOEntitlements` and uses it verbatim instead of its own generated wildcard — so
+      # this is read and honored automatically, no manual "select entitlements file" step needed
+      # on the installer's end (that option is hidden behind a NIGHTLY/DEBUG build flag in
+      # Feather's stable releases anyway, so it wasn't usable even as a one-off workaround).
+      #
+      # The team ID prefix is a 10-character placeholder (`AAAAAAAAAA`), not the real
+      # `N5X9SZ4Q5B` — Feather's own merge logic already replaces the leading
+      # `[A-Z0-9]{10}.` of each `keychain-access-groups` entry with whoever's *actual* signing
+      # team, so a placeholder here makes this correct for any installer's own certificate/team,
+      # not just this project's. Other resigning tools that read embedded binary entitlements
+      # more literally would need the real team ID instead — if this turns out not to generalize
+      # well beyond Feather, revisit with the real `N5X9SZ4Q5B` prefix instead.
+      - name: Embed Keychain Sharing entitlements hint for resigning tools
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/EbookRequest.xcarchive/Products/Applications/EbookRequest Full.app"
+          test -d "$APP_PATH"
+          cat > "$RUNNER_TEMP/embed.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>keychain-access-groups</key>
+            <array>
+              <string>AAAAAAAAAA.com.ebookrequest.ios.full</string>
+              <string>AAAAAAAAAA.group.com.ebookrequest.ios</string>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          ldid -S"$RUNNER_TEMP/embed.entitlements" "$APP_PATH/EbookRequest Full"
 
       - name: Package .ipa
         run: |
