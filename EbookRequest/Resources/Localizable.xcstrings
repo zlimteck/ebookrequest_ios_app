@@ -248,7 +248,7 @@
     "Conditions d'utilisation" : {
 
     },
-    "Configuration d'envoi, distincte des préférences de notification ci-dessous." : {
+    "Configuration d'envoi, distincte des préférences de notification ci-dessous. Le secret webhook Resend sert uniquement à vérifier les notifications de statut d'envoi (SVIX), pas obligatoire au fonctionnement de base." : {
 
     },
     "Connecteur désactivé" : {
