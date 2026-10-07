@@ -183,10 +183,16 @@ struct EmailProviderConfig: Codable, Equatable, Sendable {
     var fromName: String
     var apiKey: String
     var hasApiKey: Bool
+    /// Resend webhook (SVIX) signing secret — only meaningful when `provider == .resend`. Used
+    /// by the server to verify inbound delivery-status webhooks from Resend; was a fixed
+    /// `.env` value before, now configurable per-instance like every other secret here.
+    var resendWebhookSecret: String = ""
+    var hasResendWebhookSecret: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case enabled, provider, smtpHost, smtpPort, smtpSecure, username, fromAddress, fromName, apiKey
+        case enabled, provider, smtpHost, smtpPort, smtpSecure, username, fromAddress, fromName, apiKey, resendWebhookSecret
         case hasApiKey = "_hasApiKey"
+        case hasResendWebhookSecret = "_hasResendWebhookSecret"
     }
 }
 

@@ -155,6 +155,8 @@ final class ConnectorsViewModel {
     var fromName = ""
     var emailProviderApiKey = ""
     var emailProviderHasApiKey = false
+    var resendWebhookSecret = ""
+    var resendWebhookHasSecret = false
     var testEmailRecipient = ""
     var emailProviderTestResult: String?
     var isSavingEmailProvider = false
@@ -290,6 +292,8 @@ final class ConnectorsViewModel {
             fromName = ep.fromName
             emailProviderApiKey = ep.apiKey
             emailProviderHasApiKey = ep.hasApiKey
+            resendWebhookSecret = ep.resendWebhookSecret
+            resendWebhookHasSecret = ep.hasResendWebhookSecret
 
             let rssConfig = try await rss
             rssEnabled = rssConfig.enabled
@@ -586,7 +590,8 @@ final class ConnectorsViewModel {
         EmailProviderConfig(
             enabled: emailProviderEnabled, provider: emailProvider, smtpHost: smtpHost, smtpPort: smtpPort,
             smtpSecure: smtpSecure, username: emailProviderUsername, fromAddress: fromAddress, fromName: fromName,
-            apiKey: emailProviderApiKey, hasApiKey: emailProviderHasApiKey
+            apiKey: emailProviderApiKey, hasApiKey: emailProviderHasApiKey,
+            resendWebhookSecret: resendWebhookSecret, hasResendWebhookSecret: resendWebhookHasSecret
         )
     }
 
@@ -604,6 +609,8 @@ final class ConnectorsViewModel {
             fromName = updated.fromName
             emailProviderApiKey = updated.apiKey
             emailProviderHasApiKey = updated.hasApiKey
+            resendWebhookSecret = updated.resendWebhookSecret
+            resendWebhookHasSecret = updated.hasResendWebhookSecret
         } catch let error as APIError {
             emailProviderErrorMessage = error.errorDescription
         } catch {

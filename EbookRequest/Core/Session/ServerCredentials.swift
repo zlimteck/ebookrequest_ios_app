@@ -19,9 +19,21 @@ struct CredentialsStore {
 
     // Keychain access group values must include the team-ID prefix at runtime (unlike the
     // `$(AppIdentifierPrefix)`-prefixed entries in the .entitlements file, resolved at build
-    // time) — `N5X9SZ4Q5B` is this project's fixed `DEVELOPMENT_TEAM` (see `project.yml`).
-    private let sharedAccessGroup = "N5X9SZ4Q5B.group.com.ebookrequest.ios"
-    private let legacyAccessGroup = "N5X9SZ4Q5B.com.ebookrequest.ios.full"
+    // time). `N5X9SZ4Q5B` is this project's own `DEVELOPMENT_TEAM` (see `project.yml`), but the
+    // app ships as an unsigned ipa that installers resign client-side with their own
+    // AltStore/SideStore/Feather identity (see `build-unsigned-ipa.yml`) — a different team ID
+    // than ours, for anyone but the original developer. Hardcoding `N5X9SZ4Q5B` here meant the
+    // access group this code asked for never matched what was actually signed into a resigned
+    // binary, failing Keychain reads/writes with `errSecMissingEntitlement` for every third-party
+    // install. `KeychainTeamID.current` resolves the real prefix at runtime instead; falls back
+    // to the literal only if that probe itself fails, so this never regresses the existing
+    // (first-party-signed) behavior.
+    private var sharedAccessGroup: String {
+        "\(KeychainTeamID.current ?? "N5X9SZ4Q5B").group.com.ebookrequest.ios"
+    }
+    private var legacyAccessGroup: String {
+        "\(KeychainTeamID.current ?? "N5X9SZ4Q5B").com.ebookrequest.ios.full"
+    }
 
     func load() -> ServerCredentials? {
         if let data = keychain.read(service: service, account: account, accessGroup: sharedAccessGroup),

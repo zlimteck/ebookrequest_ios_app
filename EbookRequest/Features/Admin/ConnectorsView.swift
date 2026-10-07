@@ -679,6 +679,12 @@ struct ConnectorsView: View {
             }
             SecureField(viewModel.emailProviderHasApiKey ? "Clé/mot de passe enregistré" : (viewModel.emailProvider == .resend ? "Clé API Resend" : "Mot de passe SMTP"), text: $viewModel.emailProviderApiKey)
 
+            if viewModel.emailProvider == .resend {
+                SecureField(viewModel.resendWebhookHasSecret ? "Secret webhook enregistré" : "Secret webhook Resend (facultatif)", text: $viewModel.resendWebhookSecret)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+
             TextField("Adresse d'expédition", text: $viewModel.fromAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -713,7 +719,7 @@ struct ConnectorsView: View {
         } header: {
             Text("Fournisseur email (SMTP/Resend)")
         } footer: {
-            Text("Configuration d'envoi, distincte des préférences de notification ci-dessous.")
+            Text("Configuration d'envoi, distincte des préférences de notification ci-dessous. Le secret webhook Resend sert uniquement à vérifier les notifications de statut d'envoi (SVIX), pas obligatoire au fonctionnement de base.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

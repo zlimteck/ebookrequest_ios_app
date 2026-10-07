@@ -14,6 +14,14 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.21",
+            date: "7 octobre 2026",
+            highlights: [
+                "Correction : installée via AltStore/SideStore avec son propre certificat, l'app pouvait échouer à se connecter (erreur Keychain) au lieu de garder la session active",
+                "Admin > Connecteurs : nouveau champ secret webhook pour Resend (facultatif, sert uniquement à vérifier les notifications de statut d'envoi)",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.20",
             date: "4 octobre 2026",
             highlights: [
