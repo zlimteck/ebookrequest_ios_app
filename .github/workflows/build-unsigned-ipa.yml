@@ -102,7 +102,21 @@ jobs:
       # read the session via `CredentialsStore`) — only fixing the main app's binary left the
       # extensions with the same broken wildcard, which showed up as a widget with no data at
       # all after a resign (silently failing to read the shared container).
-      - name: Embed Keychain Sharing entitlements hint for resigning tools
+      #
+      # SideStore (via its `SideSign` library, confirmed by reading `CodeSignerAPI.swift`) has a
+      # second, stricter failure mode than Feather: for every key present in the *profile's* own
+      # entitlements, if that same key is NOT also present in the app's own (embedded-in-binary)
+      # entitlements, SideSign deletes it from the final signed entitlements outright — except
+      # `application-identifier`/`com.apple.developer.team-identifier`/`get-task-allow`, which are
+      # always kept. The first version of this embedding only declared `keychain-access-groups`,
+      # which meant SideStore was silently stripping `com.apple.security.application-groups` (and
+      # on the main app, `aps-environment`/`com.apple.developer.associated-domains` too) from
+      # every resigned build — breaking the widget/share App Group access entirely, worse than
+      # the original bug. Every entitlement key the profile declares for a given binary must also
+      # be *present* here (the value only matters for `keychain-access-groups`, which SideSign
+      # substitutes with the real team ID the same way Feather does; for the others SideSign just
+      # keeps the profile's own real value as long as the key exists at all here).
+      - name: Embed entitlements hint for resigning tools
         run: |
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/EbookRequest.xcarchive/Products/Applications/EbookRequest Full.app"
@@ -118,6 +132,16 @@ jobs:
               <string>AAAAAAAAAA.com.ebookrequest.ios.full</string>
               <string>AAAAAAAAAA.group.com.ebookrequest.ios</string>
             </array>
+            <key>com.apple.security.application-groups</key>
+            <array>
+              <string>group.com.ebookrequest.ios</string>
+            </array>
+            <key>aps-environment</key>
+            <string>development</string>
+            <key>com.apple.developer.associated-domains</key>
+            <array>
+              <string>webcredentials:app.ebookrequest.fr</string>
+            </array>
           </dict>
           </plist>
           PLIST
@@ -131,6 +155,10 @@ jobs:
             <key>keychain-access-groups</key>
             <array>
               <string>AAAAAAAAAA.group.com.ebookrequest.ios</string>
+            </array>
+            <key>com.apple.security.application-groups</key>
+            <array>
+              <string>group.com.ebookrequest.ios</string>
             </array>
           </dict>
           </plist>
@@ -179,7 +207,7 @@ jobs:
           TMPDIR=$(mktemp -d)
           unzip -q "$IPA" -d "$TMPDIR"
           # A bare `TeamIdentifier`/`Authority` grep also catches ldid's ad-hoc entitlements
-          # signature (see the "Embed Keychain Sharing entitlements hint" step above) — that one
+          # signature (see the "Embed entitlements hint" step above) — that one
           # reports `TeamIdentifier=not set` and never has an `Authority=` certificate chain line
           # at all, unlike a genuine Apple-signed binary. Only flag a *real* signature: a
           # `TeamIdentifier=` with an actual value, or any `Authority=` line.
