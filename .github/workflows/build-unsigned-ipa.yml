@@ -97,12 +97,18 @@ jobs:
       # not just this project's. Other resigning tools that read embedded binary entitlements
       # more literally would need the real team ID instead — if this turns out not to generalize
       # well beyond Feather, revisit with the real `N5X9SZ4Q5B` prefix instead.
+      # The widget and share extensions each need the same `group.com.ebookrequest.ios` Keychain
+      # group too (the widget's interactive "mark as read" button and the share extension both
+      # read the session via `CredentialsStore`) — only fixing the main app's binary left the
+      # extensions with the same broken wildcard, which showed up as a widget with no data at
+      # all after a resign (silently failing to read the shared container).
       - name: Embed Keychain Sharing entitlements hint for resigning tools
         run: |
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/EbookRequest.xcarchive/Products/Applications/EbookRequest Full.app"
           test -d "$APP_PATH"
-          cat > "$RUNNER_TEMP/embed.entitlements" <<'PLIST'
+
+          cat > "$RUNNER_TEMP/embed-app.entitlements" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -115,7 +121,22 @@ jobs:
           </dict>
           </plist>
           PLIST
-          ldid -S"$RUNNER_TEMP/embed.entitlements" "$APP_PATH/EbookRequest Full"
+          ldid -S"$RUNNER_TEMP/embed-app.entitlements" "$APP_PATH/EbookRequest Full"
+
+          cat > "$RUNNER_TEMP/embed-extension.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>keychain-access-groups</key>
+            <array>
+              <string>AAAAAAAAAA.group.com.ebookrequest.ios</string>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          ldid -S"$RUNNER_TEMP/embed-extension.entitlements" "$APP_PATH/PlugIns/EbookRequestWidget.appex/EbookRequestWidget"
+          ldid -S"$RUNNER_TEMP/embed-extension.entitlements" "$APP_PATH/PlugIns/EbookRequestShare.appex/EbookRequestShare"
 
       - name: Package .ipa
         run: |
