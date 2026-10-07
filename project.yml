@@ -134,6 +134,7 @@ targets:
       - path: EbookRequest/Core/Networking/APIError.swift
       - path: EbookRequest/Core/Keychain/KeychainStore.swift
       - path: EbookRequest/Core/Keychain/KeychainTeamID.swift
+      - path: EbookRequest/Core/Keychain/AppGroupID.swift
       - path: EbookRequest/Core/Session/ServerCredentials.swift
       - path: EbookRequest/Core/Models/RequestStatus.swift
       - path: EbookRequest/Core/Models/ReadingEntry.swift

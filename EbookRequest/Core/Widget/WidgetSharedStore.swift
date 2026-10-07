@@ -6,7 +6,9 @@ import Foundation
 /// bundled. Resolves to `.standard` when the suite isn't accessible (Lite build), which simply
 /// means nothing ever reads it back — harmless.
 enum WidgetSharedStore {
-    static let appGroupID = "group.com.ebookrequest.ios"
+    /// Resolved at runtime instead of hardcoded — see `AppGroupID`'s doc comment for why (some
+    /// resigning tools rename the App Group identifier itself per install).
+    static var appGroupID: String { AppGroupID.current }
 
     static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard
