@@ -18,6 +18,7 @@ extension AppChangelogEntry {
             date: "7 octobre 2026",
             highlights: [
                 "Correction : installée via AltStore/SideStore avec son propre certificat, l'app pouvait échouer à se connecter (erreur Keychain) au lieu de garder la session active",
+                "Correction : dans la même situation, le widget restait vide même une fois connecté",
                 "Admin > Connecteurs : nouveau champ secret webhook pour Resend (facultatif, sert uniquement à vérifier les notifications de statut d'envoi)",
             ]
         ),
