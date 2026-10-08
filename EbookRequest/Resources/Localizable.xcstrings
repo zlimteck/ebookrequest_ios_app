@@ -10,6 +10,9 @@
     "« %@ »" : {
 
     },
+    "« %@ » : le torrent a été lancé, le téléchargement se terminera automatiquement en arrière-plan." : {
+
+    },
     "« %@ » a été créée et téléchargée." : {
 
     },
@@ -161,6 +164,9 @@
     "Afficher toutes les demandes" : {
 
     },
+    "Agrégateur d'indexeurs torrent/NZB (API native, clé API trouvée dans Prowlarr > Settings > General). Active une source de recherche directe « Prowlarr » pour tous les utilisateurs, avec téléchargement automatique réel (asynchrone : le fichier arrive plus tard, voir le client de téléchargement ci-dessous). Intégration récente : signalez tout comportement inattendu." : {
+
+    },
     "Ajoute une note personnelle sur ce livre…" : {
 
     },
@@ -191,6 +197,9 @@
     "Aucun message pour l'instant." : {
 
     },
+    "Aucune catégorie cochée = toutes les catégories de cet indexeur sont recherchées." : {
+
+    },
     "Aucune demande complétée pour le moment." : {
 
     },
@@ -206,6 +215,9 @@
     "Autres succès" : {
 
     },
+    "BÊTA" : {
+
+    },
     "Bibliothèque (CSV)" : {
 
     },
@@ -213,6 +225,9 @@
 
     },
     "Ça peut prendre quelques secondes, merci de patienter." : {
+
+    },
+    "Catégories" : {
 
     },
     "Ce flux d'activité a été désactivé par un administrateur." : {
@@ -242,6 +257,9 @@
     "Clé API" : {
 
     },
+    "Client de téléchargement" : {
+
+    },
     "Commandes Siri" : {
 
     },
@@ -260,6 +278,9 @@
     "Connectez-vous à votre serveur pour commencer." : {
 
     },
+    "Connexion directe au client torrent, distincte de ce que Prowlarr en connaît (son API ne renvoie jamais le mot de passe) : nécessaire pour suivre l'état des téléchargements Prowlarr et récupérer le fichier une fois terminé, soit via un volume Docker partagé, soit via WebDAV si le client tourne sur une autre machine." : {
+
+    },
     "Conservez ces codes de récupération dans un endroit sûr. Chacun ne peut être utilisé qu'une seule fois si vous perdez l'accès à votre application d'authentification." : {
 
     },
@@ -267,6 +288,9 @@
 
     },
     "Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture." : {
+
+    },
+    "Contourne Google Books : lance un téléchargement torrent au clic, suivi automatique en arrière-plan (pas immédiat), sans étape de relecture." : {
 
     },
     "Couleur d'accent" : {
@@ -323,10 +347,16 @@
     "Désactivé" : {
 
     },
+    "Désactivé dans Prowlarr" : {
+
+    },
     "Désactiver" : {
 
     },
     "Directe (Fourtoutici)" : {
+
+    },
+    "Directe (Prowlarr)" : {
 
     },
     "Directe (Valentine)" : {
@@ -575,6 +605,9 @@
           }
         }
       }
+    },
+    "Prowlarr" : {
+
     },
     "Proxy sortant" : {
 

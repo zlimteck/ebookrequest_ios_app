@@ -66,6 +66,99 @@ struct UltimZoneConnectorConfig: Codable, Equatable, Sendable {
     }
 }
 
+/// `GET/PUT /api/connectors/prowlarr` — aggregator of torrent/NZB indexers, real REST API
+/// (`X-Api-Key` header), no scraping. Enabling it exposes a "Prowlarr" direct-search source
+/// to every signed-in user (`/api/requests/prowlarr-search`), with real automatic download
+/// (unlike Fourtoutici/Valentine, asynchronous — see `ProwlarrSearchResult`/`DirectDownloadResult`).
+struct ProwlarrConnectorConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var url: String
+    var apiKey: String
+    var hasApiKey: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, url, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
+}
+
+/// `GET /api/connectors/prowlarr/indexers` — one entry per indexer configured directly in
+/// Prowlarr; `availableCategories` comes straight from that indexer's own Torznab/Newznab
+/// capabilities, `selectedCategories`/`searchEnabled` are EbookRequest-only preferences never
+/// written back to Prowlarr itself (see `PUT .../indexers/:id/categories`).
+struct ProwlarrIndexer: Decodable, Identifiable, Equatable, Sendable {
+    struct Category: Decodable, Identifiable, Equatable, Sendable {
+        let id: Int
+        let name: String
+    }
+
+    let id: Int
+    let name: String
+    let protocolName: String
+    let enabled: Bool
+    let priority: Int?
+    let availableCategories: [Category]
+    let selectedCategories: [Int]
+    let searchEnabled: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, protocolName = "protocol", enabled, priority, availableCategories, selectedCategories, searchEnabled
+    }
+}
+
+/// `GET/PUT /api/connectors/downloadclient` — direct connection to the torrent client
+/// (qBittorrent/rTorrent/Deluge/Transmission) that actually runs the downloads Prowlarr grabs;
+/// distinct from Prowlarr's own knowledge of it (its API never returns the client's password).
+/// Needed to poll download state and fetch the finished file once a torrent completes.
+struct DownloadClientConfig: Codable, Equatable, Sendable {
+    enum ClientType: String, Codable, CaseIterable, Identifiable, Sendable {
+        case qbittorrent, transmission, deluge, rtorrent
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .qbittorrent: return "qBittorrent"
+            case .transmission: return "Transmission"
+            case .deluge: return "Deluge"
+            case .rtorrent: return "rTorrent / ruTorrent"
+            }
+        }
+    }
+    enum FileAccessMode: String, Codable, CaseIterable, Identifiable, Sendable {
+        case local, webdav
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .local: return "Volume local partagé"
+            case .webdav: return "WebDAV distant"
+            }
+        }
+    }
+
+    var downloadClientType: String
+    var url: String
+    var downloadClientUsername: String
+    /// Server sends `"••••••••"` when a password is already set, same masking convention as
+    /// every other secret in this schema.
+    var password: String
+    var hasPassword: Bool
+    var fileAccessMode: String
+    var fileAccessLocalPath: String
+    var fileAccessWebdavUrl: String
+    var fileAccessWebdavUsername: String
+    var fileAccessWebdavBasePath: String
+    /// Reused as the WebDAV password field (`fileAccessMode == "webdav"`) — same field name the
+    /// server expects, not an actual API key here.
+    var apiKey: String
+    var hasApiKey: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case downloadClientType, url, downloadClientUsername, password
+        case hasPassword = "_hasPassword"
+        case fileAccessMode, fileAccessLocalPath, fileAccessWebdavUrl, fileAccessWebdavUsername, fileAccessWebdavBasePath, apiKey
+        case hasApiKey = "_hasApiKey"
+    }
+}
+
 struct EmailNotificationPrefs: Codable, Equatable, Sendable {
     var enabled: Bool
     var notifyOnNewRequest: Bool

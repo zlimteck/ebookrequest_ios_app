@@ -56,6 +56,7 @@ struct DownloadLogEntry: Decodable, Identifiable, Hashable, Sendable {
         case "annasarchive": return "Anna's Archive"
         case "fourtoutici": return "Fourtoutici"
         case "ultimzone": return "Ultim-Zone"
+        case "prowlarr": return "Prowlarr"
         case "manual": return "Manuel"
         default: return connector.capitalized
         }
@@ -66,6 +67,7 @@ struct DownloadLogEntry: Decodable, Identifiable, Hashable, Sendable {
         case "detailed", nil: return "Recherche détaillée"
         case "direct-valentine": return "Directe (Valentine)"
         case "direct-fourtoutici": return "Directe (Fourtoutici)"
+        case "direct-prowlarr": return "Directe (Prowlarr)"
         case "admin-manual": return "Manuelle (admin)"
         case let other?: return other.capitalized
         }

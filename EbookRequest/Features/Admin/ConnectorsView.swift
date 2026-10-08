@@ -44,6 +44,8 @@ struct ConnectorsView: View {
             libgenSection(viewModel)
             fourtouticiSection(viewModel)
             ultimZoneSection(viewModel)
+            prowlarrSection(viewModel)
+            downloadClientSection(viewModel)
             googleBooksSection(viewModel)
             hardcoverSection(viewModel)
             aiProviderSection(viewModel)
@@ -56,6 +58,17 @@ struct ConnectorsView: View {
         }
         .scrollContentBackground(.hidden)
         .refreshable { await viewModel.load() }
+    }
+
+    /// Small inline tag for a connector whose integration just shipped and hasn't been proven
+    /// yet across a range of real Prowlarr/download-client setups — currently only Prowlarr.
+    private var betaBadge: some View {
+        Text("BÊTA")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(AppTheme.brand)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(AppTheme.brand.opacity(0.15), in: .capsule)
     }
 
     @ViewBuilder
@@ -328,6 +341,147 @@ struct ConnectorsView: View {
             Text("Ultim-Zone")
         } footer: {
             Text("Forum listant des liens vers des hébergeurs tiers (BD, Comics, Mangas, Romans, Livres), recherche uniquement, pas de téléchargement automatique : ouvrez le topic pour récupérer le lien vous-même. Le PHPSESSID et le __Host-flux_cookie se récupèrent depuis les cookies de votre navigateur, une fois connecté au forum. Comme le site n'autorise pas de connexion automatisée, une session expirée doit être renouvelée à la main, vous serez alerté par email/notification le cas échéant.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func prowlarrSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Toggle("Activé", isOn: $viewModel.prowlarrEnabled)
+                .tint(AppTheme.brand)
+            TextField("URL (ex. http://prowlarr:9696)", text: $viewModel.prowlarrURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            SecureField(viewModel.prowlarrHasApiKey ? "Clé API enregistrée" : "Clé API", text: $viewModel.prowlarrApiKey)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+            if let pingResult = viewModel.prowlarrPingResult {
+                Label(
+                    pingResult ? "Connecté\(viewModel.prowlarrPingVersion.map { " (v\($0))" } ?? "")" : "Connexion impossible",
+                    systemImage: pingResult ? "checkmark.circle.fill" : "xmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(pingResult ? AppTheme.statusGreen : AppTheme.statusRed)
+            }
+
+            HStack {
+                Button("Tester la connexion") {
+                    Task { await viewModel.pingProwlarr() }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isPingingProwlarr)
+
+                Spacer()
+
+                Button("Enregistrer") {
+                    Task { await viewModel.saveProwlarr() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSavingProwlarr)
+            }
+            if viewModel.isPingingProwlarr || viewModel.isSavingProwlarr {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.prowlarrErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+
+            if viewModel.prowlarrEnabled && viewModel.prowlarrHasApiKey {
+                NavigationLink("Indexeurs") {
+                    ProwlarrIndexersView(viewModel: viewModel)
+                }
+            }
+        } header: {
+            HStack(spacing: 6) {
+                Text("Prowlarr")
+                betaBadge
+            }
+        } footer: {
+            Text("Agrégateur d'indexeurs torrent/NZB (API native, clé API trouvée dans Prowlarr > Settings > General). Active une source de recherche directe « Prowlarr » pour tous les utilisateurs, avec téléchargement automatique réel (asynchrone : le fichier arrive plus tard, voir le client de téléchargement ci-dessous). Intégration récente : signalez tout comportement inattendu.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    @ViewBuilder
+    private func downloadClientSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        Section {
+            Picker("Client", selection: $viewModel.downloadClientType) {
+                ForEach(DownloadClientConfig.ClientType.allCases) { type in
+                    Text(type.displayName).tag(type)
+                }
+            }
+            TextField("URL (ex. http://qbittorrent:8080)", text: $viewModel.downloadClientURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            TextField("Utilisateur", text: $viewModel.downloadClientUsername)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            SecureField(viewModel.downloadClientHasPassword ? "Mot de passe enregistré" : "Mot de passe", text: $viewModel.downloadClientPassword)
+
+            Picker("Récupération du fichier", selection: $viewModel.fileAccessMode) {
+                ForEach(DownloadClientConfig.FileAccessMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+            if viewModel.fileAccessMode == .local {
+                TextField("Chemin local (ex. /downloads/prowlarr)", text: $viewModel.fileAccessLocalPath)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            } else {
+                TextField("URL WebDAV", text: $viewModel.fileAccessWebdavUrl)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                TextField("Utilisateur WebDAV", text: $viewModel.fileAccessWebdavUsername)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField(viewModel.fileAccessWebdavHasPassword ? "Mot de passe WebDAV enregistré" : "Mot de passe WebDAV", text: $viewModel.fileAccessWebdavPassword)
+                TextField("Chemin de base WebDAV", text: $viewModel.fileAccessWebdavBasePath)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+
+            if let result = viewModel.downloadClientTestResult {
+                Label(result, systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.statusGreen)
+            }
+
+            HStack {
+                Button("Tester la connexion") {
+                    Task { await viewModel.testDownloadClient() }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isTestingDownloadClient)
+
+                Spacer()
+
+                Button("Enregistrer") {
+                    Task { await viewModel.saveDownloadClient() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isSavingDownloadClient)
+            }
+            if viewModel.isTestingDownloadClient || viewModel.isSavingDownloadClient {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.downloadClientErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("Client de téléchargement")
+        } footer: {
+            Text("Connexion directe au client torrent, distincte de ce que Prowlarr en connaît (son API ne renvoie jamais le mot de passe) : nécessaire pour suivre l'état des téléchargements Prowlarr et récupérer le fichier une fois terminé, soit via un volume Docker partagé, soit via WebDAV si le client tourne sur une autre machine.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

@@ -2,13 +2,14 @@ import Foundation
 import Observation
 
 enum SearchSource: String, CaseIterable, Identifiable, Sendable {
-    case googleBooks, valentine, fourtoutici, manual
+    case googleBooks, valentine, fourtoutici, prowlarr, manual
     var id: String { rawValue }
     var displayName: String {
         switch self {
         case .googleBooks: return "Google Books"
         case .valentine: return "Valentine"
         case .fourtoutici: return "Fourtoutici"
+        case .prowlarr: return "Prowlarr"
         case .manual: return "Manuel"
         }
     }
@@ -41,7 +42,10 @@ enum ValentineSearchMode: String, CaseIterable, Identifiable, Sendable {
 enum DirectDownloadState: Equatable {
     case idle
     case downloading
+    /// `launched` (Prowlarr only): the torrent grab started but hasn't finished — the request
+    /// stays pending, completed later by the server's own polling cron.
     case succeeded(String)
+    case launched(String)
     case failed(String)
 }
 
@@ -70,6 +74,7 @@ final class NewRequestViewModel {
     var isDirectSearchAvailable = false
     var isValentineAvailable = false
     var isFourtouticiAvailable = false
+    var isProwlarrAvailable = false
     var isManualModeAvailable = false
 
     // Manual entry mode — every field filled by hand, no Google Books result required.
@@ -88,6 +93,7 @@ final class NewRequestViewModel {
     var valentineTitleResults: [ValentineTitleResult] = []
     var valentineMatches: [ValentineMatch] = []
     var fourtouticiResults: [FourtouticiResult] = []
+    var prowlarrResults: [ProwlarrResult] = []
 
     // Valentine two-step listing (author/série match → its books)
     var valentineListing: [ValentineListingBook] = []
@@ -139,11 +145,13 @@ final class NewRequestViewModel {
         async let direct = directSearchService.directSearchEnabled()
         async let valentine = directSearchService.valentineSourceEnabled()
         async let fourtoutici = directSearchService.fourtouticiSourceEnabled()
+        async let prowlarr = directSearchService.prowlarrSourceEnabled()
         async let manual = directSearchService.manualModeEnabled()
         async let calibre = calibreService.config()
         isDirectSearchAvailable = (try? await direct) ?? false
         isValentineAvailable = (try? await valentine) ?? false
         isFourtouticiAvailable = (try? await fourtoutici) ?? false
+        isProwlarrAvailable = (try? await prowlarr) ?? false
         isManualModeAvailable = (try? await manual) ?? true
         if let config = try? await calibre, config.enabled {
             calibreEnabled = true
@@ -210,6 +218,7 @@ final class NewRequestViewModel {
             valentineTitleResults = []
             valentineMatches = []
             fourtouticiResults = []
+            prowlarrResults = []
             return
         }
         isSearching = true
@@ -238,6 +247,8 @@ final class NewRequestViewModel {
                 }
             case .fourtoutici:
                 fourtouticiResults = try await directSearchService.searchFourtoutici(trimmed)
+            case .prowlarr:
+                prowlarrResults = try await directSearchService.searchProwlarr(trimmed)
             case .manual:
                 break // No search — the manual form is filled by hand, see `fetchManualMetadata()`.
             }
@@ -282,6 +293,15 @@ final class NewRequestViewModel {
         )
     }
 
+    /// No author field for Prowlarr results (see `ProwlarrResult`'s doc comment) — left empty,
+    /// the server extracts one from the release title itself if possible.
+    func directDownload(_ result: ProwlarrResult) async {
+        await performDirectDownload(
+            source: .prowlarr(guid: result.guid, indexerId: result.indexerId, downloadUrl: result.downloadUrl),
+            title: result.title, author: ""
+        )
+    }
+
     /// Same "déjà disponible" check as the Google Books flow (`select(_:)` below), reused
     /// here for the direct-search confirmation — RSS/Valentine/Anna's Archive checked in
     /// parallel server-side (`POST /api/availability/check`).
@@ -309,7 +329,9 @@ final class NewRequestViewModel {
                 selectedShelves: shelfSelectionPayload, extraShelfTargets: extraShelfTargetsPayload,
                 targetUserId: adminTargetUserId
             )
-            if result.success {
+            if result.success && result.isAsync {
+                directDownloadState = .launched(result.request.title)
+            } else if result.success {
                 directDownloadState = .succeeded(result.request.title)
             } else {
                 directDownloadState = .failed(result.error ?? "Le téléchargement a échoué : la demande reste en attente, réessayable depuis « Mes demandes ».")

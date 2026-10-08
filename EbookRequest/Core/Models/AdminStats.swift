@@ -89,6 +89,7 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
     let mcp: ServiceStatus?
     let fourtoutici: ServiceStatus?
     let ultimZone: ServiceStatus?
+    let prowlarr: ServiceStatus?
 
     var entries: [(name: String, status: ServiceStatus?)] {
         [
@@ -100,6 +101,7 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
             ("Anna's Archive", annasArchive),
             ("Fourtoutici", fourtoutici),
             ("Ultim-Zone", ultimZone),
+            ("Prowlarr", prowlarr),
             ("MCP", mcp),
         ]
     }

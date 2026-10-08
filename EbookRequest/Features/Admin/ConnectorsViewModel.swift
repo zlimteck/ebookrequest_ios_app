@@ -60,6 +60,38 @@ final class ConnectorsViewModel {
     var isPingingUltimZone = false
     var ultimZoneErrorMessage: String?
 
+    // Prowlarr (torrent/NZB indexer aggregator, real automatic download)
+    var prowlarrEnabled = false
+    var prowlarrURL = ""
+    var prowlarrApiKey = ""
+    var prowlarrHasApiKey = false
+    var prowlarrPingResult: Bool?
+    var prowlarrPingVersion: String?
+    var isSavingProwlarr = false
+    var isPingingProwlarr = false
+    var prowlarrErrorMessage: String?
+    var prowlarrIndexers: [ProwlarrIndexer] = []
+    var isLoadingProwlarrIndexers = false
+    var prowlarrIndexersErrorMessage: String?
+
+    // Download client — the actual torrent client Prowlarr's grabs land on
+    var downloadClientType = DownloadClientConfig.ClientType.qbittorrent
+    var downloadClientURL = ""
+    var downloadClientUsername = ""
+    var downloadClientPassword = ""
+    var downloadClientHasPassword = false
+    var fileAccessMode = DownloadClientConfig.FileAccessMode.local
+    var fileAccessLocalPath = ""
+    var fileAccessWebdavUrl = ""
+    var fileAccessWebdavUsername = ""
+    var fileAccessWebdavBasePath = ""
+    var fileAccessWebdavPassword = ""
+    var fileAccessWebdavHasPassword = false
+    var isSavingDownloadClient = false
+    var isTestingDownloadClient = false
+    var downloadClientTestResult: String?
+    var downloadClientErrorMessage: String?
+
     // Email notification prefs
     var emailEnabled = true
     var emailNotifyNewRequest = true
@@ -198,6 +230,8 @@ final class ConnectorsViewModel {
             async let libgen = service.libgenConfig()
             async let fourtoutici = service.fourtouticiConfig()
             async let ultimZone = service.ultimZoneConfig()
+            async let prowlarr = service.prowlarrConfig()
+            async let downloadClient = service.downloadClientConfig()
             async let email = service.emailPrefs()
             async let nextScan = service.valentineNextScan()
 
@@ -232,6 +266,26 @@ final class ConnectorsViewModel {
             ultimZoneHasPhpsessid = uz?.hasPhpsessid ?? false
             ultimZoneFluxCookie = uz?.fluxCookie ?? ""
             ultimZoneHasFluxCookie = uz?.hasFluxCookie ?? false
+
+            let pw = try? await prowlarr
+            prowlarrEnabled = pw?.enabled ?? false
+            prowlarrURL = pw?.url ?? ""
+            prowlarrApiKey = pw?.apiKey ?? ""
+            prowlarrHasApiKey = pw?.hasApiKey ?? false
+
+            let dc = try? await downloadClient
+            downloadClientType = DownloadClientConfig.ClientType(rawValue: dc?.downloadClientType ?? "") ?? .qbittorrent
+            downloadClientURL = dc?.url ?? ""
+            downloadClientUsername = dc?.downloadClientUsername ?? ""
+            downloadClientPassword = dc?.password ?? ""
+            downloadClientHasPassword = dc?.hasPassword ?? false
+            fileAccessMode = DownloadClientConfig.FileAccessMode(rawValue: dc?.fileAccessMode ?? "") ?? .local
+            fileAccessLocalPath = dc?.fileAccessLocalPath ?? ""
+            fileAccessWebdavUrl = dc?.fileAccessWebdavUrl ?? ""
+            fileAccessWebdavUsername = dc?.fileAccessWebdavUsername ?? ""
+            fileAccessWebdavBasePath = dc?.fileAccessWebdavBasePath ?? ""
+            fileAccessWebdavPassword = dc?.apiKey ?? ""
+            fileAccessWebdavHasPassword = dc?.hasApiKey ?? false
 
             let e = try await email
             emailEnabled = e.enabled
@@ -829,6 +883,133 @@ final class ConnectorsViewModel {
         } catch {
             ultimZonePingResult = false
             ultimZoneErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Prowlarr
+
+    func saveProwlarr() async {
+        isSavingProwlarr = true
+        prowlarrErrorMessage = nil
+        defer { isSavingProwlarr = false }
+        do {
+            let config = ProwlarrConnectorConfig(enabled: prowlarrEnabled, url: prowlarrURL, apiKey: prowlarrApiKey, hasApiKey: prowlarrHasApiKey)
+            try await service.updateProwlarr(config)
+        } catch let error as APIError {
+            prowlarrErrorMessage = error.errorDescription
+        } catch {
+            prowlarrErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Saves first, same reasoning as `pingUltimZone` above.
+    func pingProwlarr() async {
+        isPingingProwlarr = true
+        prowlarrPingResult = nil
+        prowlarrPingVersion = nil
+        prowlarrErrorMessage = nil
+        defer { isPingingProwlarr = false }
+        do {
+            let config = ProwlarrConnectorConfig(enabled: prowlarrEnabled, url: prowlarrURL, apiKey: prowlarrApiKey, hasApiKey: prowlarrHasApiKey)
+            try await service.updateProwlarr(config)
+            prowlarrPingVersion = try await service.pingProwlarr()
+            prowlarrPingResult = true
+        } catch let error as APIError {
+            prowlarrPingResult = false
+            prowlarrErrorMessage = error.errorDescription
+        } catch {
+            prowlarrPingResult = false
+            prowlarrErrorMessage = error.localizedDescription
+        }
+    }
+
+    func loadProwlarrIndexers() async {
+        isLoadingProwlarrIndexers = true
+        prowlarrIndexersErrorMessage = nil
+        defer { isLoadingProwlarrIndexers = false }
+        do {
+            prowlarrIndexers = try await service.prowlarrIndexers()
+        } catch let error as APIError {
+            prowlarrIndexersErrorMessage = error.errorDescription
+        } catch {
+            prowlarrIndexersErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Toggles whether EbookRequest searches this indexer at all — independent of the
+    /// category selection and of Prowlarr's own enable switch on it (see `ProwlarrIndexer`).
+    func toggleProwlarrIndexerSearch(_ indexer: ProwlarrIndexer) async {
+        guard let index = prowlarrIndexers.firstIndex(where: { $0.id == indexer.id }) else { return }
+        let newValue = !indexer.searchEnabled
+        do {
+            let selected = try await service.updateProwlarrIndexerCategories(id: indexer.id, categoryIds: indexer.selectedCategories, searchEnabled: newValue)
+            prowlarrIndexers[index] = ProwlarrIndexer(
+                id: indexer.id, name: indexer.name, protocolName: indexer.protocolName, enabled: indexer.enabled,
+                priority: indexer.priority, availableCategories: indexer.availableCategories,
+                selectedCategories: selected, searchEnabled: newValue
+            )
+        } catch {
+            prowlarrIndexersErrorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// Empty selection = every category on this indexer (server default), matching the toggle
+    /// semantics described in `ProwlarrIndexer`'s doc comment.
+    func toggleProwlarrIndexerCategory(_ indexer: ProwlarrIndexer, categoryId: Int) async {
+        guard let index = prowlarrIndexers.firstIndex(where: { $0.id == indexer.id }) else { return }
+        var categories = indexer.selectedCategories
+        if categories.contains(categoryId) {
+            categories.removeAll { $0 == categoryId }
+        } else {
+            categories.append(categoryId)
+        }
+        do {
+            let selected = try await service.updateProwlarrIndexerCategories(id: indexer.id, categoryIds: categories, searchEnabled: indexer.searchEnabled)
+            prowlarrIndexers[index] = ProwlarrIndexer(
+                id: indexer.id, name: indexer.name, protocolName: indexer.protocolName, enabled: indexer.enabled,
+                priority: indexer.priority, availableCategories: indexer.availableCategories,
+                selectedCategories: selected, searchEnabled: indexer.searchEnabled
+            )
+        } catch {
+            prowlarrIndexersErrorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    // MARK: Download client
+
+    func saveDownloadClient() async {
+        isSavingDownloadClient = true
+        downloadClientErrorMessage = nil
+        defer { isSavingDownloadClient = false }
+        do {
+            let config = DownloadClientConfig(
+                downloadClientType: downloadClientType.rawValue, url: downloadClientURL,
+                downloadClientUsername: downloadClientUsername, password: downloadClientPassword, hasPassword: downloadClientHasPassword,
+                fileAccessMode: fileAccessMode.rawValue, fileAccessLocalPath: fileAccessLocalPath,
+                fileAccessWebdavUrl: fileAccessWebdavUrl, fileAccessWebdavUsername: fileAccessWebdavUsername,
+                fileAccessWebdavBasePath: fileAccessWebdavBasePath,
+                apiKey: fileAccessWebdavPassword, hasApiKey: fileAccessWebdavHasPassword
+            )
+            try await service.updateDownloadClient(config)
+        } catch let error as APIError {
+            downloadClientErrorMessage = error.errorDescription
+        } catch {
+            downloadClientErrorMessage = error.localizedDescription
+        }
+    }
+
+    func testDownloadClient() async {
+        isTestingDownloadClient = true
+        downloadClientTestResult = nil
+        downloadClientErrorMessage = nil
+        defer { isTestingDownloadClient = false }
+        do {
+            await saveDownloadClient()
+            downloadClientTestResult = try await service.testDownloadClient()
+        } catch let error as APIError {
+            downloadClientErrorMessage = error.errorDescription
+        } catch {
+            downloadClientErrorMessage = error.localizedDescription
         }
     }
 

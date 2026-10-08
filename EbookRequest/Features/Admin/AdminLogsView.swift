@@ -132,6 +132,7 @@ struct AdminLogsView: View {
                     Text("Anna's Archive").tag(String?.some("annasarchive"))
                     Text("Fourtoutici").tag(String?.some("fourtoutici"))
                     Text("Ultim-Zone").tag(String?.some("ultimzone"))
+                    Text("Prowlarr").tag(String?.some("prowlarr"))
                     Text("Manuel").tag(String?.some("manual"))
                 }
                 Picker("Résultat", selection: $viewModel.downloadSuccessFilter) {
@@ -144,6 +145,7 @@ struct AdminLogsView: View {
                     Text("Recherche détaillée").tag(String?.some("detailed"))
                     Text("Directe (Valentine)").tag(String?.some("direct-valentine"))
                     Text("Directe (Fourtoutici)").tag(String?.some("direct-fourtoutici"))
+                    Text("Directe (Prowlarr)").tag(String?.some("direct-prowlarr"))
                     Text("Manuelle (admin)").tag(String?.some("admin-manual"))
                 }
             }

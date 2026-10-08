@@ -7,6 +7,9 @@ struct ConnectorsService {
     private struct TestResponse: Decodable { let success: Bool; let message: String? }
     private struct PingResponse: Decodable { let ok: Bool }
     private struct SuccessResponse: Decodable { let success: Bool }
+    private struct PingVersionResponse: Decodable { let ok: Bool; let version: String? }
+    private struct IndexersResponse: Decodable { let indexers: [ProwlarrIndexer] }
+    private struct IndexerCategoriesResponse: Decodable { let selectedCategories: [Int]; let searchEnabled: Bool? }
 
     // MARK: Valentine
 
@@ -95,6 +98,58 @@ struct ConnectorsService {
     func pingUltimZone() async throws -> Bool {
         let response: PingResponse = try await client.send(APIEndpoint(path: "/api/connectors/ultimzone/ping"))
         return response.ok
+    }
+
+    // MARK: Prowlarr — torrent/NZB indexer aggregator, real download client (see `DownloadClientConfig`)
+
+    func prowlarrConfig() async throws -> ProwlarrConnectorConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/prowlarr"))
+    }
+
+    func updateProwlarr(_ config: ProwlarrConnectorConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/connectors/prowlarr", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    /// Unlike the other connectors' `ping`, also returns the Prowlarr server's own version.
+    func pingProwlarr() async throws -> String? {
+        let response: PingVersionResponse = try await client.send(APIEndpoint(path: "/api/connectors/prowlarr/ping"))
+        return response.version
+    }
+
+    func prowlarrIndexers() async throws -> [ProwlarrIndexer] {
+        let response: IndexersResponse = try await client.send(APIEndpoint(path: "/api/connectors/prowlarr/indexers"))
+        return response.indexers
+    }
+
+    @discardableResult
+    func updateProwlarrIndexerCategories(id: Int, categoryIds: [Int], searchEnabled: Bool) async throws -> [Int] {
+        struct Payload: Encodable { let categoryIds: [Int]; let searchEnabled: Bool }
+        let endpoint = try APIEndpoint.json(
+            "/api/connectors/prowlarr/indexers/\(id)/categories", method: .put,
+            body: Payload(categoryIds: categoryIds, searchEnabled: searchEnabled), encoder: await client.jsonEncoder
+        )
+        let response: IndexerCategoriesResponse = try await client.send(endpoint)
+        return response.selectedCategories
+    }
+
+    // MARK: Download client — the actual torrent client Prowlarr grabs land on
+
+    func downloadClientConfig() async throws -> DownloadClientConfig {
+        try await client.send(APIEndpoint(path: "/api/connectors/downloadclient"))
+    }
+
+    @discardableResult
+    func updateDownloadClient(_ config: DownloadClientConfig) async throws -> DownloadClientConfig {
+        let endpoint = try APIEndpoint.json("/api/connectors/downloadclient", method: .put, body: config, encoder: await client.jsonEncoder)
+        return try await client.send(endpoint)
+    }
+
+    func testDownloadClient() async throws -> String {
+        let response: TestResponse = try await client.send(
+            APIEndpoint(path: "/api/connectors/downloadclient/test", method: .post, contentType: nil)
+        )
+        return response.message ?? "Connexion réussie."
     }
 
     // MARK: Email notification prefs (admin-wide, not SMTP config)

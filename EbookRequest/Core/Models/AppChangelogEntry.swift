@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.22",
+            date: "8 octobre 2026",
+            highlights: [
+                "Nouveau connecteur Prowlarr (indexeurs torrent/NZB) avec téléchargement automatique réel, suivi en arrière-plan jusqu'à ce que le fichier soit prêt",
+                "Admin > Connecteurs : configuration Prowlarr (URL, clé API), sélection des catégories et activation par indexeur, et client de téléchargement (qBittorrent/rTorrent/Deluge/Transmission, volume local ou WebDAV)",
+                "Nouvelles demandes : onglet « Prowlarr » dans la recherche directe, avec affichage nettoyé des titres de release",
+                "Admin : Prowlarr apparaît aussi dans Santé des services et dans le filtre des logs de téléchargement",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.21",
             date: "7 octobre 2026",
             highlights: [

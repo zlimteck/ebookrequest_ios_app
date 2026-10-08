@@ -18,12 +18,14 @@ struct NewRequestView: View {
         case valentineTitle(ValentineTitleResult)
         case valentineBook(ValentineListingBook)
         case fourtoutici(FourtouticiResult)
+        case prowlarr(ProwlarrResult)
 
         var id: String {
             switch self {
             case .valentineTitle(let r): return "vt-\(r.id)"
             case .valentineBook(let b): return "vb-\(b.id)"
             case .fourtoutici(let r): return "ft-\(r.id)"
+            case .prowlarr(let r): return "pw-\(r.id)"
             }
         }
 
@@ -32,6 +34,7 @@ struct NewRequestView: View {
             case .valentineTitle(let r): return r.title
             case .valentineBook(let b): return b.title
             case .fourtoutici(let r): return r.title
+            case .prowlarr(let r): return r.title
             }
         }
 
@@ -40,7 +43,15 @@ struct NewRequestView: View {
             case .valentineTitle(let r): return r.author ?? "Auteur inconnu"
             case .valentineBook(let b): return b.author ?? "Auteur inconnu"
             case .fourtoutici(let r): return r.author ?? "Auteur inconnu"
+            case .prowlarr(let r): return r.author ?? "Auteur inconnu"
             }
+        }
+
+        /// Only Prowlarr's download stays asynchronous (torrent grab) — drives the confirmation
+        /// dialog's wording below.
+        var isAsyncDownload: Bool {
+            if case .prowlarr = self { return true }
+            return false
         }
     }
 
@@ -212,6 +223,10 @@ struct NewRequestView: View {
                     ForEach(viewModel.fourtouticiResults) { result in
                         fourtouticiRow(result)
                     }
+                case .prowlarr:
+                    ForEach(viewModel.prowlarrResults) { result in
+                        prowlarrRow(result)
+                    }
                 case .manual:
                     EmptyView() // Never reached — `body` routes `.manual` to `manualStep` directly.
                 }
@@ -356,6 +371,7 @@ struct NewRequestView: View {
             case .author, .series: return viewModel.valentineMatches.isEmpty
             }
         case .fourtoutici: return viewModel.fourtouticiResults.isEmpty
+        case .prowlarr: return viewModel.prowlarrResults.isEmpty
         case .manual: return false
         }
     }
@@ -375,6 +391,7 @@ struct NewRequestView: View {
             case .series: return "Nom de la série"
             }
         case .fourtoutici: return "Titre du livre"
+        case .prowlarr: return "Titre, auteur, mots-clés…"
         case .manual: return ""
         }
     }
@@ -395,6 +412,9 @@ struct NewRequestView: View {
                 if viewModel.isFourtouticiAvailable {
                     Text(SearchSource.fourtoutici.displayName).tag(SearchSource.fourtoutici)
                 }
+                if viewModel.isProwlarrAvailable {
+                    Text(SearchSource.prowlarr.displayName).tag(SearchSource.prowlarr)
+                }
                 if viewModel.isManualModeAvailable {
                     Text(SearchSource.manual.displayName).tag(SearchSource.manual)
                 }
@@ -413,7 +433,7 @@ struct NewRequestView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
-            case .fourtoutici, .manual:
+            case .fourtoutici, .prowlarr, .manual:
                 EmptyView()
             }
         } label: {
@@ -492,6 +512,43 @@ struct NewRequestView: View {
         .dashboardCard(cornerRadius: 14, padding: 10)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+    }
+
+    private func prowlarrRow(_ result: ProwlarrResult) -> some View {
+        Button {
+            pendingDirectDownload = .prowlarr(result)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SceneReleaseTitleFormatter.displayTitle(result.title))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text(prowlarrMeta(result))
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 14, padding: 10)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private func prowlarrMeta(_ result: ProwlarrResult) -> String {
+        [result.indexer, formatBytes(result.size), result.seeders.map { "\($0) seeds" }]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    /// Raw bytes (Prowlarr) → readable string, unlike Valentine/Fourtoutici which already send
+    /// a formatted string server-side.
+    private func formatBytes(_ bytes: Int?) -> String? {
+        guard let bytes, bytes > 0 else { return nil }
+        if bytes >= 1_073_741_824 {
+            return String(format: "%.1f Go", Double(bytes) / 1_073_741_824)
+        }
+        return String(format: "%.0f Mo", Double(bytes) / 1_048_576)
     }
 
     private func sourceResultLabel(title: String, subtitle: String?) -> some View {
@@ -850,6 +907,19 @@ private extension View {
                 }
             }
             .alert(
+                "Téléchargement lancé",
+                isPresented: Binding(
+                    get: { if case .launched = viewModel?.directDownloadState { return true }; return false },
+                    set: { if !$0 { viewModel?.directDownloadState = .idle } }
+                )
+            ) {
+                Button("OK") { onSuccess() }
+            } message: {
+                if case .launched(let title) = viewModel?.directDownloadState {
+                    Text("« \(title) » : le torrent a été lancé, le téléchargement se terminera automatiquement en arrière-plan.")
+                }
+            }
+            .alert(
                 "Échec",
                 isPresented: Binding(
                     get: { if case .failed = viewModel?.directDownloadState { return true }; return false },
@@ -893,6 +963,7 @@ private extension View {
                             case .valentineTitle(let result): await viewModel?.directDownload(result)
                             case .valentineBook(let book): await viewModel?.directDownload(book)
                             case .fourtoutici(let result): await viewModel?.directDownload(result)
+                            case .prowlarr(let result): await viewModel?.directDownload(result)
                             }
                         }
                     }
@@ -903,7 +974,11 @@ private extension View {
                     if let warning = pendingDuplicateWarning.wrappedValue {
                         Text(warning)
                     } else {
-                        Text("Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture.")
+                        if pendingDirectDownload.wrappedValue?.isAsyncDownload == true {
+                            Text("Contourne Google Books : lance un téléchargement torrent au clic, suivi automatique en arrière-plan (pas immédiat), sans étape de relecture.")
+                        } else {
+                            Text("Contourne Google Books : la demande est créée et le téléchargement lancé immédiatement, sans étape de relecture.")
+                        }
                         if let availability = pendingAvailabilityMessage.wrappedValue {
                             Text(availability)
                         }

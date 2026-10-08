@@ -29,6 +29,11 @@ struct DirectSearchService {
         let unavailable: Bool?
         let error: String?
     }
+    private struct ProwlarrResponse: Decodable {
+        let results: [ProwlarrResult]?
+        let unavailable: Bool?
+        let error: String?
+    }
 
     func directSearchEnabled() async throws -> Bool {
         let response: StatusResponse = try await client.send(APIEndpoint(path: "/api/requests/direct-search-status"))
@@ -42,6 +47,11 @@ struct DirectSearchService {
 
     func fourtouticiSourceEnabled() async throws -> Bool {
         let response: StatusResponse = try await client.send(APIEndpoint(path: "/api/requests/fourtoutici-source-status"))
+        return response.enabled
+    }
+
+    func prowlarrSourceEnabled() async throws -> Bool {
+        let response: StatusResponse = try await client.send(APIEndpoint(path: "/api/requests/prowlarr-source-status"))
         return response.enabled
     }
 
@@ -100,6 +110,15 @@ struct DirectSearchService {
         return response.results ?? []
     }
 
+    func searchProwlarr(_ query: String) async throws -> [ProwlarrResult] {
+        let endpoint = APIEndpoint(path: "/api/requests/prowlarr-search", queryItems: [URLQueryItem(name: "q", value: query)])
+        let response: ProwlarrResponse = try await client.send(endpoint)
+        if response.unavailable == true {
+            throw DirectSearchUnavailableError(message: response.error ?? "Prowlarr est indisponible.")
+        }
+        return response.results ?? []
+    }
+
     /// Creates the request and attempts the download immediately. No `format` field — the
     /// server doesn't accept one for this route (only Google Books requests carry a format).
     func directDownload(
@@ -115,6 +134,9 @@ struct DirectSearchService {
             let source: String?
             let ebookId: String?
             let fileId: String?
+            let guid: String?
+            let indexerId: Int?
+            let downloadUrl: String?
             let title: String
             let author: String
             let category: RequestCategory
@@ -125,9 +147,11 @@ struct DirectSearchService {
         var payload: Payload
         switch source {
         case .valentine(let ebookId):
-            payload = Payload(source: nil, ebookId: ebookId, fileId: nil, title: title, author: author, category: category)
+            payload = Payload(source: nil, ebookId: ebookId, fileId: nil, guid: nil, indexerId: nil, downloadUrl: nil, title: title, author: author, category: category)
         case .fourtoutici(let fileId):
-            payload = Payload(source: "fourtoutici", ebookId: nil, fileId: fileId, title: title, author: author, category: category)
+            payload = Payload(source: "fourtoutici", ebookId: nil, fileId: fileId, guid: nil, indexerId: nil, downloadUrl: nil, title: title, author: author, category: category)
+        case .prowlarr(let guid, let indexerId, let downloadUrl):
+            payload = Payload(source: "prowlarr", ebookId: nil, fileId: nil, guid: guid, indexerId: indexerId, downloadUrl: downloadUrl, title: title, author: author, category: category)
         }
         payload.selectedShelves = selectedShelves
         payload.extraShelfTargets = extraShelfTargets
@@ -140,6 +164,7 @@ struct DirectSearchService {
 enum DirectDownloadSource {
     case valentine(ebookId: String)
     case fourtoutici(fileId: String)
+    case prowlarr(guid: String, indexerId: Int, downloadUrl: String)
 }
 
 /// Thrown when a direct-search source answers 200 but flags itself unreachable/misconfigured
