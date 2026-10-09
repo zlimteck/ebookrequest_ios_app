@@ -91,6 +91,9 @@ final class ConnectorsViewModel {
     var isTestingDownloadClient = false
     var downloadClientTestResult: String?
     var downloadClientErrorMessage: String?
+    var prowlarrDownloadClients: [ProwlarrDownloadClient] = []
+    var isLoadingProwlarrDownloadClients = false
+    var prowlarrDownloadClientsErrorMessage: String?
 
     // Email notification prefs
     var emailEnabled = true
@@ -976,6 +979,34 @@ final class ConnectorsViewModel {
     }
 
     // MARK: Download client
+
+    func loadProwlarrDownloadClients() async {
+        isLoadingProwlarrDownloadClients = true
+        prowlarrDownloadClientsErrorMessage = nil
+        defer { isLoadingProwlarrDownloadClients = false }
+        do {
+            prowlarrDownloadClients = try await service.prowlarrDownloadClients()
+        } catch let error as APIError {
+            prowlarrDownloadClientsErrorMessage = error.errorDescription
+        } catch {
+            prowlarrDownloadClientsErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Prefills what Prowlarr itself knows about this client — never the password, which its API
+    /// never returns (see `ProwlarrDownloadClient`'s doc comment). Doesn't save on its own, the
+    /// admin still reviews/completes the form and taps "Enregistrer".
+    func applySuggestedDownloadClient(_ suggestion: ProwlarrDownloadClient) {
+        if let type = suggestion.suggestedType, let clientType = DownloadClientConfig.ClientType(rawValue: type) {
+            downloadClientType = clientType
+        }
+        if let url = suggestion.suggestedUrl, !url.isEmpty {
+            downloadClientURL = url
+        }
+        if let username = suggestion.suggestedUsername, !username.isEmpty {
+            downloadClientUsername = username
+        }
+    }
 
     func saveDownloadClient() async {
         isSavingDownloadClient = true

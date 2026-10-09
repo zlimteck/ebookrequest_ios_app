@@ -25,7 +25,7 @@ struct ConnectorsSearchView: View {
                     }
                     if viewModel.hasSearched {
                         connectorSection(
-                            title: "Valentine.wtf", systemImage: "v.circle",
+                            title: "Valentine", systemImage: "v.circle",
                             state: viewModel.valentineState, isLoading: viewModel.isSearching,
                             quotaText: valentineQuotaText
                         ) {

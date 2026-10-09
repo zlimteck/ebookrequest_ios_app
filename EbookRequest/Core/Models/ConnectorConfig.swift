@@ -82,6 +82,27 @@ struct ProwlarrConnectorConfig: Codable, Equatable, Sendable {
     }
 }
 
+/// `GET /api/connectors/prowlarr/download-clients` — clients already configured directly in
+/// Prowlarr itself, used only to *suggest* prefill values for `DownloadClientConfig` (never
+/// written anywhere automatically) — Prowlarr's own API never returns the client's password, so
+/// `suggestedUrl`/`suggestedUsername`/`suggestedType` are the most this can prefill.
+struct ProwlarrDownloadClient: Decodable, Identifiable, Equatable, Sendable {
+    let id: Int
+    let name: String
+    let implementation: String
+    let protocolName: String
+    let enabled: Bool
+    /// Matches `DownloadClientConfig.ClientType.rawValue` when Prowlarr's own client type is one
+    /// of the four this app supports — `nil` for anything else (e.g. SABnzbd, NZBGet).
+    let suggestedType: String?
+    let suggestedUrl: String?
+    let suggestedUsername: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, implementation, protocolName = "protocol", enabled, suggestedType, suggestedUrl, suggestedUsername
+    }
+}
+
 /// `GET /api/connectors/prowlarr/indexers` — one entry per indexer configured directly in
 /// Prowlarr; `availableCategories` comes straight from that indexer's own Torznab/Newznab
 /// capabilities, `selectedCategories`/`searchEnabled` are EbookRequest-only preferences never

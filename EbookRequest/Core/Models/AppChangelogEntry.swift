@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.23",
+            date: "9 octobre 2026",
+            highlights: [
+                "Admin > Connecteurs : le client de téléchargement peut être préremplis automatiquement depuis les clients déjà configurés dans Prowlarr",
+                "Admin > Connecteurs : recherche pour filtrer la liste des indexeurs Prowlarr et leurs catégories",
+                "Admin > Utilisateurs : affichage de la date d'inscription, de la dernière connexion, de la dernière activité et des statistiques de demandes (total, complétées, en attente)",
+                "Correction : le nom du site Valentine apparaissait en toutes lettres dans la recherche admin multi-connecteurs",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.22",
             date: "8 octobre 2026",
             highlights: [

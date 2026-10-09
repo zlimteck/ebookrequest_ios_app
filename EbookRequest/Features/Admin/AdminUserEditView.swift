@@ -14,6 +14,7 @@ struct AdminUserEditView: View {
     @State private var emailSendLimitDaysText: String
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @State private var stats: AdminUserStats?
 
     private let service: AdminUsersService
 
@@ -43,8 +44,32 @@ struct AdminUserEditView: View {
                         LabeledContent("Email", value: email)
                             .foregroundStyle(AppTheme.textPrimary)
                     }
+                    if let createdAt = user.createdAt {
+                        LabeledContent("Inscription", value: createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    if let lastLogin = user.lastLogin {
+                        LabeledContent("Dernière connexion", value: lastLogin.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    if let lastActivity = user.lastActivity {
+                        LabeledContent("Dernière activité", value: lastActivity.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
                 }
                 .listRowBackground(AppTheme.cardFill)
+
+                if let stats {
+                    Section("Demandes") {
+                        LabeledContent("Total", value: String(stats.total))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        LabeledContent("Complétées", value: String(stats.completed))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        LabeledContent("En attente", value: String(stats.pending))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+                }
 
                 Section("Rôle") {
                     Picker("Rôle", selection: $role) {
@@ -125,6 +150,9 @@ struct AdminUserEditView: View {
         }
         .navigationTitle(user.username)
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            stats = try? await service.stats(id: user.id)
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if isSaving {

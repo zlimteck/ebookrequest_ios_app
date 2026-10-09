@@ -413,6 +413,27 @@ struct ConnectorsView: View {
         @Bindable var viewModel = viewModel
 
         Section {
+            if viewModel.prowlarrEnabled && viewModel.prowlarrHasApiKey {
+                Menu {
+                    if viewModel.prowlarrDownloadClients.isEmpty {
+                        Text(viewModel.isLoadingProwlarrDownloadClients ? "Chargement…" : "Aucun client trouvé dans Prowlarr")
+                    } else {
+                        ForEach(viewModel.prowlarrDownloadClients) { client in
+                            Button(client.name) {
+                                viewModel.applySuggestedDownloadClient(client)
+                            }
+                            .disabled(client.suggestedType == nil)
+                        }
+                    }
+                } label: {
+                    Label("Préremplir depuis Prowlarr", systemImage: "arrow.down.doc")
+                }
+                .task { await viewModel.loadProwlarrDownloadClients() }
+                if let error = viewModel.prowlarrDownloadClientsErrorMessage {
+                    Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+                }
+            }
+
             Picker("Client", selection: $viewModel.downloadClientType) {
                 ForEach(DownloadClientConfig.ClientType.allCases) { type in
                     Text(type.displayName).tag(type)

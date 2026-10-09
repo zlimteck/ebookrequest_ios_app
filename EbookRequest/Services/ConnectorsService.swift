@@ -10,6 +10,7 @@ struct ConnectorsService {
     private struct PingVersionResponse: Decodable { let ok: Bool; let version: String? }
     private struct IndexersResponse: Decodable { let indexers: [ProwlarrIndexer] }
     private struct IndexerCategoriesResponse: Decodable { let selectedCategories: [Int]; let searchEnabled: Bool? }
+    private struct DownloadClientsResponse: Decodable { let downloadClients: [ProwlarrDownloadClient] }
 
     // MARK: Valentine
 
@@ -120,6 +121,11 @@ struct ConnectorsService {
     func prowlarrIndexers() async throws -> [ProwlarrIndexer] {
         let response: IndexersResponse = try await client.send(APIEndpoint(path: "/api/connectors/prowlarr/indexers"))
         return response.indexers
+    }
+
+    func prowlarrDownloadClients() async throws -> [ProwlarrDownloadClient] {
+        let response: DownloadClientsResponse = try await client.send(APIEndpoint(path: "/api/connectors/prowlarr/download-clients"))
+        return response.downloadClients
     }
 
     @discardableResult

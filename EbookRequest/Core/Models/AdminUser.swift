@@ -36,3 +36,13 @@ struct AdminUser: Codable, Identifiable, Hashable, Sendable {
     var isAdmin: Bool { role == .admin }
     var isActiveResolved: Bool { isActive != false }
 }
+
+/// `GET /api/admin/user-stats/:userId` — request counts for one user, shown in the admin edit
+/// screen. `recentCount` (last 30 days) isn't surfaced in the UI yet, kept for parity with the
+/// server response.
+struct AdminUserStats: Decodable, Sendable {
+    let total: Int
+    let pending: Int
+    let completed: Int
+    let recentCount: Int
+}

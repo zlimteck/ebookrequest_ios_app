@@ -5,6 +5,12 @@ import SwiftUI
 /// a Prowlarr instance can have a dozen indexers, each with its own long category tree.
 struct ProwlarrIndexersView: View {
     @Bindable var viewModel: ConnectorsViewModel
+    @State private var query = ""
+
+    private var filteredIndexers: [ProwlarrIndexer] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return viewModel.prowlarrIndexers }
+        return viewModel.prowlarrIndexers.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
 
     var body: some View {
         List {
@@ -16,7 +22,7 @@ struct ProwlarrIndexersView: View {
                 ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
             }
-            ForEach(viewModel.prowlarrIndexers) { indexer in
+            ForEach(filteredIndexers) { indexer in
                 NavigationLink {
                     ProwlarrIndexerCategoriesView(viewModel: viewModel, indexer: indexer)
                 } label: {
@@ -42,6 +48,7 @@ struct ProwlarrIndexersView: View {
         .background { DashboardBackground() }
         .navigationTitle("Indexeurs Prowlarr")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Filtrer les indexeurs")
         .task { await viewModel.loadProwlarrIndexers() }
         .refreshable { await viewModel.loadProwlarrIndexers() }
     }
@@ -50,9 +57,15 @@ struct ProwlarrIndexersView: View {
 private struct ProwlarrIndexerCategoriesView: View {
     @Bindable var viewModel: ConnectorsViewModel
     let indexer: ProwlarrIndexer
+    @State private var query = ""
 
     private var current: ProwlarrIndexer {
         viewModel.prowlarrIndexers.first { $0.id == indexer.id } ?? indexer
+    }
+
+    private var filteredCategories: [ProwlarrIndexer.Category] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return current.availableCategories }
+        return current.availableCategories.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -67,7 +80,7 @@ private struct ProwlarrIndexerCategoriesView: View {
             .listRowBackground(AppTheme.cardFill)
 
             Section {
-                ForEach(current.availableCategories) { category in
+                ForEach(filteredCategories) { category in
                     let isSelected = current.selectedCategories.contains(category.id)
                     Button {
                         Task { await viewModel.toggleProwlarrIndexerCategory(current, categoryId: category.id) }
@@ -92,5 +105,6 @@ private struct ProwlarrIndexerCategoriesView: View {
         .background { DashboardBackground() }
         .navigationTitle(indexer.name)
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Filtrer les catégories")
     }
 }

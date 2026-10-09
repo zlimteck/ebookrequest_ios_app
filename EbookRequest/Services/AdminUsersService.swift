@@ -65,4 +65,8 @@ struct AdminUsersService {
     func delete(id: String) async throws {
         try await client.send(APIEndpoint(path: "/api/admin/users/\(id)", method: .delete, contentType: nil))
     }
+
+    func stats(id: String) async throws -> AdminUserStats {
+        try await client.send(APIEndpoint(path: "/api/admin/user-stats/\(id)"))
+    }
 }
