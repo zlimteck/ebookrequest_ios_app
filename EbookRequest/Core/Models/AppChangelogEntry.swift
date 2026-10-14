@@ -14,6 +14,14 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.24",
+            date: "14 octobre 2026",
+            highlights: [
+                "Admin : nouvel écran Sauvegarde (export manuel, planification automatique, destinations distantes S3/WebDAV, historique)",
+                "La restauration d'une sauvegarde reste volontairement réservée à l'administration web, opération irréversible",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.23",
             date: "9 octobre 2026",
             highlights: [

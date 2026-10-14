@@ -110,6 +110,12 @@ actor APIClient {
         _ = try await sendRawData(endpoint)
     }
 
+    /// Sends a request and returns the raw response body, for non-JSON downloads (e.g. a backup
+    /// export zip) rather than a decoded model.
+    func sendForData(_ endpoint: APIEndpoint) async throws -> Data {
+        try await sendRawData(endpoint)
+    }
+
     private func sendRawData(_ endpoint: APIEndpoint) async throws -> Data {
         let request = try makeRequest(for: endpoint)
 

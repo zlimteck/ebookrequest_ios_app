@@ -209,6 +209,9 @@
     "Aucune instance active." : {
 
     },
+    "Aucune sauvegarde pour l'instant." : {
+
+    },
     "Autre adresse" : {
 
     },
@@ -293,6 +296,9 @@
     "Contourne Google Books : lance un téléchargement torrent au clic, suivi automatique en arrière-plan (pas immédiat), sans étape de relecture." : {
 
     },
+    "Copie chaque sauvegarde automatique vers un stockage S3 ou WebDAV, en plus du dossier local du serveur." : {
+
+    },
     "Couleur d'accent" : {
 
     },
@@ -351,6 +357,9 @@
 
     },
     "Désactiver" : {
+
+    },
+    "Destinations distantes" : {
 
     },
     "Directe (Fourtoutici)" : {
@@ -422,6 +431,12 @@
     "Expire le %@" : {
 
     },
+    "Export manuel" : {
+
+    },
+    "Exporter maintenant" : {
+
+    },
     "Exportez vos données personnelles ou votre bibliothèque de lecture." : {
 
     },
@@ -452,6 +467,9 @@
     "Fourtoutici" : {
 
     },
+    "Génère une archive de toutes les données du serveur, à conserver ailleurs." : {
+
+    },
     "Générer un code" : {
 
     },
@@ -459,6 +477,9 @@
 
     },
     "Hardcover" : {
+
+    },
+    "Historique" : {
 
     },
     "Hors ligne · mis à jour à %@" : {
@@ -578,10 +599,16 @@
     "Passkeys" : {
 
     },
+    "Planification" : {
+
+    },
     "Police de l'éditeur" : {
 
     },
     "Politique de confidentialité" : {
+
+    },
+    "Pour restaurer une sauvegarde, utilisez l'interface d'administration web. C'est une opération irréversible qui remplace toutes les données du serveur, volontairement réservée au web pour éviter un geste accidentel depuis le téléphone." : {
 
     },
     "Pourquoi ce livre ?" : {
