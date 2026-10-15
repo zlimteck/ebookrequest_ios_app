@@ -21,6 +21,16 @@ struct FileManagerView: View {
         .navigationTitle("Gestionnaire de fichiers")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let mode = viewModel?.storageMode, mode != .local {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 2) {
+                        Text("Gestionnaire de fichiers")
+                            .font(.headline)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        storageModeBadge(mode)
+                    }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Picker("Trier par", selection: sortBinding) {
@@ -204,6 +214,18 @@ struct FileManagerView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Shown next to the title only when storage isn't the local disk — an admin who switched
+    /// to WebDAV/S3 should never mistake this listing for being backed by local files, since the
+    /// two can diverge (e.g. mid-migration) in ways that matter for delete/rename actions here.
+    private func storageModeBadge(_ mode: BookStorageConfig.Mode) -> some View {
+        Text(mode.displayName.uppercased())
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(AppTheme.brand)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(AppTheme.brand.opacity(0.15), in: .capsule)
     }
 
     private func symbolName(forExtension ext: String) -> String {

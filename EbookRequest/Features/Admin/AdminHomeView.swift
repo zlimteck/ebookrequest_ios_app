@@ -11,7 +11,7 @@ struct AdminHomeView: View {
     var path: Binding<NavigationPath> = .constant(NavigationPath())
 
     private static let mainDestinations: [AdminDestination] = [.dashboard, .requests, .users]
-    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .files, .backup, .logs, .invitations, .updates]
+    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .files, .backup, .bookStorage, .logs, .invitations, .updates]
 
     var body: some View {
         ZStack {
@@ -58,6 +58,8 @@ struct AdminHomeView: View {
                     FileManagerView()
                 case .backup:
                     BackupView()
+                case .bookStorage:
+                    BookStorageView()
                 case .logs:
                     AdminLogsView()
                 case .invitations:
@@ -160,7 +162,7 @@ struct AdminHomeView: View {
 }
 
 enum AdminDestination: String, Identifiable, Hashable {
-    case dashboard, requests, users, invitations, logs, connectors, relay, files, backup, updates
+    case dashboard, requests, users, invitations, logs, connectors, relay, files, backup, bookStorage, updates
 
     var id: String { rawValue }
 
@@ -175,6 +177,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .relay: return "Gestion du relais push"
         case .files: return "Gestionnaire de fichiers"
         case .backup: return "Sauvegarde"
+        case .bookStorage: return "Stockage des ebooks"
         case .updates: return "Mises à jour"
         }
     }
@@ -190,6 +193,7 @@ enum AdminDestination: String, Identifiable, Hashable {
         case .relay: return "network"
         case .files: return "folder.fill"
         case .backup: return "externaldrive.badge.icloud"
+        case .bookStorage: return "externaldrive.connected.to.line.below"
         case .updates: return "arrow.triangle.2.circlepath.circle"
         }
     }

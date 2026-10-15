@@ -54,6 +54,16 @@
     "%@ au total" : {
 
     },
+    "%@ copié(s), %@ échec(s)%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ copié(s), %2$@ échec(s)%3$@"
+          }
+        }
+      }
+    },
     "%@ entrée(s) vidée(s)." : {
 
     },
@@ -299,6 +309,9 @@
     "Copie chaque sauvegarde automatique vers un stockage S3 ou WebDAV, en plus du dossier local du serveur." : {
 
     },
+    "Copie les fichiers existants vers la destination choisie, sans supprimer l'original. Peut prendre du temps selon le nombre de fichiers." : {
+
+    },
     "Couleur d'accent" : {
 
     },
@@ -343,6 +356,16 @@
     },
     "Demandez-lui de chercher un livre, de le demander, ou de vous résumer votre bibliothèque et vos statistiques." : {
 
+    },
+    "Dernière migration : %@ copié(s), %@ échec(s)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dernière migration : %1$@ copié(s), %2$@ échec(s)."
+          }
+        }
+      }
     },
     "Dernière synchronisation : %@" : {
 
@@ -473,6 +496,9 @@
     "Générer un code" : {
 
     },
+    "Gestionnaire de fichiers" : {
+
+    },
     "Google Books" : {
 
     },
@@ -545,6 +571,12 @@
     "Manuelle (admin)" : {
 
     },
+    "Migration" : {
+
+    },
+    "Mode de stockage" : {
+
+    },
     "Moi-même" : {
 
     },
@@ -576,6 +608,9 @@
 
     },
     "Ou entrez cette clé manuellement : %@" : {
+
+    },
+    "Où les fichiers ebook téléchargés sont physiquement stockés sur le serveur. Changer de mode ne déplace aucun fichier automatiquement — utilisez la migration ci-dessous." : {
 
     },
     "Ouvrir" : {

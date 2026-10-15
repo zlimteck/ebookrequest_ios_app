@@ -79,6 +79,28 @@ struct ServiceStatus: Decodable, Equatable, Sendable {
     }
 }
 
+/// `GET /api/admin/health`'s `bookStorage` field — `connected: null`/`mode: "local"` means the
+/// check was skipped entirely (local disk, nothing to verify), not an unhealthy state, so this
+/// is deliberately excluded from `ServicesHealth.entries` when `mode == "local"` rather than
+/// shown as a false "down" status.
+struct BookStorageHealthStatus: Decodable, Equatable, Sendable {
+    let mode: String
+    let connected: Bool?
+    let url: String?
+    let error: String?
+}
+
+/// One entry of `GET /api/admin/health`'s `remoteBackupDestinations` array — one per enabled
+/// remote backup destination (`BackupDestination`), each checked independently.
+struct RemoteBackupDestinationHealth: Decodable, Identifiable, Equatable, Sendable {
+    let id: String
+    let type: String
+    let label: String
+    let connected: Bool
+    let target: String?
+    let error: String?
+}
+
 struct ServicesHealth: Decodable, Equatable, Sendable {
     let aiProvider: ServiceStatus?
     let flareSolverr: ServiceStatus?
@@ -90,9 +112,11 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
     let fourtoutici: ServiceStatus?
     let ultimZone: ServiceStatus?
     let prowlarr: ServiceStatus?
+    let bookStorage: BookStorageHealthStatus?
+    let remoteBackupDestinations: [RemoteBackupDestinationHealth]?
 
     var entries: [(name: String, status: ServiceStatus?)] {
-        [
+        var result: [(name: String, status: ServiceStatus?)] = [
             ("IA", aiProvider),
             ("FlareSolverr", flareSolverr),
             ("Apprise", apprise),
@@ -104,5 +128,18 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
             ("Prowlarr", prowlarr),
             ("MCP", mcp),
         ]
+        if let bookStorage, bookStorage.mode != "local" {
+            result.append((
+                "Stockage ebooks (\(bookStorage.mode.uppercased()))",
+                ServiceStatus(enabled: true, connected: bookStorage.connected, reachable: nil, error: bookStorage.error)
+            ))
+        }
+        for destination in remoteBackupDestinations ?? [] {
+            result.append((
+                "Sauvegarde : \(destination.label)",
+                ServiceStatus(enabled: true, connected: destination.connected, reachable: nil, error: destination.error)
+            ))
+        }
+        return result
     }
 }

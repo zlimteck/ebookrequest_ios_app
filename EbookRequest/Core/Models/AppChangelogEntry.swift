@@ -14,6 +14,15 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.25",
+            date: "15 octobre 2026",
+            highlights: [
+                "Admin : nouvel écran Stockage des ebooks (mode local/WebDAV/S3, test de connexion, migration avec suivi de progression)",
+                "Admin > Gestionnaire de fichiers : badge indiquant le mode de stockage actif (WebDAV/S3) quand ce n'est pas le stockage local",
+                "Admin > Tableau de bord : Santé des services inclut maintenant le stockage des ebooks et chaque destination de sauvegarde distante",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.24",
             date: "14 octobre 2026",
             highlights: [

@@ -68,11 +68,19 @@ final class FileManagerViewModel {
     var renamingFile: AdminManagedFile?
     var renameText = ""
 
+    /// Which backend actually holds these files (local disk, WebDAV, or S3) — shown as a badge
+    /// next to the title so an admin doesn't mistake a WebDAV/S3-backed listing for the local
+    /// disk. `nil` while unknown (still loading, or the request failed); defaults to not showing
+    /// anything rather than guessing.
+    var storageMode: BookStorageConfig.Mode?
+
     private let service: AdminService
+    private let bookStorageService: BookStorageService
     private static let sortOptionDefaultsKey = "fileManager.sortOption"
 
     init(client: APIClient) {
         self.service = AdminService(client: client)
+        self.bookStorageService = BookStorageService(client: client)
         self.sortOption = Self.restoredSortOption()
     }
 
@@ -88,6 +96,8 @@ final class FileManagerViewModel {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+        async let mode = bookStorageService.config().fileStorageMode
+        storageMode = try? await mode
         do {
             files = try await service.managedFiles()
         } catch let error as APIError {
