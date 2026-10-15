@@ -24,7 +24,7 @@ packages:
   # doesn't silently change API under us on the next `xcodegen generate`.
   Readium:
     url: https://github.com/readium/swift-toolkit
-    exactVersion: 3.9.0
+    exactVersion: 3.11.0
 
 targets:
   # Single application target — paid-account only (Passkey via Associated Domains, the home
