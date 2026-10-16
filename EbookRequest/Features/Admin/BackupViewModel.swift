@@ -33,16 +33,37 @@ final class BackupViewModel {
     var historyErrorMessage: String?
     var downloadedFileURL: URL?
 
+    // Live connection status per destination, shown inline instead of making the admin go check
+    // the dashboard separately — keyed by `BackupDestination.id`. Refreshed automatically on
+    // every `load()` (initial appearance and pull-to-refresh), no separate manual trigger.
+    // Seeded from the last known results (`UserDefaults`) so reopening this screen shows them
+    // immediately instead of a blank flash while the fresh check is still in flight — optimistic,
+    // not a source of truth: `load()` always re-checks right away.
+    var destinationHealth: [String: RemoteBackupDestinationHealth] = [:]
+
     private let service: BackupService
+    private let adminService: AdminService
+    private static let lastKnownConnectedDefaultsKey = "backup.lastKnownConnectedByDestination"
 
     init(client: APIClient) {
         self.service = BackupService(client: client)
+        self.adminService = AdminService(client: client)
+        if let saved = UserDefaults.standard.dictionary(forKey: Self.lastKnownConnectedDefaultsKey) as? [String: Bool] {
+            destinationHealth = saved.mapValues { connected in
+                RemoteBackupDestinationHealth(id: "", type: "", label: "", connected: connected, target: nil, error: nil)
+            }
+        }
+    }
+
+    private static func persist(_ health: [String: RemoteBackupDestinationHealth]) {
+        UserDefaults.standard.set(health.mapValues { $0.connected }, forKey: lastKnownConnectedDefaultsKey)
     }
 
     func load() async {
         async let config = service.autoConfig()
         async let dests = service.destinations()
         async let hist = service.history()
+        async let health = adminService.health()
 
         isLoadingConfig = true
         isLoadingDestinations = true
@@ -69,6 +90,11 @@ final class BackupViewModel {
 
         history = (try? await hist) ?? []
         isLoadingHistory = false
+
+        if let healthResult = try? await health {
+            destinationHealth = Dictionary(uniqueKeysWithValues: (healthResult.remoteBackupDestinations ?? []).map { ($0.id, $0) })
+            Self.persist(destinationHealth)
+        }
     }
 
     // MARK: Manual export

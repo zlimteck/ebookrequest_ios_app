@@ -98,6 +98,17 @@ struct RecommendationsView: View {
             )
         } else {
             List {
+                // A failed `regenerate()` (e.g. AI provider down) only ever lands here — with
+                // existing recommendations still on screen — since the empty-state error view
+                // above only triggers when the list is empty. Without this, that failure set
+                // `errorMessage` but nothing ever displayed it.
+                if let errorMessage = viewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.statusRed)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(viewModel.recommendations) { recommendation in
                     // The card (padding included) lives inside the label with an explicit
                     // `contentShape`, otherwise only the text itself is tappable — the padding

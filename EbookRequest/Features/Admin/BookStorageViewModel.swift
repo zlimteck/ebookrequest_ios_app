@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 
 @MainActor
 @Observable
@@ -25,15 +26,39 @@ final class BookStorageViewModel {
 
     var stats: BookStorageStats?
 
+    // Live connection status for the active remote mode, shown inline instead of making the
+    // admin go check the dashboard separately. Refreshed automatically on every `load()`
+    // (initial appearance and pull-to-refresh), no separate manual trigger. Seeded from the last
+    // known result (`UserDefaults`, see below) so leaving and reopening this screen shows the
+    // last-known state immediately instead of a blank/neutral flash while the fresh check is
+    // still in flight — optimistic, not a source of truth: `load()` always re-checks right away,
+    // this only smooths the instant between the view appearing and that check resolving.
+    var connectionHealth: BookStorageHealthStatus?
+
     // Migration
     var migrationStatus: BookStorageMigrationStatus?
     var migrationErrorMessage: String?
     private var pollTask: Task<Void, Never>?
 
     private let service: BookStorageService
+    private let adminService: AdminService
+    private static let lastKnownModeDefaultsKey = "bookStorage.lastKnownMode"
+    private static let lastKnownConnectedDefaultsKey = "bookStorage.lastKnownConnected"
 
     init(client: APIClient) {
         self.service = BookStorageService(client: client)
+        self.adminService = AdminService(client: client)
+        if let lastMode = UserDefaults.standard.string(forKey: Self.lastKnownModeDefaultsKey) {
+            let wasConnected = UserDefaults.standard.bool(forKey: Self.lastKnownConnectedDefaultsKey)
+            connectionHealth = BookStorageHealthStatus(mode: lastMode, connected: wasConnected, url: nil, error: nil)
+        }
+    }
+
+    /// Called whenever a real (non-seeded) result comes back from the server, so the next time
+    /// this screen opens it can show this result immediately instead of a blank state.
+    private static func persist(_ health: BookStorageHealthStatus) {
+        UserDefaults.standard.set(health.mode, forKey: lastKnownModeDefaultsKey)
+        UserDefaults.standard.set(health.connected == true, forKey: lastKnownConnectedDefaultsKey)
     }
 
     func load() async {
@@ -43,6 +68,7 @@ final class BookStorageViewModel {
         async let configResult = service.config()
         async let statsResult = service.stats()
         async let statusResult = service.migrationStatus()
+        async let healthResult = adminService.health()
 
         do {
             let config = try await configResult
@@ -69,6 +95,10 @@ final class BookStorageViewModel {
         migrationStatus = status
         if status?.running == true {
             startPolling()
+        }
+        if let fresh = (try? await healthResult)?.bookStorage {
+            connectionHealth = fresh
+            if fresh.mode != "local" { Self.persist(fresh) }
         }
     }
 
@@ -152,14 +182,34 @@ final class BookStorageViewModel {
                 let status = try? await self.service.migrationStatus()
                 self.migrationStatus = status
                 if status?.running != true {
-                    if status?.running == false {
+                    if let status, status.running == false {
                         self.stats = try? await self.service.stats()
+                        // `startPolling()` is only ever called right after triggering a migration
+                        // or from `load()` when one was already `running` — so reaching here always
+                        // means a migration this session observed as running has just finished,
+                        // worth a notification since a large transfer can easily outlast the admin
+                        // staying on this screen (or even the app staying foregrounded).
+                        await Self.notifyMigrationFinished(status)
                     }
                     return
                 }
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    private static func notifyMigrationFinished(_ status: BookStorageMigrationStatus) async {
+        let content = UNMutableNotificationContent()
+        content.title = "Migration du stockage terminée"
+        let directionText = status.direction == .toLocal ? "distant → local" : "local → distant"
+        if let error = status.error {
+            content.body = "Migration \(directionText) : échec (\(error))."
+        } else {
+            content.body = "Migration \(directionText) : \(status.copied) copié(s), \(status.failed) échec(s)."
+        }
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        try? await UNUserNotificationCenter.current().add(request)
     }
 
     func stopPolling() {

@@ -14,6 +14,19 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.26",
+            date: "16 octobre 2026",
+            highlights: [
+                "Admin > Connecteurs & réglages : badge « Indisponible » directement sur la section concernée en cas d'erreur (y compris client de téléchargement, fournisseur email, flux RSS et LibGen), et nouvel ordre des onglets plus logique",
+                "Admin > Sauvegarde : statut de connexion affiché directement par destination distante, vérifié automatiquement et conservé d'une visite à l'autre",
+                "Admin > Stockage des ebooks : statut de connexion affiché directement sur l'écran (vérifié automatiquement, conservé d'une visite à l'autre), confirmation avant de lancer une migration vers le distant, et notification à la fin d'une migration",
+                "Correction : échec de régénération des recommandations IA affiché nulle part quand des recommandations existaient déjà",
+                "Correction : chargement des connecteurs ralenti depuis l'ajout des badges d'erreur",
+                "Correction : build CI cassé depuis la 0.1.24 (dépendance Readium mise à jour)",
+                "Admin > Tableau de bord : « Stockage uploads » renommé « Stockage des ebooks », reflète désormais le bon total quel que soit le mode actif (local/WebDAV/S3)",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.25",
             date: "15 octobre 2026",
             highlights: [

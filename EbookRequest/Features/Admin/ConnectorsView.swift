@@ -71,6 +71,21 @@ struct ConnectorsView: View {
             .background(AppTheme.brand.opacity(0.15), in: .capsule)
     }
 
+    /// Shown next to a section's header when `ConnectorsViewModel.isUnhealthy(_:)` flags that
+    /// connector — answers the question an admin tapping through from `AdminHomeView`'s "X
+    /// service(s) indisponible(s)" badge otherwise can't: which section is actually the problem.
+    @ViewBuilder
+    private func errorBadge(_ viewModel: ConnectorsViewModel, entryName: String) -> some View {
+        if viewModel.isUnhealthy(entryName) {
+            Label("Indisponible", systemImage: "exclamationmark.triangle.fill")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(AppTheme.statusRed)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(AppTheme.statusRed.opacity(0.15), in: .capsule)
+        }
+    }
+
     @ViewBuilder
     private func valentineSection(_ viewModel: ConnectorsViewModel) -> some View {
         @Bindable var viewModel = viewModel
@@ -122,7 +137,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Valentine")
+            HStack(spacing: 6) {
+                Text("Valentine")
+                errorBadge(viewModel, entryName: "Valentine")
+            }
         } footer: {
             Text("Connecteur premium avec identifiants, téléchargement automatique via cron.")
         }
@@ -179,7 +197,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Anna's Archive")
+            HStack(spacing: 6) {
+                Text("Anna's Archive")
+                errorBadge(viewModel, entryName: "Anna's Archive")
+            }
         } footer: {
             Text("Accès via FlareSolverr, aucun identifiant requis. Pour un compte membre payant (Brilliant Bookworm ou plus, trouvable sur « Mon compte » du site), la clé API permet un téléchargement direct plus fiable que l'habituel, mais ne débloque pas la recherche : elle reste bloquée par leur protection anti-bot quel que soit l'abonnement.")
         }
@@ -230,7 +251,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("LibGen")
+            HStack(spacing: 6) {
+                Text("LibGen")
+                errorBadge(viewModel, entryName: "LibGen")
+            }
         } footer: {
             Text("Repli quand Anna's Archive est inaccessible (protection anti-bot), aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics.")
         }
@@ -281,7 +305,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Fourtoutici")
+            HStack(spacing: 6) {
+                Text("Fourtoutici")
+                errorBadge(viewModel, entryName: "Fourtoutici")
+            }
         } footer: {
             Text("Bibliothèque communautaire, API native, aucun identifiant requis. Le domaine change parfois au gré des blocages DNS des fournisseurs d'accès.")
         }
@@ -338,7 +365,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Ultim-Zone")
+            HStack(spacing: 6) {
+                Text("Ultim-Zone")
+                errorBadge(viewModel, entryName: "Ultim-Zone")
+            }
         } footer: {
             Text("Forum listant des liens vers des hébergeurs tiers (BD, Comics, Mangas, Romans, Livres), recherche uniquement, pas de téléchargement automatique : ouvrez le topic pour récupérer le lien vous-même. Le PHPSESSID et le __Host-flux_cookie se récupèrent depuis les cookies de votre navigateur, une fois connecté au forum. Comme le site n'autorise pas de connexion automatisée, une session expirée doit être renouvelée à la main, vous serez alerté par email/notification le cas échéant.")
         }
@@ -401,6 +431,7 @@ struct ConnectorsView: View {
             HStack(spacing: 6) {
                 Text("Prowlarr")
                 betaBadge
+                errorBadge(viewModel, entryName: "Prowlarr")
             }
         } footer: {
             Text("Agrégateur d'indexeurs torrent/NZB (API native, clé API trouvée dans Prowlarr > Settings > General). Active une source de recherche directe « Prowlarr » pour tous les utilisateurs, avec téléchargement automatique réel (asynchrone : le fichier arrive plus tard, voir le client de téléchargement ci-dessous). Intégration récente : signalez tout comportement inattendu.")
@@ -500,7 +531,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Client de téléchargement")
+            HStack(spacing: 6) {
+                Text("Client de téléchargement")
+                errorBadge(viewModel, entryName: "Client de téléchargement")
+            }
         } footer: {
             Text("Connexion directe au client torrent, distincte de ce que Prowlarr en connaît (son API ne renvoie jamais le mot de passe) : nécessaire pour suivre l'état des téléchargements Prowlarr et récupérer le fichier une fois terminé, soit via un volume Docker partagé, soit via WebDAV si le client tourne sur une autre machine.")
         }
@@ -537,7 +571,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Google Books")
+            HStack(spacing: 6) {
+                Text("Google Books")
+                errorBadge(viewModel, entryName: "Google Books")
+            }
         } footer: {
             Text("Source principale de recherche de métadonnées.")
         }
@@ -574,7 +611,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Hardcover")
+            HStack(spacing: 6) {
+                Text("Hardcover")
+                errorBadge(viewModel, entryName: "Hardcover")
+            }
         } footer: {
             Text("Source de repli si Google Books ne trouve rien.")
         }
@@ -773,7 +813,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Fournisseur IA")
+            HStack(spacing: 6) {
+                Text("Fournisseur IA")
+                errorBadge(viewModel, entryName: "IA")
+            }
         } footer: {
             Text("Alimente les recommandations personnalisées.")
         }
@@ -821,7 +864,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Proxy sortant")
+            HStack(spacing: 6) {
+                Text("Proxy sortant")
+                errorBadge(viewModel, entryName: "Proxy")
+            }
         } footer: {
             Text("Utilisé pour joindre Google Books et les autres sources externes.")
         }
@@ -892,7 +938,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Fournisseur email (SMTP/Resend)")
+            HStack(spacing: 6) {
+                Text("Fournisseur email (SMTP/Resend)")
+                errorBadge(viewModel, entryName: "Fournisseur email")
+            }
         } footer: {
             Text("Configuration d'envoi, distincte des préférences de notification ci-dessous. Le secret webhook Resend sert uniquement à vérifier les notifications de statut d'envoi (SVIX), pas obligatoire au fonctionnement de base.")
         }
@@ -922,7 +971,10 @@ struct ConnectorsView: View {
                 Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
             }
         } header: {
-            Text("Flux RSS")
+            HStack(spacing: 6) {
+                Text("Flux RSS")
+                errorBadge(viewModel, entryName: "Flux RSS")
+            }
         } footer: {
             Text("Source de découverte supplémentaire.")
         }

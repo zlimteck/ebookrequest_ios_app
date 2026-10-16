@@ -7,6 +7,7 @@ import SwiftUI
 struct BookStorageView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: BookStorageViewModel?
+    @State private var isPresentingMigrateConfirmation = false
 
     var body: some View {
         ZStack {
@@ -48,13 +49,30 @@ struct BookStorageView: View {
                     LabeledContent("Taille totale", value: ByteCountFormatter.string(fromByteCount: Int64(stats.totalBytes), countStyle: .file))
                         .foregroundStyle(AppTheme.textPrimary)
                 }
+                if viewModel.mode != .local {
+                    // Optimistic by design: assume connected until a real check says otherwise,
+                    // rather than a neutral "unverified" state that would flash on every visit
+                    // while `load()`'s fresh check is still in flight (seeded from the last
+                    // known result when available, see `BookStorageViewModel.init`).
+                    let health = viewModel.connectionHealth
+                    let isConnected = health.map { $0.mode != viewModel.mode.rawValue || $0.connected != false } ?? true
+                    Label(
+                        isConnected ? "Connecté" : "Déconnecté",
+                        systemImage: isConnected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(isConnected ? AppTheme.statusGreen : AppTheme.statusRed)
+                    if let error = health?.error, health?.mode == viewModel.mode.rawValue {
+                        Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+                    }
+                }
             } header: {
                 HStack(spacing: 6) {
                     Text("Mode de stockage")
                     betaBadge
                 }
             } footer: {
-                Text("Où les fichiers ebook téléchargés sont physiquement stockés sur le serveur. Changer de mode ne déplace aucun fichier automatiquement — utilisez la migration ci-dessous.")
+                Text("Où les fichiers ebook téléchargés sont physiquement stockés sur le serveur. Changer de mode ne déplace aucun fichier automatiquement, utilisez la migration ci-dessous.")
             }
             .listRowBackground(AppTheme.cardFill)
 
@@ -160,10 +178,22 @@ struct BookStorageView: View {
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     Button("Migrer local → distant") {
-                        Task { await viewModel.startMigrationToRemote() }
+                        isPresentingMigrateConfirmation = true
                     }
                     .tint(AppTheme.brand)
                     .disabled(viewModel.mode == .local)
+                    .confirmationDialog(
+                        "Migrer tous les fichiers vers \(viewModel.mode.displayName) ?",
+                        isPresented: $isPresentingMigrateConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Migrer") {
+                            Task { await viewModel.startMigrationToRemote() }
+                        }
+                        Button("Annuler", role: .cancel) {}
+                    } message: {
+                        Text("Copie tous les fichiers locaux vers la destination configurée. Peut prendre du temps et consommer de la bande passante selon le volume. L'original local n'est pas supprimé.")
+                    }
                     Button("Migrer distant → local") {
                         Task { await viewModel.startMigrationToLocal() }
                     }

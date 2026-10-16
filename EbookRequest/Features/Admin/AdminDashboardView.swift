@@ -270,7 +270,7 @@ struct AdminDashboardView: View {
 
     private func uploadsSection(_ uploads: AdminStats.UploadsStats) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Stockage uploads", systemImage: "externaldrive")
+            Label("Stockage des ebooks", systemImage: "externaldrive")
                 .font(.headline)
                 .foregroundStyle(AppTheme.textPrimary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {

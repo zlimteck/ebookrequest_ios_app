@@ -50,6 +50,10 @@ struct AdminStats: Decodable, Equatable, Sendable {
         let stuck: Int
     }
 
+    /// Ebook storage footprint only (as of 2026-10-16: `getUploadsStats()` on the server switched
+    /// from walking the whole `uploads/` folder, which also held backups/avatars/temp files, to
+    /// `getStorageStats()` — the same mode-aware function `BookStorageStats` uses), so this is
+    /// accurate for whichever storage mode (local/WebDAV/S3) is active, unlike before.
     struct UploadsStats: Decodable, Equatable, Sendable {
         let totalSize: Int
         let fileCount: Int
@@ -111,7 +115,17 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
     let mcp: ServiceStatus?
     let fourtoutici: ServiceStatus?
     let ultimZone: ServiceStatus?
+    /// Not deployed to prod yet as of 2026-10-16 — field name guessed by convention (matches
+    /// `fourtoutici`), double-check against the server once it's actually live if the badge
+    /// never lights up.
+    let libgen: ServiceStatus?
     let prowlarr: ServiceStatus?
+    let googleBooks: ServiceStatus?
+    let hardcover: ServiceStatus?
+    let proxy: ServiceStatus?
+    let downloadClient: ServiceStatus?
+    let emailProvider: ServiceStatus?
+    let rss: ServiceStatus?
     let bookStorage: BookStorageHealthStatus?
     let remoteBackupDestinations: [RemoteBackupDestinationHealth]?
 
@@ -123,9 +137,16 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
             ("Calibre-Web", calibreWeb),
             ("Valentine", valentine),
             ("Anna's Archive", annasArchive),
+            ("LibGen", libgen),
             ("Fourtoutici", fourtoutici),
             ("Ultim-Zone", ultimZone),
             ("Prowlarr", prowlarr),
+            ("Google Books", googleBooks),
+            ("Hardcover", hardcover),
+            ("Proxy", proxy),
+            ("Client de téléchargement", downloadClient),
+            ("Fournisseur email", emailProvider),
+            ("Flux RSS", rss),
             ("MCP", mcp),
         ]
         if let bookStorage, bookStorage.mode != "local" {

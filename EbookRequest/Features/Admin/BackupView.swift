@@ -151,12 +151,16 @@ struct BackupView: View {
                     Button {
                         destinationSheetItem = .edit(destination)
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(destination.label.isEmpty ? destination.type.displayName : destination.label)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Text(destination.type.displayName)
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textSecondary)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(destination.label.isEmpty ? destination.type.displayName : destination.label)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Text(destination.type.displayName)
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            Spacer()
+                            destinationHealthBadge(viewModel, destinationId: destination.id)
                         }
                     }
                 }
@@ -237,5 +241,14 @@ struct BackupView: View {
         )) { file in
             ActivityShareSheet(items: [file.url])
         }
+    }
+
+    /// Optimistic by design: assume connected until a real check says otherwise, same reasoning
+    /// as `BookStorageView`'s own status badge (see its doc comment).
+    private func destinationHealthBadge(_ viewModel: BackupViewModel, destinationId: String) -> some View {
+        let isConnected = viewModel.destinationHealth[destinationId]?.connected ?? true
+        return Image(systemName: isConnected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            .foregroundStyle(isConnected ? AppTheme.statusGreen : AppTheme.statusRed)
+            .font(.caption)
     }
 }

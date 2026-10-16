@@ -312,6 +312,9 @@
     "Copie les fichiers existants vers la destination choisie, sans supprimer l'original. Peut prendre du temps selon le nombre de fichiers." : {
 
     },
+    "Copie tous les fichiers locaux vers la destination configurée. Peut prendre du temps et consommer de la bande passante selon le volume. L'original local n'est pas supprimé." : {
+
+    },
     "Couleur d'accent" : {
 
     },
@@ -610,7 +613,7 @@
     "Ou entrez cette clé manuellement : %@" : {
 
     },
-    "Où les fichiers ebook téléchargés sont physiquement stockés sur le serveur. Changer de mode ne déplace aucun fichier automatiquement — utilisez la migration ci-dessous." : {
+    "Où les fichiers ebook téléchargés sont physiquement stockés sur le serveur. Changer de mode ne déplace aucun fichier automatiquement, utilisez la migration ci-dessous." : {
 
     },
     "Ouvrir" : {

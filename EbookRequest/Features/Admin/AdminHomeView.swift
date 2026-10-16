@@ -11,7 +11,7 @@ struct AdminHomeView: View {
     var path: Binding<NavigationPath> = .constant(NavigationPath())
 
     private static let mainDestinations: [AdminDestination] = [.dashboard, .requests, .users]
-    private static let settingsDestinations: [AdminDestination] = [.connectors, .relay, .files, .backup, .bookStorage, .logs, .invitations, .updates]
+    private static let settingsDestinations: [AdminDestination] = [.connectors, .bookStorage, .files, .backup, .relay, .invitations, .logs, .updates]
 
     var body: some View {
         ZStack {

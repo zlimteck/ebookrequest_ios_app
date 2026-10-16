@@ -4,6 +4,17 @@ import Observation
 @MainActor
 @Observable
 final class ConnectorsViewModel {
+    /// Fetched alongside everything else in `load()`, used to show a small warning badge next
+    /// to a section's header when that specific connector is the one behind the "X service(s)
+    /// indisponible(s)" count shown on `AdminHomeView` — without this, an admin who taps through
+    /// from that badge has no way to tell which section to actually look at.
+    var health: ServicesHealth?
+
+    func isUnhealthy(_ entryName: String) -> Bool {
+        guard let entry = health?.entries.first(where: { $0.name == entryName }) else { return false }
+        return entry.status?.isEnabled == true && entry.status?.isHealthy == false
+    }
+
     // Valentine
     var valentineEnabled = false
     var valentineURL = ""
@@ -227,6 +238,11 @@ final class ConnectorsViewModel {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+        // Fired off in parallel with everything else below, not awaited up front — the health
+        // check alone can take several seconds (each service it probes has its own network
+        // round-trip/timeout server-side), and blocking the whole screen on it before even
+        // starting to load the connector configs made every field visibly slower to appear.
+        async let healthResult = adminService.health()
         do {
             async let valentine = service.valentineConfig()
             async let annas = service.annasArchiveConfig()
@@ -373,6 +389,10 @@ final class ConnectorsViewModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+        // Awaited last and separately from the `do` block above: it was kicked off in parallel
+        // at the very top of `load()`, so by now it's either already finished or about to be —
+        // this never adds extra wait time on top of the connector configs themselves.
+        health = try? await healthResult
     }
 
     // MARK: APNs
