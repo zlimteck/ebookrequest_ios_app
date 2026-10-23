@@ -14,6 +14,14 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.27",
+            date: "23 octobre 2026",
+            highlights: [
+                "Lecteur : affichage du numéro de page (ex. page 8/504) dans la barre de titre, pour l'EPUB, le PDF et les bandes dessinées",
+                "Correction : le succès « discussion avec l'IA » ne comptait pas les messages répondus par les modèles Apple on-device/Private Cloud Compute (seule la version serveur du chatbot était comptée)",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.26",
             date: "16 octobre 2026",
             highlights: [

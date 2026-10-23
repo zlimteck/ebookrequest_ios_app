@@ -158,4 +158,16 @@ struct UserService {
         let endpoint = APIEndpoint(path: "/api/users/me/achievements/activity-visited", method: .post, body: nil, contentType: nil)
         try await client.send(endpoint)
     }
+
+    /// Same idempotent, fire-and-forget shape as `reportActivityVisited` — needed because the
+    /// chatbot "succès" counter (`User.chatbotMessagesSent`) is normally incremented as a side
+    /// effect inside `POST /api/chatbot/message`'s own handler, but `ChatbotViewModel` can also
+    /// answer a message entirely on-device/via Apple's Private Cloud Compute
+    /// (`AppleChatEngine`), which never calls that route — those turns used to not count toward
+    /// the achievement at all. Called once per message answered that way (see
+    /// `ChatbotViewModel.streamAppleReply`).
+    func reportChatbotMessageSent() async throws {
+        let endpoint = APIEndpoint(path: "/api/users/me/achievements/chatbot-message-sent", method: .post, body: nil, contentType: nil)
+        try await client.send(endpoint)
+    }
 }

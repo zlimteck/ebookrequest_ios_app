@@ -129,6 +129,14 @@ struct BookReaderView: View {
                     }
                 }
                 if case .ready(_, let kind) = viewModel.state {
+                    if let pageLabel = viewModel.currentPageLabel {
+                        ToolbarItem(placement: .principal) {
+                            VStack(spacing: 0) {
+                                Text(title).font(.headline).lineLimit(1)
+                                Text(pageLabel).font(.caption2).foregroundStyle(AppTheme.textSecondary)
+                            }
+                        }
+                    }
                     if !viewModel.tableOfContents.isEmpty {
                         ToolbarItem(placement: .primaryAction) {
                             Button {

@@ -124,6 +124,22 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     /// `isCurrentChapter(_:)`.
     private(set) var currentLocator: Locator?
 
+    /// Total discrete positions in the publication (Readium's own "page" concept — one per
+    /// `PositionsService` entry, not the same thing as `locator.locations.totalProgression`'s
+    /// resource count). Computed once in `load()` via `Publication.positions()`; `nil` while
+    /// loading or when Readium couldn't compute positions for this publication (shown as
+    /// "page X" without a total rather than hiding the label entirely).
+    private(set) var totalPageCount: Int?
+
+    /// "Page X/Y" for the toolbar, or "Page X" alone when `totalPageCount` isn't available yet
+    /// — `nil` only when there's no position at all to show (e.g. before the first
+    /// `locationDidChange`).
+    var currentPageLabel: String? {
+        guard let position = currentLocator?.locations.position else { return nil }
+        guard let totalPageCount else { return "Page \(position)" }
+        return "Page \(position)/\(totalPageCount)"
+    }
+
     /// `currentLocator` serialized the same way `scheduleLocationSave`/`loadSavedLocation`
     /// (de)serialize the local one — read once by the caller when the reader closes, same
     /// "commit on close" point as `currentProgressPercent`, so it can be pushed to
@@ -347,6 +363,9 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
             case .success(let publication):
                 if let links = try? await publication.tableOfContents().get() {
                     tableOfContents = Self.flattenedTableOfContents(links)
+                }
+                if let positions = try? await publication.positions().get(), !positions.isEmpty {
+                    totalPageCount = positions.count
                 }
                 do {
                     // A saved `Locator` from a previous session can point at an href that no

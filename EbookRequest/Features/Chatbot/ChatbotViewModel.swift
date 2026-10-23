@@ -160,5 +160,10 @@ final class ChatbotViewModel {
         } else if !final.isEmpty {
             messages.append(ChatMessage(role: .assistant, content: final))
         }
+        // Apple's engines never call `POST /api/chatbot/message`, which is where the "succès"
+        // counter normally gets incremented server-side — without this, a message answered
+        // on-device/via Private Cloud Compute would silently never count. Fire-and-forget: a
+        // failure here (offline, older server) shouldn't block or error out the chat itself.
+        Task { try? await UserService(client: client).reportChatbotMessageSent() }
     }
 }
