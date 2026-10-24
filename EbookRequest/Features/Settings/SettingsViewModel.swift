@@ -57,14 +57,17 @@ final class SettingsViewModel {
     var isTestingHardcover = false
     var isSyncingHardcoverNow = false
     var isImportingHardcoverLibrary = false
+    var isImportingHardcoverAuthors = false
     var hardcoverTestResult: HardcoverTestResult?
     var hardcoverSyncMessage: String?
     var hardcoverImportMessage: String?
+    var hardcoverAuthorsImportMessage: String?
     var hardcoverErrorMessage: String?
 
     private let userService: UserService
     private let calibreService: CalibreService
     private let hardcoverService: HardcoverService
+    private let authorsService: AuthorsService
     let client: APIClient
 
     var isEmailVerified = false
@@ -76,6 +79,7 @@ final class SettingsViewModel {
         self.userService = UserService(client: client)
         self.calibreService = CalibreService(client: client)
         self.hardcoverService = HardcoverService(client: client)
+        self.authorsService = AuthorsService(client: client)
         apply(user)
     }
 
@@ -479,6 +483,23 @@ final class SettingsViewModel {
         defer { isImportingHardcoverLibrary = false }
         do {
             hardcoverImportMessage = try await hardcoverService.importLibrary().message
+        } catch let error as APIError {
+            hardcoverErrorMessage = error.errorDescription
+        } catch {
+            hardcoverErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// `POST /api/authors/hardcover/import` — separate from `importHardcoverLibrary()` above
+    /// (different server route, imports followed authors rather than reading-library books),
+    /// mirrors the web's own "Importer les auteurs suivis" button in the same Hardcover section.
+    func importHardcoverAuthors() async {
+        isImportingHardcoverAuthors = true
+        hardcoverErrorMessage = nil
+        hardcoverAuthorsImportMessage = nil
+        defer { isImportingHardcoverAuthors = false }
+        do {
+            hardcoverAuthorsImportMessage = try await authorsService.importFollowedFromHardcover().message
         } catch let error as APIError {
             hardcoverErrorMessage = error.errorDescription
         } catch {

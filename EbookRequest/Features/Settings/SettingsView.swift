@@ -427,7 +427,7 @@ struct SettingsView: View {
                     .focused($focusedField, equals: .hardcoverApiKey)
             }
 
-            if viewModel.hardcoverTestResult != nil || viewModel.hardcoverSyncMessage != nil || viewModel.hardcoverImportMessage != nil || viewModel.hardcoverErrorMessage != nil {
+            if viewModel.hardcoverTestResult != nil || viewModel.hardcoverSyncMessage != nil || viewModel.hardcoverImportMessage != nil || viewModel.hardcoverAuthorsImportMessage != nil || viewModel.hardcoverErrorMessage != nil {
                 Divider().overlay(AppTheme.cardBorder)
             }
 
@@ -442,6 +442,10 @@ struct SettingsView: View {
             }
 
             if let message = viewModel.hardcoverImportMessage {
+                Text(message).font(.caption).foregroundStyle(AppTheme.textSecondary)
+            }
+
+            if let message = viewModel.hardcoverAuthorsImportMessage {
                 Text(message).font(.caption).foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -482,17 +486,33 @@ struct SettingsView: View {
                 .tint(AppTheme.brand)
                 .disabled(viewModel.isSyncingHardcoverNow || viewModel.hardcoverConfig?.enabled != true)
 
+                Spacer()
+            }
+
+            HStack(spacing: 10) {
                 Button {
                     Task { await viewModel.importHardcoverLibrary() }
                 } label: {
                     if viewModel.isImportingHardcoverLibrary {
                         ProgressView().tint(AppTheme.brand)
                     } else {
-                        Text("Importer")
+                        Text("Importer les livres")
                     }
                 }
                 .tint(AppTheme.brand)
                 .disabled(viewModel.isImportingHardcoverLibrary || viewModel.hardcoverConfig?.enabled != true)
+
+                Button {
+                    Task { await viewModel.importHardcoverAuthors() }
+                } label: {
+                    if viewModel.isImportingHardcoverAuthors {
+                        ProgressView().tint(AppTheme.brand)
+                    } else {
+                        Text("Importer les auteurs")
+                    }
+                }
+                .tint(AppTheme.brand)
+                .disabled(viewModel.isImportingHardcoverAuthors || viewModel.hardcoverConfig?.enabled != true)
 
                 Spacer()
             }

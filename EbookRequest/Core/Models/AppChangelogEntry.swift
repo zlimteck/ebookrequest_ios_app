@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.28",
+            date: "24 octobre 2026",
+            highlights: [
+                "Nouveau : Auteurs suivis (accessible depuis Profil), suivez un auteur pour être notifié de ses nouvelles sorties, avec demande automatique optionnelle, suggestions personnalisées et fil des dernières sorties détectées",
+                "Réglages > Hardcover : bouton pour importer les auteurs déjà suivis sur le compte Hardcover personnel, en plus de l'import de la bibliothèque déjà existant",
+                "Auteurs suivis : les suggestions sont déplacées sur leur propre page « Recommandations IA », ouverte depuis une carte dédiée, comme sur Mes demandes",
+                "Profil : badge sur la carte « Auteurs suivis » indiquant le nombre de nouvelles sorties non vues",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.27",
             date: "23 octobre 2026",
             highlights: [

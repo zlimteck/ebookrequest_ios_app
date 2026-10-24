@@ -35,6 +35,16 @@
         }
       }
     },
+    "%@ · %@ œuvre(s)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ œuvre(s)"
+          }
+        }
+      }
+    },
     "%@ / %@ sur %@ jours" : {
       "localizations" : {
         "fr" : {
@@ -78,6 +88,9 @@
       }
     },
     "%@ msg restants" : {
+
+    },
+    "%@ œuvre(s) répertoriée(s)" : {
 
     },
     "%@ requêtes" : {
@@ -201,6 +214,9 @@
     "Approuvée le %@" : {
 
     },
+    "Aucun auteur trouvé." : {
+
+    },
     "Aucun fichier n'a encore été téléversé sur le serveur." : {
 
     },
@@ -220,6 +236,9 @@
 
     },
     "Aucune sauvegarde pour l'instant." : {
+
+    },
+    "Auteurs suivis" : {
 
     },
     "Autre adresse" : {
@@ -376,6 +395,9 @@
     "Dernière version : %@" : {
 
     },
+    "Dernières sorties détectées" : {
+
+    },
     "Désactivé" : {
 
     },
@@ -514,7 +536,10 @@
     "Hors ligne · mis à jour à %@" : {
 
     },
-    "Importer" : {
+    "Importer les auteurs" : {
+
+    },
+    "Importer les livres" : {
 
     },
     "Impossible de vérifier les services pour l'instant." : {
@@ -652,6 +677,9 @@
     "Pourquoi ce livre ?" : {
 
     },
+    "Pourquoi cette suggestion ?" : {
+
+    },
     "Pré-version" : {
 
     },
@@ -785,6 +813,15 @@
     "Succès débloqués" : {
 
     },
+    "Suivez quelques auteurs pour obtenir des suggestions personnalisées." : {
+
+    },
+    "Suivis" : {
+
+    },
+    "Suivre cet auteur" : {
+
+    },
     "Supprimer" : {
 
     },
@@ -914,6 +951,9 @@
 
     },
     "Vos demandes et votre bibliothèque%@." : {
+
+    },
+    "Vous ne suivez encore aucun auteur. Utilisez le bouton « + » pour en chercher un." : {
 
     }
   },

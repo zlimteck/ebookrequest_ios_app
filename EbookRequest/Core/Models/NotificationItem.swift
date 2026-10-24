@@ -72,6 +72,7 @@ struct NotificationItem: Decodable, Identifiable, Hashable, Sendable {
         case "canceled": return "xmark.circle"
         case "adminComment": return "bubble.left.fill"
         case "deleted": return "trash"
+        case "new_author_release": return "person.2.fill"
         default: return "bell"
         }
     }

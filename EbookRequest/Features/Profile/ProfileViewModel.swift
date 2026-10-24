@@ -37,10 +37,15 @@ final class ProfileViewModel {
     var errorMessage: String?
     var isShowingCachedData = false
     var cacheUpdatedAt: Date?
+    /// Badge count on the "Auteurs suivis" card — unseen `new_author_release` notifications,
+    /// derived from the same `/notifications/history` the bell screen itself uses (no dedicated
+    /// server endpoint needed), same 7-day-window reasoning as `NotificationsService.unseenCount()`.
+    var unseenAuthorReleasesCount = 0
 
     private let userService: UserService
     private let readingService: ReadingService
     private let requestsService: RequestsService
+    private let notificationsService: NotificationsService
     private static let statsCacheKey = "profile.stats"
     private static let readingCacheKey = "profile.reading"
 
@@ -48,6 +53,7 @@ final class ProfileViewModel {
         self.userService = UserService(client: client)
         self.readingService = ReadingService(client: client)
         self.requestsService = RequestsService(client: client)
+        self.notificationsService = NotificationsService(client: client)
     }
 
     /// Single entry point — resets the "showing cached data" flag, then loads both halves of
@@ -58,6 +64,12 @@ final class ProfileViewModel {
         await loadStats()
         await loadReadingHighlights()
         await loadTopTier()
+        await loadUnseenAuthorReleasesCount()
+    }
+
+    func loadUnseenAuthorReleasesCount() async {
+        let history = (try? await notificationsService.history()) ?? []
+        unseenAuthorReleasesCount = history.filter { $0.type == "new_author_release" && !$0.seen }.count
     }
 
     func loadTopTier() async {

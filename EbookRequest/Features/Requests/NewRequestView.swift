@@ -10,6 +10,10 @@ struct NewRequestView: View {
     @State private var pendingAvailabilityMessage: String?
     @State private var pendingDuplicateWarning: String?
     var initialQuery: String = ""
+    /// Lets a caller land directly in Google Books' "Auteur" search mode instead of the default
+    /// "Titre" — used by `AuthorsView`'s "Demander un livre" button, where `initialQuery` is an
+    /// author's name rather than a title and a plain title search would return poor matches.
+    var initialGoogleMode: GoogleSearchMode = .title
     var onCreated: (() -> Void)?
 
     /// What a confirmation dialog is about to trigger — direct-download creates the request
@@ -165,6 +169,7 @@ struct NewRequestView: View {
                 await newViewModel.loadGates()
                 if !initialQuery.isEmpty {
                     try? await Task.sleep(for: .milliseconds(100))
+                    newViewModel.googleMode = initialGoogleMode
                     newViewModel.query = initialQuery
                     await newViewModel.search()
                 }

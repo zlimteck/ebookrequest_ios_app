@@ -74,6 +74,7 @@ struct ProfileView: View {
                         }
 
                         achievementsLink
+                        authorsLink
                         activityLink
                     }
                 }
@@ -342,6 +343,40 @@ struct ProfileView: View {
                 Text("Succès")
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 18, padding: 16)
+    }
+
+    /// Always shown (no config check at this point — `AuthorsView` itself hides its content and
+    /// shows a dedicated empty state when an admin has disabled the feature instance-wide, same
+    /// as `RecommendationsView` does for `aiEnabled`).
+    private var authorsLink: some View {
+        NavigationLink {
+            AuthorsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2.fill")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(width: 24)
+                Text("Auteurs suivis")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                if let count = viewModel?.unseenAuthorReleasesCount, count > 0 {
+                    Text("\(count)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(AppTheme.brand, in: .capsule)
+                }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(AppTheme.textTertiary)
