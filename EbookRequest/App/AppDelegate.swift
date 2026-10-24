@@ -25,6 +25,9 @@ extension Notification.Name {
     /// Posted when an achievement-unlock push (or its `ebookrequest://achievements` widget-style
     /// URL) is tapped — `ProfileView` pushes its "Succès" screen.
     static let openAchievements = Notification.Name("com.ebookrequest.openAchievements")
+    /// Posted when the "Auteurs suivis" widget (`ebookrequest://authors`) is tapped —
+    /// `ProfileView` pushes its "Auteurs suivis" screen, same pattern as `.openAchievements`.
+    static let openAuthors = Notification.Name("com.ebookrequest.openAuthors")
     /// Posted with a request id (`object`) when a push about a request comment made by a
     /// non-admin user is tapped (`url: "/admin?request=<id>"`) — `ProfileView` opens the admin
     /// sheet and pushes straight to that request's `AdminRequestDetailView`.
@@ -32,6 +35,21 @@ extension Notification.Name {
     /// Posted with an `ebookrequest://…` URL (`object`) when a push about a specific request is
     /// tapped — `RootView` routes it exactly like a widget tap.
     static let openAppURL = Notification.Name("com.ebookrequest.openAppURL")
+    /// Posted by `EbookRequestApp`'s `.commands` (hardware-keyboard menu, iPad + keyboard or Mac
+    /// Catalyst) with an `AppSection.rawValue` (`object`) — `RootView` switches `selection` to
+    /// match. A plain `NotificationCenter` round trip rather than a direct binding because
+    /// `.commands` closures run outside `RootView`'s own view hierarchy.
+    static let switchTab = Notification.Name("com.ebookrequest.switchTab")
+    /// Posted with a search query (`object`, a plain `String`) when a Handoff activity of type
+    /// `HandoffActivityType.search` is continued on another device — `RequestListView` opens its
+    /// "Nouvelle demande" sheet pre-filled with it, same mechanism as the search-empty-state CTA.
+    static let continueSearchHandoff = Notification.Name("com.ebookrequest.continueSearchHandoff")
+    /// Posted with a `BookRequest.id` (`object`) when a Handoff activity of type
+    /// `HandoffActivityType.reading` is continued — distinct from `.openRequest` (used by
+    /// widget/push/Spotlight taps, which should never auto-launch the reader) because only this
+    /// one should. `RequestListView` opens that request's detail and, if the file is already
+    /// downloaded locally there, jumps straight into the reader.
+    static let continueReadingHandoff = Notification.Name("com.ebookrequest.continueReadingHandoff")
 }
 
 enum ShortcutType {
@@ -39,6 +57,17 @@ enum ShortcutType {
     static let newRequest = "com.ebookrequest.ios.newRequest"
     static let notifications = "com.ebookrequest.ios.notifications"
     static let readingLibrary = "com.ebookrequest.ios.readingLibrary"
+}
+
+/// NSUserActivity types declared in `NSUserActivityTypes` (Info.plist) for Handoff — continuing
+/// either on another of the user's devices signed into the same iCloud account. `.reading`
+/// donates the request currently open in `BookReaderView` (continuing it re-opens that request's
+/// detail screen via `.openRequest`, not the reader itself directly — the target device needs the
+/// book file downloaded locally first, same as opening it normally). `.search` donates whatever
+/// query is typed into "Nouvelle demande"'s search step.
+enum HandoffActivityType {
+    static let reading = "com.ebookrequest.ios.reading"
+    static let search = "com.ebookrequest.ios.search"
 }
 
 /// Registers the Home Screen long-press quick actions and routes them to the app.
@@ -54,6 +83,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     static let pendingSpotlightEntryDefaultsKey = "pendingSpotlightEntryId"
     /// Same handoff for a tapped push naming a request, when the app was launched by the tap.
     nonisolated static let pendingPushURLDefaultsKey = "pendingPushRequestURL"
+    /// Same cold-launch handoff as the two keys above, for a continued Handoff `NSUserActivity`
+    /// (`HandoffActivityType`) — stores `["type": HandoffActivityType.…, "value": …]` since,
+    /// unlike the others, two different activity types route to two different notifications.
+    static let pendingHandoffDefaultsKey = "pendingHandoffActivity"
 
     func application(
         _ application: UIApplication,
@@ -103,6 +136,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if let activity = options.userActivities.first(where: { $0.activityType == CSSearchableItemActionType }),
            let entryId = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
             UserDefaults.standard.set(entryId, forKey: Self.pendingSpotlightEntryDefaultsKey)
+        }
+        if let activity = options.userActivities.first(where: { $0.activityType == HandoffActivityType.reading || $0.activityType == HandoffActivityType.search }) {
+            if activity.activityType == HandoffActivityType.reading, let bookId = activity.userInfo?["bookId"] as? String {
+                UserDefaults.standard.set(["type": HandoffActivityType.reading, "value": bookId], forKey: Self.pendingHandoffDefaultsKey)
+            } else if activity.activityType == HandoffActivityType.search, let query = activity.userInfo?["query"] as? String {
+                UserDefaults.standard.set(["type": HandoffActivityType.search, "value": query], forKey: Self.pendingHandoffDefaultsKey)
+            }
         }
         let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
@@ -234,10 +274,27 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 
     /// Warm-launch path for a Spotlight tap (app already running) — the cold-launch path goes
     /// through `AppDelegate.configurationForConnecting` instead, since this method isn't called
-    /// until after a scene already exists.
+    /// until after a scene already exists. The identifier's `SpotlightIndexer.requestIdentifierPrefix`
+    /// tells a request item apart from a (bare-id) reading-entry one — see that constant's doc
+    /// comment for why.
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        guard userActivity.activityType == CSSearchableItemActionType,
-              let entryId = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-        NotificationCenter.default.post(name: .openReadingEntry, object: entryId)
+        switch userActivity.activityType {
+        case CSSearchableItemActionType:
+            guard let itemId = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            if itemId.hasPrefix(SpotlightIndexer.requestIdentifierPrefix) {
+                let requestId = String(itemId.dropFirst(SpotlightIndexer.requestIdentifierPrefix.count))
+                NotificationCenter.default.post(name: .openRequest, object: requestId)
+            } else {
+                NotificationCenter.default.post(name: .openReadingEntry, object: itemId)
+            }
+        case HandoffActivityType.reading:
+            guard let bookId = userActivity.userInfo?["bookId"] as? String else { return }
+            NotificationCenter.default.post(name: .continueReadingHandoff, object: bookId)
+        case HandoffActivityType.search:
+            guard let query = userActivity.userInfo?["query"] as? String else { return }
+            NotificationCenter.default.post(name: .continueSearchHandoff, object: query)
+        default:
+            break
+        }
     }
 }

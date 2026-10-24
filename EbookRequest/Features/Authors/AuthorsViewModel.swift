@@ -55,6 +55,7 @@ final class AuthorsViewModel {
             async let releasesResult = service.recentReleases()
             apply(try await suggestionsResult)
             recentReleases = (try? await releasesResult) ?? []
+            await WidgetSnapshotUpdater.updateAuthorReleases(recentReleases)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

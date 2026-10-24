@@ -78,6 +78,7 @@ final class RequestListViewModel {
             if let quota { OfflineCache.save(quota, key: Self.quotaCacheKey) }
             let latest = requests
             Task { await WidgetSnapshotUpdater.update(with: latest) }
+            SpotlightIndexer.reindexRequests(latest)
         } catch {
             guard loadFromCache() else {
                 if let error = error as? APIError {
@@ -110,6 +111,7 @@ final class RequestListViewModel {
             try await service.delete(id: request.id)
             requests.removeAll { $0.id == request.id }
             OfflineCache.save(requests, key: Self.requestsCacheKey)
+            SpotlightIndexer.deindexRequest(request.id)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

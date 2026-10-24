@@ -165,5 +165,12 @@ struct EbookRequestShortcuts: AppShortcutsProvider {
             shortTitle: "Marquer comme lu",
             systemImageName: "checkmark.circle.fill"
         )
+        // `FollowAuthorIntent`/`AuthorRecentReleasesIntent` (Auteurs suivis) deliberately have no
+        // entry here either — the 10-`AppShortcut` cap mentioned above is already reached by the
+        // 10 entries above. Same treatment as `OpenLibraryIntent`/`OpenNotificationsIntent`: both
+        // intents still exist, still work, and can still be added manually from the Shortcuts
+        // app or found by Siri through their own `title`, just not proactively suggested with a
+        // built-in phrase. If a voice phrase is wanted for one of these, drop the least useful
+        // existing entry above first rather than exceeding the cap.
     }
 }

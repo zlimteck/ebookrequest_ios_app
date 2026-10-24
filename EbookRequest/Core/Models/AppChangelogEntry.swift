@@ -14,6 +14,18 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.29",
+            date: "24 octobre 2026",
+            highlights: [
+                "Nouveaux raccourcis Siri : « Suis l'auteur... » et « Dernières sorties des auteurs suivis » (accessibles depuis l'app Raccourcis)",
+                "Spotlight (recherche iOS) indexe désormais aussi Mes demandes, en plus de la Bibliothèque",
+                "iPad + clavier physique : raccourcis clavier pour naviguer entre les onglets (Cmd+1 à 4) et créer une nouvelle demande (Cmd+N)",
+                "Nouveau widget « Auteurs suivis », affichant les dernières sorties détectées sur l'écran d'accueil",
+                "Handoff : une recherche en cours peut être reprise sur un autre appareil connecté au même compte iCloud, et le livre ouvert dans le lecteur lance directement la lecture si le fichier y est déjà téléchargé (sinon ouvre la fiche de la demande)",
+                "Auteurs suivis : les auteurs sans photo de profil affichent leurs initiales au lieu d'un cercle vide, et les photos sont mises en cache le temps de la session",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.28",
             date: "24 octobre 2026",
             highlights: [

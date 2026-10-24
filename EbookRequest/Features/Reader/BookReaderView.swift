@@ -33,6 +33,11 @@ private final class BackgroundTaskHandle {
 /// Presented via `.fullScreenCover` from `BookDownloadButton`.
 struct BookReaderView: View {
     let title: String
+    /// Kept alongside `viewModel` (which also holds its own private copy, passed to its init
+    /// below) rather than reaching into the view model for it — only needed here for the
+    /// Handoff activity's `userInfo`, not worth exposing a public accessor on the view model
+    /// just for that.
+    private let bookId: String
     /// Reports the last-known reading progress (0-100) once, when the reader closes — not on
     /// every location change, to match the rest of the app's "commit on close" pattern for this
     /// kind of low-stakes state (e.g. `ReadingLibraryDetailViewModel.commitProgress()`, only
@@ -53,6 +58,7 @@ struct BookReaderView: View {
         onProgressUpdate: ((Int) -> Void)? = nil, onLocationUpdate: ((String) -> Void)? = nil
     ) {
         self.title = title
+        self.bookId = bookId
         self.onProgressUpdate = onProgressUpdate
         self.onLocationUpdate = onLocationUpdate
         _viewModel = State(initialValue: BookReaderViewModel(fileURL: fileURL, bookId: bookId, remoteLocatorJSON: remoteLocatorJSON))
@@ -172,6 +178,14 @@ struct BookReaderView: View {
             }
             .task {
                 await viewModel.load()
+            }
+            // Handoff: continuing this on another device re-opens this request's detail screen
+            // (`.openRequest`), not the reader itself directly — the target device needs the book
+            // file downloaded locally first, same precondition as opening it from anywhere else.
+            .userActivity(HandoffActivityType.reading) { activity in
+                activity.title = "Reprendre « \(title) »"
+                activity.userInfo = ["bookId": bookId]
+                activity.isEligibleForHandoff = true
             }
             .onDisappear { flushProgress() }
             // Closing the reader isn't the only way a reading session ends: iOS can suspend and then

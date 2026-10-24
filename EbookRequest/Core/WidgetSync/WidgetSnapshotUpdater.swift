@@ -54,4 +54,23 @@ enum WidgetSnapshotUpdater {
         WidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    /// Mirrors `update(with:)` above but for the "Auteurs suivis" widget — called from
+    /// `AuthorsViewModel.load()`, since that's the screen that already fetches recent releases.
+    /// Merges into the existing snapshot rather than replacing it, same reasoning as every other
+    /// slice here.
+    static func updateAuthorReleases(_ releases: [AuthorReleaseNotification]) async {
+        let rows = releases.prefix(5).map { WidgetSnapshot.AuthorRelease(id: $0.id, title: $0.title, author: $0.author) }
+        let previous = WidgetSharedStore.loadSnapshot()
+        let snapshot = WidgetSnapshot(
+            pendingRequestsCount: previous?.pendingRequestsCount ?? 0,
+            updatedAt: Date(),
+            pendingRequests: previous?.pendingRequests,
+            currentlyReadingBooks: previous?.currentlyReadingBooks,
+            recentCompleted: previous?.recentCompleted,
+            recentAuthorReleases: Array(rows)
+        )
+        WidgetSharedStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 }

@@ -44,6 +44,25 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openReadingEntry)) { _ in
             selection = .readingLibrary
         }
+        // Covers the warm-launch Spotlight-on-a-request path (`SceneDelegate.scene(_:continue:)`),
+        // which has no access to this view's own state and so can't switch tabs itself before
+        // posting. Redundant with (and harmless alongside) every other `.openRequest` poster,
+        // which already sets `selection = .requests` itself before posting.
+        .onReceive(NotificationCenter.default.publisher(for: .openRequest)) { _ in
+            selection = .requests
+        }
+        // Covers the warm-launch Handoff-search path (`SceneDelegate.scene(_:continue:)`), same
+        // reasoning as the `.openRequest` listener above.
+        .onReceive(NotificationCenter.default.publisher(for: .continueSearchHandoff)) { _ in
+            selection = .requests
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .continueReadingHandoff)) { _ in
+            selection = .requests
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .switchTab)) { notification in
+            guard let rawValue = notification.object as? String, let section = AppSection(rawValue: rawValue) else { return }
+            selection = section
+        }
         .onOpenURL { url in
             handleWidgetURL(url)
         }
@@ -61,14 +80,33 @@ struct RootView: View {
                 UserDefaults.standard.removeObject(forKey: AppDelegate.pendingPushURLDefaultsKey)
                 handleWidgetURL(url)
             }
-            if let entryId = UserDefaults.standard.string(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey) {
+            if let itemId = UserDefaults.standard.string(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey) {
                 UserDefaults.standard.removeObject(forKey: AppDelegate.pendingSpotlightEntryDefaultsKey)
-                selection = .readingLibrary
-                // `ReadingLibraryView` isn't mounted yet on a cold launch — its own `.task` isn't
-                // registered to receive `.openReadingEntry` until after this `selection` change
-                // triggers SwiftUI to build it, hence the beat of delay before re-posting.
+                // The prefix set by `SpotlightIndexer.requestIdentifierPrefix` tells a request
+                // item apart from a (bare-id) reading-entry one.
+                if itemId.hasPrefix(SpotlightIndexer.requestIdentifierPrefix) {
+                    let requestId = String(itemId.dropFirst(SpotlightIndexer.requestIdentifierPrefix.count))
+                    selection = .requests
+                    try? await Task.sleep(for: .milliseconds(300))
+                    NotificationCenter.default.post(name: .openRequest, object: requestId)
+                } else {
+                    selection = .readingLibrary
+                    // `ReadingLibraryView` isn't mounted yet on a cold launch — its own `.task` isn't
+                    // registered to receive `.openReadingEntry` until after this `selection` change
+                    // triggers SwiftUI to build it, hence the beat of delay before re-posting.
+                    try? await Task.sleep(for: .milliseconds(300))
+                    NotificationCenter.default.post(name: .openReadingEntry, object: itemId)
+                }
+            }
+            if let handoff = UserDefaults.standard.dictionary(forKey: AppDelegate.pendingHandoffDefaultsKey) as? [String: String] {
+                UserDefaults.standard.removeObject(forKey: AppDelegate.pendingHandoffDefaultsKey)
+                selection = .requests
                 try? await Task.sleep(for: .milliseconds(300))
-                NotificationCenter.default.post(name: .openReadingEntry, object: entryId)
+                if handoff["type"] == HandoffActivityType.reading, let bookId = handoff["value"] {
+                    NotificationCenter.default.post(name: .continueReadingHandoff, object: bookId)
+                } else if handoff["type"] == HandoffActivityType.search, let query = handoff["value"] {
+                    NotificationCenter.default.post(name: .continueSearchHandoff, object: query)
+                }
             }
         }
         .task { checkForWhatsNew() }
@@ -115,6 +153,14 @@ struct RootView: View {
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 NotificationCenter.default.post(name: .openAchievements, object: nil)
+            }
+            return
+        }
+        if url.host == "authors" {
+            selection = .profile
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                NotificationCenter.default.post(name: .openAuthors, object: nil)
             }
             return
         }

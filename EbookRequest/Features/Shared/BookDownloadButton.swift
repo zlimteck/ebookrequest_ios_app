@@ -8,6 +8,12 @@ struct BookDownloadButton: View {
     let suggestedTitle: String
     var format: RequestFormat = .unspecified
     var thumbnail: String = ""
+    /// Set by `RequestDetailView` when this screen was reached by continuing a reading-`Handoff`
+    /// activity — jumps straight into the reader once `viewModel` resolves to `.readyToOpen`
+    /// (the file is already downloaded locally), without the user having to tap "Lire" again.
+    /// Does nothing if the file isn't downloaded here yet — Handoff only gets you this far in
+    /// that case, same as tapping through from anywhere else.
+    var autoOpenReader: Bool = false
     /// Only meaningful for a `ReadingEntry` — lets the caller commit the in-app reader's
     /// resume-position progress back onto `ReadingEntry.readingProgress`. `nil` (the default)
     /// when this button isn't backing a reading-library entry, e.g. from `RequestDetailView`.
@@ -126,6 +132,9 @@ struct BookDownloadButton: View {
             // "Lire" (which would otherwise silently re-download a file that's already there).
             if viewModel == nil {
                 viewModel = BookDownloadViewModel(requestId: requestId, fallbackFilename: fallbackFilename, title: suggestedTitle, thumbnail: thumbnail, client: session.apiClient)
+            }
+            if autoOpenReader, case .readyToOpen = viewModel?.state {
+                isPresentingReader = true
             }
         }
         .fullScreenCover(isPresented: $isPresentingReader) {

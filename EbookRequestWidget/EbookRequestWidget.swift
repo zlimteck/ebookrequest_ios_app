@@ -666,5 +666,6 @@ struct EbookRequestWidget: Widget {
 struct EbookRequestWidgetBundle: WidgetBundle {
     var body: some Widget {
         EbookRequestWidget()
+        AuthorReleasesWidget()
     }
 }

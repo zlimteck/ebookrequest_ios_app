@@ -21,10 +21,17 @@ struct RequestDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionManager.self) private var session
     private let client: APIClient
+    /// Set only when this screen was reached by continuing a reading-`Handoff` activity
+    /// (`RequestListView`'s `.continueReadingHandoff` listener) — tells `BookDownloadButton` to
+    /// jump straight into the reader instead of just showing "Lire", but only if the file turns
+    /// out to already be downloaded locally (`BookDownloadViewModel`'s own `.readyToOpen` check);
+    /// otherwise this screen is as far as Handoff can take you, same as before.
+    private let autoOpenReader: Bool
 
-    init(request: BookRequest, client: APIClient) {
+    init(request: BookRequest, client: APIClient, autoOpenReader: Bool = false) {
         _viewModel = State(initialValue: RequestDetailViewModel(request: request, client: client))
         self.client = client
+        self.autoOpenReader = autoOpenReader
     }
 
     private var request: BookRequest { viewModel.request }
@@ -40,6 +47,7 @@ struct RequestDetailView: View {
                         HStack(spacing: 10) {
                             BookDownloadButton(
                                 requestId: request.id, suggestedTitle: request.title, format: request.format, thumbnail: request.thumbnail,
+                                autoOpenReader: autoOpenReader,
                                 onReaderProgressUpdate: { percent in
                                     Task { await commitReadingProgress(percent) }
                                 },

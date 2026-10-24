@@ -1,4 +1,70 @@
 import SwiftUI
+import UIKit
+
+/// Author photo with an initials fallback (e.g. "Jack Ryan" → "JR") instead of a blank circle
+/// when `photoUrl` is nil/fails to load — matches the web app's own fallback, which isn't just
+/// an empty circle either. Shared by every avatar spot in this file (followed-author row,
+/// suggestion card/detail, search-result row) rather than duplicating the same `AsyncImage` four
+/// times with slightly different sizes.
+///
+/// Plain `AsyncImage` isn't enough on its own: Open Library's cover endpoint
+/// (`covers.openlibrary.org/a/olid/<key>-M.jpg`) answers HTTP 200 with a tiny blank/grey
+/// placeholder image — not a 404 — for an author who genuinely has no photo, so `AsyncImage`'s
+/// `.empty`/`.failure` phases never fire and it was rendering that blank placeholder instead of
+/// falling through to the initials. Fetches the bytes manually instead and treats anything under
+/// `placeholderByteThreshold` as "no real photo" — Open Library's blank placeholder is a few
+/// hundred bytes regardless of requested size, while even a small real compressed photo is
+/// reliably several KB, so this threshold has wide margin on both sides.
+private struct AuthorAvatar: View {
+    let photoUrl: String?
+    let name: String
+    var size: CGFloat = 44
+
+    /// Comfortably above Open Library's actual blank-placeholder size and comfortably below any
+    /// real photo, however small/compressed.
+    private static let placeholderByteThreshold = 2000
+
+    @State private var loadedImage: UIImage?
+
+    private var initials: String {
+        let words = name.split(separator: " ").filter { !$0.isEmpty }
+        switch words.count {
+        case 0: return "?"
+        case 1: return String(words[0].prefix(2)).uppercased()
+        default: return "\(words[0].prefix(1))\(words[words.count - 1].prefix(1))".uppercased()
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let loadedImage {
+                Image(uiImage: loadedImage).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Text(initials)
+                    .font(.system(size: size * 0.4, weight: .semibold))
+                    .foregroundStyle(AppTheme.brand)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(AppTheme.imagePlaceholderFill, in: .circle)
+        .clipShape(.circle)
+        .task(id: photoUrl) {
+            loadedImage = nil
+            guard let photoUrl, let url = URL(string: photoUrl) else { return }
+            if let cached = await MetadataSearchCache.authorPhoto.value(for: photoUrl) {
+                if !Task.isCancelled, cached.count > Self.placeholderByteThreshold, let image = UIImage(data: cached) {
+                    loadedImage = image
+                }
+                return
+            }
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            await MetadataSearchCache.authorPhoto.store(data, for: photoUrl)
+            guard !Task.isCancelled, data.count > Self.placeholderByteThreshold, let image = UIImage(data: data) else { return }
+            loadedImage = image
+        }
+    }
+}
 
 /// "Auteurs suivis" (issue #48, backend) — follow an author to get notified (push/email, handled
 /// server-side by `authorReleaseCron.js`) of new releases, with an optional auto-request per
@@ -136,7 +202,7 @@ struct AuthorsView: View {
         let isPending = viewModel.pendingKeys.contains(author.openLibraryKey)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                authorAvatar(author.photoUrl)
+                AuthorAvatar(photoUrl: author.photoUrl, name: author.name)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(author.name)
                         .font(.subheadline.weight(.semibold))
@@ -205,21 +271,6 @@ struct AuthorsView: View {
         .padding(.vertical, 2)
     }
 
-    private func authorAvatar(_ photoUrl: String?) -> some View {
-        AsyncImage(url: photoUrl.flatMap { URL(string: $0) }) { phase in
-            if let image = phase.image {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                Image(systemName: "person.fill")
-                    .foregroundStyle(AppTheme.textTertiary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .frame(width: 44, height: 44)
-        .background(AppTheme.imagePlaceholderFill, in: .circle)
-        .clipShape(.circle)
-    }
-
     private struct RequestAuthorBox: Identifiable {
         let value: String
         var id: String { value }
@@ -267,18 +318,7 @@ private struct AuthorSearchSheet: View {
         let isFollowed = viewModel.followedKeys.contains(result.openLibraryKey)
         let isPending = viewModel.pendingKeys.contains(result.openLibraryKey)
         return HStack(spacing: 12) {
-            AsyncImage(url: result.photoUrl.flatMap { URL(string: $0) }) { phase in
-                if let image = phase.image {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Image(systemName: "person.fill")
-                        .foregroundStyle(AppTheme.textTertiary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .background(AppTheme.imagePlaceholderFill, in: .circle)
-            .clipShape(.circle)
+            AuthorAvatar(photoUrl: result.photoUrl, name: result.name)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.name)
@@ -403,18 +443,7 @@ private struct SuggestionCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: suggestion.photoUrl.flatMap { URL(string: $0) }) { phase in
-                if let image = phase.image {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Image(systemName: "person.fill")
-                        .foregroundStyle(AppTheme.textTertiary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(width: 48, height: 48)
-            .background(AppTheme.imagePlaceholderFill, in: .circle)
-            .clipShape(.circle)
+            AuthorAvatar(photoUrl: suggestion.photoUrl, name: suggestion.name, size: 48)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(suggestion.name)
@@ -455,18 +484,7 @@ private struct AuthorSuggestionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top, spacing: 16) {
-                        AsyncImage(url: suggestion.photoUrl.flatMap { URL(string: $0) }) { phase in
-                            if let image = phase.image {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                Image(systemName: "person.fill")
-                                    .foregroundStyle(AppTheme.textTertiary)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }
-                        }
-                        .frame(width: 80, height: 80)
-                        .background(AppTheme.imagePlaceholderFill, in: .circle)
-                        .clipShape(.circle)
+                        AuthorAvatar(photoUrl: suggestion.photoUrl, name: suggestion.name, size: 80)
 
                         VStack(alignment: .leading, spacing: 6) {
                             Text(suggestion.name)

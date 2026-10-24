@@ -13,6 +13,35 @@ struct EbookRequestApp: App {
                 .preferredColorScheme(ThemeManager.shared.colorSchemeOption.resolvedScheme)
                 .task { await session.restoreSession() }
         }
+        .commands { NavigationCommands() }
+    }
+}
+
+/// Hardware-keyboard shortcuts — relevant on iPad with an attached keyboard, or Mac Catalyst;
+/// invisible/inert without a hardware keyboard (iOS ignores `.commands` with only on-screen
+/// touch input, so this doesn't need an `isKeyboardAttached` guard of its own). Posts
+/// `.switchTab`/`.shortcutAction` rather than touching any `@State` directly — a `Commands`
+/// builder runs outside `RootView`'s own view hierarchy and has no `selection` binding to write
+/// to.
+struct NavigationCommands: Commands {
+    var body: some Commands {
+        CommandMenu("Navigation") {
+            Button("Mes demandes") { post(.switchTab, AppSection.requests.rawValue) }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("Bibliothèque") { post(.switchTab, AppSection.readingLibrary.rawValue) }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("Notifications") { post(.switchTab, AppSection.notifications.rawValue) }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("Profil") { post(.switchTab, AppSection.profile.rawValue) }
+                .keyboardShortcut("4", modifiers: .command)
+            Divider()
+            Button("Nouvelle demande") { NotificationCenter.default.post(name: .shortcutAction, object: ShortcutType.newRequest) }
+                .keyboardShortcut("n", modifiers: .command)
+        }
+    }
+
+    private func post(_ name: Notification.Name, _ object: String) {
+        NotificationCenter.default.post(name: name, object: object)
     }
 }
 

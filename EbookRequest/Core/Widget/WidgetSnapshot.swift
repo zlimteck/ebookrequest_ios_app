@@ -36,6 +36,15 @@ struct WidgetSnapshot: Codable {
         let coverFilename: String?
     }
 
+    /// One row of the "Auteurs suivis" widget — mirrors `AuthorReleaseNotification`, just the
+    /// slice a widget actually needs (no `message`/`createdAt`, the widget has no room to show
+    /// either). No cover: `AuthorReleaseNotification` doesn't carry one.
+    struct AuthorRelease: Codable, Identifiable {
+        let id: String
+        let title: String
+        let author: String
+    }
+
     let pendingRequestsCount: Int
     let updatedAt: Date
     /// All of these are optional/defaulted so a snapshot written by an older app version (or
@@ -46,4 +55,6 @@ struct WidgetSnapshot: Codable {
     var currentlyReadingBooks: [ReadingBook]? = nil
     /// Newest first.
     var recentCompleted: [CompletedBook]? = nil
+    /// Newest first — written by `AuthorsViewModel.load()` via `WidgetSnapshotUpdater.updateAuthorReleases`.
+    var recentAuthorReleases: [AuthorRelease]? = nil
 }

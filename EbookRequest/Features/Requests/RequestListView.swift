@@ -7,6 +7,11 @@ struct RequestListView: View {
     /// Set when a widget tap arrives before `viewModel.requests` has loaded — applied right
     /// after `load()` finishes.
     @State private var pendingOpenRequestId: String?
+    /// Set only via `.continueReadingHandoff` — read once by `.navigationDestination(for:)` when
+    /// it builds `RequestDetailView` for this specific request, never cleared afterward (a
+    /// pointless no-op either way: it only ever matches the one id it was set to, so a later push
+    /// of a *different* request harmlessly fails the equality check on its own).
+    @State private var autoOpenReaderRequestId: String?
     @State private var viewModel: RequestListViewModel?
     @State private var isPresentingNewRequest = false
     /// Set right before presenting the sheet, from the empty-search-results "Créer une demande"
@@ -72,6 +77,18 @@ struct RequestListView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openRequest)) { notification in
             guard let requestId = notification.object as? String else { return }
+            pendingOpenRequestId = requestId
+            pushPendingRequestIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .continueSearchHandoff)) { notification in
+            guard let query = notification.object as? String else { return }
+            newRequestInitialQuery = query
+            newRequestSheetID = UUID()
+            isPresentingNewRequest = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .continueReadingHandoff)) { notification in
+            guard let requestId = notification.object as? String else { return }
+            autoOpenReaderRequestId = requestId
             pendingOpenRequestId = requestId
             pushPendingRequestIfNeeded()
         }
@@ -149,7 +166,7 @@ struct RequestListView: View {
         .searchable(text: $viewModel.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Titre ou auteur")
         .refreshable { await viewModel.load() }
         .navigationDestination(for: BookRequest.self) { request in
-            RequestDetailView(request: request, client: session.apiClient)
+            RequestDetailView(request: request, client: session.apiClient, autoOpenReader: request.id == autoOpenReaderRequestId)
         }
     }
 

@@ -152,6 +152,19 @@ struct NewRequestView: View {
             onCreated?()
             dismiss()
         }
+        // Handoff: donates the in-progress Google Books search so it can be picked up on another
+        // of the user's devices (`RequestListView`'s `.continueSearchHandoff` listener re-opens
+        // this sheet there, pre-filled). Only while actually on the search step with something
+        // typed — an empty or already-submitted search isn't worth resuming elsewhere.
+        .userActivity(
+            HandoffActivityType.search,
+            isActive: viewModel?.step == .search && !(viewModel?.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        ) { activity in
+            guard let query = viewModel?.query else { return }
+            activity.title = "Recherche « \(query) »"
+            activity.userInfo = ["query": query]
+            activity.isEligibleForHandoff = true
+        }
         .task {
             if viewModel == nil {
                 // `initialQuery` is applied here, AFTER the view (and its `.searchable` search

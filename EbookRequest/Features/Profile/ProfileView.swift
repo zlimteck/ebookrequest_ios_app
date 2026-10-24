@@ -27,6 +27,7 @@ struct ProfileView: View {
     @State private var viewModel: ProfileViewModel?
     @State private var activeSheet: ProfileSheet?
     @State private var isPresentingAchievements = false
+    @State private var isPresentingAuthors = false
     @State private var adminPath = NavigationPath()
     @State private var pendingAdminRequestId: String?
     @State private var selectedReadingEntry: ReadingEntry?
@@ -147,6 +148,12 @@ struct ProfileView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAchievements)) { _ in
             isPresentingAchievements = true
+        }
+        .navigationDestination(isPresented: $isPresentingAuthors) {
+            AuthorsView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openAuthors)) { _ in
+            isPresentingAuthors = true
         }
         .task {
             if viewModel == nil {
