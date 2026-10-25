@@ -113,6 +113,7 @@ struct RequestListView: View {
                     if horizontalSizeClass == .compact {
                         recommendationsLink
                     }
+                    upcomingReleasesLink
                 }
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -285,6 +286,27 @@ struct RequestListView: View {
                 Image(systemName: "sparkles")
                     .foregroundStyle(AppTheme.brand)
                 Text("Recommandations IA")
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+            }
+            .font(.subheadline.weight(.medium))
+        }
+        .buttonStyle(.plain)
+        .dashboardCard(cornerRadius: 20)
+    }
+
+    /// Issue #52, global/user-agnostic discovery content — same entry-point treatment as
+    /// `recommendationsLink` right above (iPhone only, iPad reaches it elsewhere... except there
+    /// is no sidebar tab for this one, so it's always shown, iPad included, until/unless a
+    /// dedicated nav spot is added).
+    private var upcomingReleasesLink: some View {
+        NavigationLink {
+            UpcomingReleasesView()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "calendar.badge.clock")
+                    .foregroundStyle(AppTheme.brand)
+                Text("Prochaines sorties")
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
             }

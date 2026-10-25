@@ -39,6 +39,7 @@ struct ConnectorsView: View {
                 .listRowBackground(AppTheme.cardFill)
             }
 
+            // Recherche & téléchargement de livres
             valentineSection(viewModel)
             annasArchiveSection(viewModel)
             libgenSection(viewModel)
@@ -46,9 +47,19 @@ struct ConnectorsView: View {
             ultimZoneSection(viewModel)
             prowlarrSection(viewModel)
             downloadClientSection(viewModel)
+
+            // Métadonnées & catalogues
             googleBooksSection(viewModel)
             hardcoverSection(viewModel)
+
+            // Découverte
+            authorFollowSection(viewModel)
+            upcomingReleasesSection(viewModel)
+
+            // Intelligence artificielle
             aiProviderSection(viewModel)
+
+            // Notifications & infrastructure
             apnsSection(viewModel)
             proxySection(viewModel)
             emailProviderSection(viewModel)
@@ -257,6 +268,75 @@ struct ConnectorsView: View {
             }
         } footer: {
             Text("Repli quand Anna's Archive est inaccessible (protection anti-bot), aucun identifiant requis. Couvre les romans et ouvrages, pas la BD ni les comics.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    private func authorFollowSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return Section {
+            Toggle("Activé", isOn: $viewModel.authorFollowEnabled)
+                .tint(AppTheme.brand)
+            LabeledContent("Max. auteurs suivis / utilisateur") {
+                TextField("50", text: $viewModel.authorFollowMaxPerUserText)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+            }
+            .foregroundStyle(AppTheme.textPrimary)
+
+            Button("Enregistrer") {
+                Task { await viewModel.saveAuthorFollow() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isSavingAuthorFollow)
+            if viewModel.isSavingAuthorFollow {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.authorFollowErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            Text("Suivi d'auteurs")
+        } footer: {
+            Text("Autorise les utilisateurs à suivre des auteurs pour être notifiés de leurs nouvelles sorties. -1 = illimité.")
+        }
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    private func upcomingReleasesSection(_ viewModel: ConnectorsViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+
+        return Section {
+            Toggle("Activé", isOn: $viewModel.upcomingReleasesEnabled)
+                .tint(AppTheme.brand)
+            Picker("Langue Hardcover", selection: $viewModel.upcomingReleasesHardcoverLanguage) {
+                Text("Toutes langues").tag("all")
+                Text("Français").tag("fr")
+                Text("Anglais").tag("en")
+            }
+            .foregroundStyle(AppTheme.textPrimary)
+
+            Button("Enregistrer") {
+                Task { await viewModel.saveUpcomingReleases() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.brand)
+            .disabled(viewModel.isSavingUpcomingReleases)
+            if viewModel.isSavingUpcomingReleases {
+                ProgressView().tint(AppTheme.brand).frame(maxWidth: .infinity)
+            }
+            if let error = viewModel.upcomingReleasesErrorMessage {
+                Text(error).font(.caption).foregroundStyle(AppTheme.statusRed)
+            }
+        } header: {
+            HStack(spacing: 6) {
+                Text("Prochaines sorties")
+                errorBadge(viewModel, entryName: "BnF Nouveautés Éditeurs")
+            }
+        } footer: {
+            Text("La BnF n'a pas de filtre de langue (catalogue déjà francophone) — ce réglage ne filtre que la source Hardcover.")
         }
         .listRowBackground(AppTheme.cardFill)
     }

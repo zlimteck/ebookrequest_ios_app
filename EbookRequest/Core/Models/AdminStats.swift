@@ -73,6 +73,12 @@ struct ServiceStatus: Decodable, Equatable, Sendable {
     let connected: Bool?
     let reachable: Bool?
     let error: String?
+    /// Only populated by `bnfFeed` today (announcement count from the last successful parse,
+    /// per the server's own comment: a feed that answers 200 but parses to 0 items counts as
+    /// unhealthy, not just "connected with count 0") — kept generic/optional on the shared
+    /// `ServiceStatus` type rather than a one-off field, so any future entry that wants to show
+    /// a count picks this up for free.
+    let count: Int?
 
     var isHealthy: Bool {
         (connected ?? reachable) == true
@@ -126,6 +132,9 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
     let downloadClient: ServiceStatus?
     let emailProvider: ServiceStatus?
     let rss: ServiceStatus?
+    /// BnF "Nouveautés Éditeurs" RSS feed (issue #52, "Prochaines sorties") — `count` is the
+    /// number of announcements parsed from the feed on this check.
+    let bnfFeed: ServiceStatus?
     let bookStorage: BookStorageHealthStatus?
     let remoteBackupDestinations: [RemoteBackupDestinationHealth]?
 
@@ -147,18 +156,19 @@ struct ServicesHealth: Decodable, Equatable, Sendable {
             ("Client de téléchargement", downloadClient),
             ("Fournisseur email", emailProvider),
             ("Flux RSS", rss),
+            ("BnF Nouveautés Éditeurs", bnfFeed),
             ("MCP", mcp),
         ]
         if let bookStorage, bookStorage.mode != "local" {
             result.append((
                 "Stockage ebooks (\(bookStorage.mode.uppercased()))",
-                ServiceStatus(enabled: true, connected: bookStorage.connected, reachable: nil, error: bookStorage.error)
+                ServiceStatus(enabled: true, connected: bookStorage.connected, reachable: nil, error: bookStorage.error, count: nil)
             ))
         }
         for destination in remoteBackupDestinations ?? [] {
             result.append((
                 "Sauvegarde : \(destination.label)",
-                ServiceStatus(enabled: true, connected: destination.connected, reachable: nil, error: destination.error)
+                ServiceStatus(enabled: true, connected: destination.connected, reachable: nil, error: destination.error, count: nil)
             ))
         }
         return result

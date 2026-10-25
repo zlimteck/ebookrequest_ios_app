@@ -50,6 +50,21 @@ final class ConnectorsViewModel {
     var isPingingLibgen = false
     var libgenErrorMessage: String?
 
+    // Suivi d'auteurs (issue #48) — instance-wide toggle + per-user follow limit, admin-only
+    var authorFollowEnabled = false
+    /// `-1` means unlimited (mirrors the server's own `Math.max(-1, ...)` clamp) — kept as its
+    /// own text field (not a stepper) since an admin typing "50" is faster than tapping +1 fifty
+    /// times, same reasoning as the existing numeric fields elsewhere in this screen.
+    var authorFollowMaxPerUserText = "50"
+    var isSavingAuthorFollow = false
+    var authorFollowErrorMessage: String?
+
+    // Prochaines sorties (issue #52) — instance-wide toggle + Hardcover language filter
+    var upcomingReleasesEnabled = false
+    var upcomingReleasesHardcoverLanguage = "all"
+    var isSavingUpcomingReleases = false
+    var upcomingReleasesErrorMessage: String?
+
     // Fourtoutici
     var fourtouticiEnabled = false
     var fourtouticiURL = ""
@@ -253,6 +268,8 @@ final class ConnectorsViewModel {
             async let downloadClient = service.downloadClientConfig()
             async let email = service.emailPrefs()
             async let nextScan = service.valentineNextScan()
+            async let authorFollow = adminService.authorFollowConfig()
+            async let upcomingReleases = adminService.upcomingReleasesAdminConfig()
 
             let v = try await valentine
             valentineEnabled = v.enabled
@@ -384,6 +401,14 @@ final class ConnectorsViewModel {
             apnsRelayUrl = apnsConfig.relayUrl
             apnsRelayToken = apnsConfig.relayToken
             apnsHasRelayToken = apnsConfig.hasRelayToken
+
+            let af = try await authorFollow
+            authorFollowEnabled = af.enabled
+            authorFollowMaxPerUserText = "\(af.maxAuthorsPerUser)"
+
+            let ur = try await upcomingReleases
+            upcomingReleasesEnabled = ur.enabled
+            upcomingReleasesHardcoverLanguage = ur.hardcoverLanguage
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -806,6 +831,37 @@ final class ConnectorsViewModel {
         } catch {
             annasPingResult = false
             annasErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveAuthorFollow() async {
+        isSavingAuthorFollow = true
+        authorFollowErrorMessage = nil
+        defer { isSavingAuthorFollow = false }
+        // `-1` (unlimited) matches the server's own clamp — any other non-numeric/negative entry
+        // falls back to the field's own displayed value rather than silently guessing at 50.
+        let maxPerUser = Int(authorFollowMaxPerUserText) ?? -1
+        do {
+            try await adminService.updateAuthorFollow(AuthorFollowAdminConfig(enabled: authorFollowEnabled, maxAuthorsPerUser: maxPerUser))
+        } catch let error as APIError {
+            authorFollowErrorMessage = error.errorDescription
+        } catch {
+            authorFollowErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveUpcomingReleases() async {
+        isSavingUpcomingReleases = true
+        upcomingReleasesErrorMessage = nil
+        defer { isSavingUpcomingReleases = false }
+        do {
+            try await adminService.updateUpcomingReleases(
+                UpcomingReleasesAdminConfig(enabled: upcomingReleasesEnabled, hardcoverLanguage: upcomingReleasesHardcoverLanguage)
+            )
+        } catch let error as APIError {
+            upcomingReleasesErrorMessage = error.errorDescription
+        } catch {
+            upcomingReleasesErrorMessage = error.localizedDescription
         }
     }
 

@@ -481,6 +481,9 @@ struct NewRequestView: View {
                 VStack(alignment: .leading) {
                     Text(book.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary)
                     Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                    if let meta = book.volumeInfo.metaText {
+                        Text(meta).font(.caption).foregroundStyle(AppTheme.textTertiary)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -680,6 +683,9 @@ struct NewRequestView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(book.volumeInfo.title).font(.headline).foregroundStyle(AppTheme.textPrimary)
                             Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                            if let meta = book.volumeInfo.metaText {
+                                Text(meta).font(.caption).foregroundStyle(AppTheme.textTertiary)
+                            }
                         }
                     }
                     if let description = book.volumeInfo.description, !description.isEmpty {
@@ -804,6 +810,9 @@ struct NewRequestView: View {
                                 VStack(alignment: .leading) {
                                     Text(book.volumeInfo.title).font(.body.weight(.medium)).foregroundStyle(AppTheme.textPrimary)
                                     Text(book.authorsText).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
+                                    if let meta = book.volumeInfo.metaText {
+                                        Text(meta).font(.caption).foregroundStyle(AppTheme.textTertiary)
+                                    }
                                 }
                             }
                         }

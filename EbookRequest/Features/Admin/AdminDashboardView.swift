@@ -306,10 +306,17 @@ struct AdminDashboardView: View {
                 if let health = viewModel.health {
                     VStack(spacing: 0) {
                         ForEach(Array(health.entries.enumerated()), id: \.offset) { index, entry in
-                            HStack {
-                                Text(entry.name).foregroundStyle(AppTheme.textPrimary)
-                                Spacer()
-                                healthBadge(entry.status)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(entry.name).foregroundStyle(AppTheme.textPrimary)
+                                    Spacer()
+                                    healthBadge(entry.status)
+                                }
+                                if let count = entry.status?.count, entry.status?.isHealthy == true {
+                                    Text("\(count) annonce\(count > 1 ? "s" : "") à venir")
+                                        .font(.caption2)
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
                             }
                             .padding(.vertical, 8)
                             if index != health.entries.count - 1 {

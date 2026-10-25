@@ -7,6 +7,15 @@ struct AuthorFollowConfig: Decodable, Equatable, Sendable {
     let maxAuthorsPerUser: Int
 }
 
+/// Same shape as `AuthorFollowConfig`, but `Codable` (not just `Decodable`) for the admin
+/// read/write round-trip (`GET`/`PUT /api/admin/author-follow/config`) — kept as a separate type
+/// rather than reused, since the admin and user-facing configs are conceptually different
+/// requests even though they happen to share a shape today.
+struct AuthorFollowAdminConfig: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var maxAuthorsPerUser: Int
+}
+
 /// One result of `GET /api/authors/search?q=...` — identity is the Open Library key
 /// (`OL123A`), never the name alone (fragile against homonyms, per the server's own doc comment).
 struct AuthorSearchResult: Decodable, Identifiable, Hashable, Sendable {

@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.30",
+            date: "25 octobre 2026",
+            highlights: [
+                "Nouvelle demande : affichage de l'année de sortie et du nombre de pages sur les résultats de recherche Google Books, comme sur la version web",
+                "Nouveau : Prochaines sorties (accessible depuis Mes demandes), liste globale des parutions à venir agrégée depuis la BnF et Hardcover, avec filtre par source et tri",
+                "Admin > Connecteurs & réglages : réglages pour Suivi d'auteurs (activation, nombre maximum d'auteurs suivis par utilisateur) et Prochaines sorties (activation, langue Hardcover)",
+                "Admin > Connecteurs & réglages : sections réorganisées par groupe logique (recherche/téléchargement, métadonnées, découverte, IA, notifications/infrastructure)",
+                "Admin > Santé des services : ajout du flux BnF Nouveautés Éditeurs avec le nombre d'annonces à venir",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.29",
             date: "24 octobre 2026",
             highlights: [

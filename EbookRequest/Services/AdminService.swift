@@ -270,4 +270,26 @@ struct AdminService {
         let response: ClearSearchCacheResponse = try await client.send(endpoint)
         return response.cleared
     }
+
+    // MARK: Suivi d'auteurs (issue #48) — admin-only toggle + per-user follow limit.
+
+    func authorFollowConfig() async throws -> AuthorFollowAdminConfig {
+        try await client.send(APIEndpoint(path: "/api/admin/author-follow/config"))
+    }
+
+    func updateAuthorFollow(_ config: AuthorFollowAdminConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/admin/author-follow/config", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
+
+    // MARK: Prochaines sorties (issue #52) — admin-only toggle + Hardcover language filter.
+
+    func upcomingReleasesAdminConfig() async throws -> UpcomingReleasesAdminConfig {
+        try await client.send(APIEndpoint(path: "/api/admin/upcoming-releases/config"))
+    }
+
+    func updateUpcomingReleases(_ config: UpcomingReleasesAdminConfig) async throws {
+        let endpoint = try APIEndpoint.json("/api/admin/upcoming-releases/config", method: .put, body: config, encoder: await client.jsonEncoder)
+        try await client.send(endpoint)
+    }
 }

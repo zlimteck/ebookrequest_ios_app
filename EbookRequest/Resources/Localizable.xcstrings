@@ -61,6 +61,16 @@
     "%@ %% lu" : {
 
     },
+    "%@ annonce%@ à venir" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ annonce%2$@ à venir"
+          }
+        }
+      }
+    },
     "%@ au total" : {
 
     },
@@ -202,6 +212,9 @@
     "Alimente les recommandations personnalisées." : {
 
     },
+    "Anglais" : {
+
+    },
     "Anna's Archive" : {
 
     },
@@ -239,6 +252,9 @@
 
     },
     "Auteurs suivis" : {
+
+    },
+    "Autorise les utilisateurs à suivre des auteurs pour être notifiés de leurs nouvelles sorties. -1 = illimité." : {
 
     },
     "Autre adresse" : {
@@ -353,6 +369,15 @@
 
     },
     "Créez votre première demande avec le bouton +." : {
+
+    },
+    "Croissant" : {
+
+    },
+    "Décroissant" : {
+
+    },
+    "Déjà demandé" : {
 
     },
     "Demande" : {
@@ -515,6 +540,9 @@
     "Fourtoutici" : {
 
     },
+    "Français" : {
+
+    },
     "Génère une archive de toutes les données du serveur, à conserver ailleurs." : {
 
     },
@@ -549,6 +577,9 @@
 
     },
     "L'URL du relais et son ADMIN_SECRET (.env côté relais). Jamais transmis à ton propre serveur, seulement à ce relais." : {
+
+    },
+    "La BnF n'a pas de filtre de langue (catalogue déjà francophone) — ce réglage ne filtre que la source Hardcover." : {
 
     },
     "La lecture de code-barres n'est pas prise en charge sur cet appareil." : {
@@ -659,6 +690,9 @@
     "Partager" : {
 
     },
+    "Parution" : {
+
+    },
     "Passkeys" : {
 
     },
@@ -684,6 +718,9 @@
 
     },
     "Préférences des emails envoyés aux administrateurs, pas la configuration SMTP." : {
+
+    },
+    "Prochaines sorties" : {
 
     },
     "Progression" : {
@@ -816,6 +853,9 @@
     "Suivez quelques auteurs pour obtenir des suggestions personnalisées." : {
 
     },
+    "Suivi d'auteurs" : {
+
+    },
     "Suivis" : {
 
     },
@@ -878,6 +918,9 @@
 
     },
     "Toutes" : {
+
+    },
+    "Toutes langues" : {
 
     },
     "Toutes vos demandes, votre bibliothèque et vos sessions seront supprimées définitivement. Tapez « confirme » pour valider." : {
