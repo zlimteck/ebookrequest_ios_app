@@ -26,8 +26,30 @@ struct AdminRequestDetailView: View {
         request.filePath.split(separator: "/").last.map(String.init) ?? request.filePath
     }
 
-    private func downloadLinkGroupCaption(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(AppTheme.textSecondary)
+    /// Non-interactive summary row of the current state (link vs. local file vs. nothing yet) —
+    /// used to read as a plain informational row, same icon-circle + title/subtitle shape as a
+    /// list-entry row elsewhere in the app, rather than a blue `Label` that looked tappable but
+    /// wasn't.
+    @ViewBuilder
+    private var currentDownloadLinkState: some View {
+        HStack(spacing: 12) {
+            Image(systemName: request.downloadLink.isEmpty && request.filePath.isEmpty ? "questionmark.circle" : (request.downloadLink.isEmpty ? "internaldrive.fill" : "link"))
+                .font(.title3)
+                .foregroundStyle(request.downloadLink.isEmpty && request.filePath.isEmpty ? AppTheme.textTertiary : AppTheme.brand)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                if !request.downloadLink.isEmpty {
+                    Text("Lien externe").foregroundStyle(AppTheme.textPrimary)
+                    Text(request.downloadLink).font(.caption).foregroundStyle(AppTheme.textSecondary).lineLimit(1)
+                } else if !request.filePath.isEmpty {
+                    Text("Fichier sur le serveur").foregroundStyle(AppTheme.textPrimary)
+                    Text(currentFileName).font(.caption).foregroundStyle(AppTheme.textSecondary).lineLimit(1)
+                } else {
+                    Text("Aucun fichier ni lien pour le moment").foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 
 
@@ -107,77 +129,87 @@ struct AdminRequestDetailView: View {
                 // `settingsField`/the "Mot de passe" field already use elsewhere: a caption
                 // stacked directly above its control, together forming a single row.
                 Section("Lien de téléchargement") {
-                    if !request.downloadLink.isEmpty {
-                        Label(request.downloadLink, systemImage: "link")
-                            .foregroundStyle(AppTheme.brand)
-                            .lineLimit(2)
-                    } else if !request.filePath.isEmpty {
-                        // Purely informational — "Sélectionner un fichier existant" below is
-                        // the one and only entry point into that picker now; this used to also
-                        // open it, which meant the exact same action was reachable two ways.
-                        Label(currentFileName, systemImage: "internaldrive")
-                            .foregroundStyle(AppTheme.brand)
-                    } else {
-                        Label("Aucun fichier ni lien pour le moment", systemImage: "questionmark.circle")
-                            .foregroundStyle(AppTheme.textTertiary)
-                    }
+                    currentDownloadLinkState
+                        .listRowSeparator(.hidden)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        downloadLinkGroupCaption("Coller un lien")
                         TextField("Lien externe (https://...)", text: $viewModel.downloadLinkDraft)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
-                        Button("Enregistrer le lien") {
+                        Button {
                             Task { await viewModel.saveDownloadLink() }
+                        } label: {
+                            Label("Enregistrer le lien", systemImage: "link.badge.plus")
+                                .frame(maxWidth: .infinity)
                         }
+                        .buttonStyle(.bordered)
                         .tint(AppTheme.brand)
                         .disabled(viewModel.downloadLinkDraft.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSavingLink)
                     }
+                    .padding(.vertical, 2)
+                    .listRowSeparator(.hidden)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        downloadLinkGroupCaption("Téléverser depuis l'appareil")
+                    HStack(spacing: 10) {
                         Button {
                             isPresentingFileImporter = true
                         } label: {
-                            if viewModel.isUploadingFile {
-                                if let progress = viewModel.uploadProgress {
-                                    Text("Envoi en cours (\(Int(progress * 100)) %)")
+                            Group {
+                                if viewModel.isUploadingFile {
+                                    if let progress = viewModel.uploadProgress {
+                                        Text("\(Int(progress * 100)) %")
+                                    } else {
+                                        ProgressView().tint(AppTheme.brand)
+                                    }
                                 } else {
-                                    ProgressView().tint(.white)
+                                    Label("Téléverser", systemImage: "square.and.arrow.up")
                                 }
-                            } else {
-                                Text("Téléverser un fichier")
                             }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity)
                         }
+                        .buttonStyle(.bordered)
                         .tint(AppTheme.brand)
                         .disabled(viewModel.isUploadingFile)
-                    }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        downloadLinkGroupCaption("Déjà présent sur le serveur")
                         Button {
                             isPresentingExistingFilePicker = true
                             Task { await viewModel.loadExistingFilesIfNeeded() }
                         } label: {
-                            if viewModel.isSelectingExistingFile {
-                                ProgressView().tint(AppTheme.brand)
-                            } else {
-                                Text("Sélectionner un fichier existant")
+                            Group {
+                                if viewModel.isSelectingExistingFile {
+                                    ProgressView().tint(AppTheme.brand)
+                                } else {
+                                    Label("Fichiers", systemImage: "internaldrive")
+                                }
                             }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity)
                         }
+                        .buttonStyle(.bordered)
                         .tint(AppTheme.brand)
                         .disabled(viewModel.isSelectingExistingFile)
                     }
+                    .padding(.vertical, 2)
+                    .listRowSeparator(.hidden)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        downloadLinkGroupCaption("Recherche manuelle")
-                        Button {
-                            isPresentingConnectorsSearch = true
-                        } label: {
-                            Text("Rechercher sur les connecteurs")
-                        }
-                        .tint(AppTheme.brand)
+                    Button {
+                        isPresentingConnectorsSearch = true
+                    } label: {
+                        Label("Rechercher sur les connecteurs", systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.brand)
+                    .listRowSeparator(.hidden)
+
+                    if let successMessage = viewModel.successMessage {
+                        Label(successMessage, systemImage: "checkmark.circle.fill").foregroundStyle(AppTheme.statusGreen)
+                    }
+                    if let errorMessage = viewModel.errorMessage {
+                        Text(errorMessage).foregroundStyle(AppTheme.statusRed)
                     }
                 }
                 .listRowBackground(AppTheme.cardFill)
@@ -192,13 +224,6 @@ struct AdminRequestDetailView: View {
                     .disabled(viewModel.isSavingComment)
                 }
                 .listRowBackground(AppTheme.cardFill)
-
-                if let errorMessage = viewModel.errorMessage {
-                    Section {
-                        Text(errorMessage).foregroundStyle(AppTheme.statusRed)
-                    }
-                    .listRowBackground(AppTheme.cardFill)
-                }
             }
             .scrollContentBackground(.hidden)
         }

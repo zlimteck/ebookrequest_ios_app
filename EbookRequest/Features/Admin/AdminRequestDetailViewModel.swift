@@ -18,6 +18,13 @@ final class AdminRequestDetailViewModel {
     var uploadProgress: Double?
     var isSelectingExistingFile = false
     var errorMessage: String?
+    /// Set only by `apply(_:successMessage:)` when the operation actually succeeds — there was no
+    /// confirmation at all before for file-related actions (upload, pick an existing file, save a
+    /// link), which left an admin wondering whether a long chunked upload on an already-completed
+    /// request had actually finished or silently failed, since nothing in the UI changed either
+    /// way once the request was already `.completed`. Cleared at the start of every `apply(_:)`
+    /// call so a stale success message from a previous action never lingers next to a new error.
+    var successMessage: String?
 
     var existingFiles: [AdminUploadedFile] = []
     var isLoadingExistingFiles = false
@@ -110,7 +117,7 @@ final class AdminRequestDetailViewModel {
         guard !trimmed.isEmpty else { return }
         isSavingLink = true
         defer { isSavingLink = false }
-        await apply { try await self.service.setDownloadLink(id: self.request.id, link: trimmed) }
+        await apply(successMessage: "Lien enregistré.") { try await self.service.setDownloadLink(id: self.request.id, link: trimmed) }
         if errorMessage == nil { downloadLinkDraft = "" }
     }
 
@@ -121,7 +128,7 @@ final class AdminRequestDetailViewModel {
             isUploadingFile = false
             uploadProgress = nil
         }
-        await apply {
+        await apply(successMessage: "Fichier envoyé avec succès.") {
             try await self.service.uploadDownloadFile(
                 id: self.request.id, filename: filename, mimeType: mimeType, fileData: data,
                 onProgress: { [weak self] progress in
@@ -150,7 +157,9 @@ final class AdminRequestDetailViewModel {
     func selectExistingFile(_ file: AdminUploadedFile) async {
         isSelectingExistingFile = true
         defer { isSelectingExistingFile = false }
-        await apply { try await self.service.selectExistingFile(id: self.request.id, filePath: file.filePath) }
+        await apply(successMessage: "Fichier associé avec succès.") {
+            try await self.service.selectExistingFile(id: self.request.id, filePath: file.filePath)
+        }
     }
 
     /// Called after a connector search's download completes (`ConnectorsSearchView`) — there's
@@ -161,10 +170,12 @@ final class AdminRequestDetailViewModel {
         request = refreshed
     }
 
-    private func apply(_ operation: () async throws -> BookRequest) async {
+    private func apply(successMessage: String? = nil, _ operation: () async throws -> BookRequest) async {
+        self.successMessage = nil
         do {
             request = try await operation()
             errorMessage = nil
+            self.successMessage = successMessage
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {

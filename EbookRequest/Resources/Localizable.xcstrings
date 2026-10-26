@@ -233,6 +233,9 @@
     "Aucun fichier n'a encore été téléversé sur le serveur." : {
 
     },
+    "Aucun fichier ni lien pour le moment" : {
+
+    },
     "Aucun message pour l'instant." : {
 
     },
@@ -480,9 +483,6 @@
     "Entrez votre mot de passe pour confirmer." : {
 
     },
-    "Envoi en cours (%@ %%)" : {
-
-    },
     "Envoie automatiquement vos livres complétés vers votre instance Calibre-Web." : {
 
     },
@@ -514,6 +514,9 @@
 
     },
     "Fenêtre glissante de %@ jours" : {
+
+    },
+    "Fichier sur le serveur" : {
 
     },
     "Flags" : {
@@ -610,6 +613,9 @@
 
     },
     "Lié à %@ demande(s)" : {
+
+    },
+    "Lien externe" : {
 
     },
     "Limite le nombre de livres qu'il peut envoyer par email (vers une adresse quelconque), pour protéger le serveur mail partagé de l'instance. Ne s'applique jamais aux admins." : {
@@ -766,9 +772,6 @@
     "Recherche sur Google Books…" : {
 
     },
-    "Rechercher sur les connecteurs" : {
-
-    },
     "Recommandations IA" : {
 
     },
@@ -815,9 +818,6 @@
 
     },
     "Secret admin" : {
-
-    },
-    "Sélectionner un fichier existant" : {
 
     },
     "Sépia" : {
@@ -888,9 +888,6 @@
 
     },
     "Téléchargements" : {
-
-    },
-    "Téléverser un fichier" : {
 
     },
     "Terminé le %@" : {

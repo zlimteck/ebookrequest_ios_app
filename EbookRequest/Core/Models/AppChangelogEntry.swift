@@ -14,6 +14,15 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.31",
+            date: "26 octobre 2026",
+            highlights: [
+                "Correction : l'envoi d'un gros fichier par l'admin (upload par blocs) affichait « Impossible de lire la réponse du serveur » alors que le fichier arrivait bien sur le stockage distant, suite à un changement du format de réponse côté serveur",
+                "Admin > Fiche de demande : message de confirmation après l'envoi d'un fichier, l'association d'un fichier existant ou l'enregistrement d'un lien (notamment utile sur une demande déjà complétée, où rien d'autre ne changeait visuellement)",
+                "Admin > Fiche de demande : refonte visuelle de la section « Lien de téléchargement », avec de vrais boutons au lieu de liens bleus empilés",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.30",
             date: "25 octobre 2026",
             highlights: [

@@ -29,7 +29,14 @@ struct AdminService {
     private struct ChunkInitPayload: Encodable { let filename: String }
     private struct ChunkInitResponse: Decodable { let uploadId: String }
     private struct ChunkFinalizePayload: Encodable { let uploadId: String; let totalChunks: Int; let filename: String }
-    private struct ChunkFinalizeResponse: Decodable { let success: Bool; let filename: String; let filePath: String }
+    /// `filename` is deliberately NOT decoded here — the server stopped sending it back (as of
+    /// `src/routes/chunkedUpload.js` commit `5d7b32c`, 2026-10-26); only `filePath` remains, and
+    /// `ChunkedUploadResult.filename` is now derived from it (`"books/<filename>"`) instead.
+    /// `promoted: false` means the file is reassembled locally and already usable, but the S3/
+    /// WebDAV copy is still running in the background — poll `/finalize/status/:uploadId` until
+    /// it reports `done: true` before treating the upload as fully settled.
+    private struct ChunkFinalizeResponse: Decodable { let success: Bool; let filePath: String; let promoted: Bool }
+    private struct ChunkFinalizeStatusResponse: Decodable { let done: Bool; let error: String? }
     private struct ChunkAbortPayload: Encodable { let uploadId: String }
     private struct ChunkAckResponse: Decodable { let success: Bool }
 
@@ -168,7 +175,11 @@ struct AdminService {
                 encoder: await client.jsonEncoder
             )
             let finalizeResponse: ChunkFinalizeResponse = try await client.send(finalizeEndpoint)
-            return ChunkedUploadResult(filename: finalizeResponse.filename, filePath: finalizeResponse.filePath)
+            if !finalizeResponse.promoted {
+                try await awaitPromotion(uploadId: uploadId)
+            }
+            let derivedFilename = finalizeResponse.filePath.split(separator: "/").last.map(String.init) ?? finalizeResponse.filePath
+            return ChunkedUploadResult(filename: derivedFilename, filePath: finalizeResponse.filePath)
         } catch {
             if let abortEndpoint = try? APIEndpoint.json(
                 "/api/admin/chunked-upload/abort", method: .post, body: ChunkAbortPayload(uploadId: uploadId),
@@ -195,6 +206,25 @@ struct AdminService {
                 try await Task.sleep(for: .seconds(chunkRetryDelay * Double(attempt)))
                 attempt += 1
             }
+        }
+    }
+
+    /// Polls `GET /api/admin/chunked-upload/finalize/status/:uploadId` until the background
+    /// promotion to S3/WebDAV finishes — the reassembled file is already usable locally while
+    /// this runs (`/finalize` already returned successfully), this only delays how long
+    /// `uploadChunked` itself takes to return, matching the "wait for the real end state" shape
+    /// callers already expect from it. 2s interval, same as `BookStorageViewModel`'s own
+    /// migration-status polling.
+    private func awaitPromotion(uploadId: String) async throws {
+        while true {
+            let status: ChunkFinalizeStatusResponse = try await client.send(
+                APIEndpoint(path: "/api/admin/chunked-upload/finalize/status/\(uploadId)")
+            )
+            if let error = status.error {
+                throw APIError.server(status: 500, message: error)
+            }
+            if status.done { return }
+            try await Task.sleep(for: .seconds(2))
         }
     }
 
