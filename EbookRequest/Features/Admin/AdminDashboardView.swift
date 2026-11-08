@@ -197,26 +197,55 @@ struct AdminDashboardView: View {
                     .foregroundStyle(AppTheme.textTertiary)
             }
 
-            Chart(rows, id: \.label) { row in
-                BarMark(x: .value("Nombre", row.value), y: .value("Statut", row.label))
-                    .foregroundStyle(row.tint.gradient)
-                    .cornerRadius(6)
-                    .annotation(position: .trailing, alignment: .leading, spacing: 6) {
+            // Hand-built rows rather than a Swift Charts category axis — `AxisValueLabel` has no
+            // reliable way to guarantee a fixed-width leading label column here, and with four
+            // French labels of very different lengths ("En attente" vs "Complétées") it either
+            // truncated ("En atte…") or wrapped to a second line, which threw off the vertical
+            // alignment between a row's label, its bar, and its value (reported directly: the
+            // labels looked "mal placées" relative to their bars). A fixed-width `Text` column
+            // guarantees every label/bar/value triplet lines up regardless of text length.
+            let maxValue = max(1, rows.map(\.value).max() ?? 0)
+            VStack(spacing: 10) {
+                ForEach(rows, id: \.label) { row in
+                    HStack(spacing: 10) {
+                        Text(row.label)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(width: 78, alignment: .leading)
+
+                        GeometryReader { geometry in
+                            let barWidth = max(6, geometry.size.width * CGFloat(row.value) / CGFloat(maxValue))
+                            // The trailing corners only round when the bar reaches the track's
+                            // own right edge (value == max) — otherwise the trailing edge sits
+                            // inside the track, not at a real end, and rounding it too made the
+                            // two corners overlap into a misshapen blob for small values (ex.
+                            // 2/100) — confirmed via screenshot. A full bar needs it rounded to
+                            // match the track's rounded right end, or it looks flat-clipped.
+                            let isFull = barWidth >= geometry.size.width - 0.5
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(AppTheme.cardBorder)
+                                UnevenRoundedRectangle(
+                                    topLeadingRadius: 6, bottomLeadingRadius: 6,
+                                    bottomTrailingRadius: isFull ? 6 : 0, topTrailingRadius: isFull ? 6 : 0,
+                                    style: .continuous
+                                )
+                                .fill(row.tint.gradient)
+                                .frame(width: barWidth)
+                            }
+                        }
+                        .frame(height: 18)
+
                         Text("\(row.value)")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.textSecondary)
+                            .frame(width: 26, alignment: .trailing)
                     }
+                }
             }
-            .chartXAxis {
-                AxisMarks { AxisGridLine().foregroundStyle(AppTheme.cardBorder); AxisTick().foregroundStyle(.clear); AxisValueLabel().foregroundStyle(AppTheme.textTertiary).font(.caption2) }
-            }
-            .chartYAxis {
-                AxisMarks { AxisGridLine().foregroundStyle(.clear); AxisTick().foregroundStyle(.clear); AxisValueLabel().foregroundStyle(AppTheme.textSecondary).font(.caption) }
-            }
-            .chartXScale(domain: 0...max(1, (rows.map(\.value).max() ?? 0) + max(2, (rows.map(\.value).max() ?? 0) / 8)))
-            .frame(height: CGFloat(rows.count) * 40)
             .padding(.top, 4)
-            .padding(.trailing, 28)
             .dashboardCard(cornerRadius: 16, padding: 16)
         }
     }

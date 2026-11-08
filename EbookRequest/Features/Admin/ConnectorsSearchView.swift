@@ -66,6 +66,14 @@ struct ConnectorsSearchView: View {
                                 ultimZoneRow(result)
                             }
                         }
+                        connectorSection(
+                            title: "Prowlarr", systemImage: "p.circle",
+                            state: viewModel.prowlarrState, isLoading: viewModel.isSearching
+                        ) {
+                            ForEach(viewModel.prowlarrResults) { result in
+                                prowlarrRow(result)
+                            }
+                        }
                     }
                 }
                 .padding(20)
@@ -214,6 +222,18 @@ struct ConnectorsSearchView: View {
             isDownloading: viewModel.downloadingId == result.id
         ) {
             Task { await viewModel.download(fourtoutici: result) }
+        }
+    }
+
+    private func prowlarrRow(_ result: ProwlarrResult) -> some View {
+        let sizeText = result.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+        let detail = [result.indexer, sizeText, result.seeders.map { "\($0) seeders" }].compactMap { $0 }.joined(separator: " · ")
+        return resultRow(
+            title: result.title, author: result.author, detail: detail.isEmpty ? nil : detail,
+            coverURL: nil, externalURL: nil,
+            isDownloading: viewModel.downloadingId == result.id
+        ) {
+            Task { await viewModel.download(prowlarr: result) }
         }
     }
 

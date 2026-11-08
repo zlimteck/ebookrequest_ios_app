@@ -36,6 +36,9 @@ final class ConnectorsSearchViewModel {
     var ultimZoneResults: [AdminUltimZoneSearchResult] = []
     var ultimZoneState = ConnectorState()
 
+    var prowlarrResults: [ProwlarrResult] = []
+    var prowlarrState = ConnectorState()
+
     private let requestId: String
     private let service: ConnectorsSearchService
 
@@ -61,7 +64,8 @@ final class ConnectorsSearchViewModel {
         async let libgen = try? service.searchLibgen(query: trimmed)
         async let fourtoutici = try? service.searchFourtoutici(query: trimmed)
         async let ultimZone = try? service.searchUltimZone(query: trimmed)
-        let (valentineResponse, annasResponse, libgenResponse, fourtouticiResponse, ultimZoneResponse) = await (valentine, annas, libgen, fourtoutici, ultimZone)
+        async let prowlarr = try? service.searchProwlarr(query: trimmed)
+        let (valentineResponse, annasResponse, libgenResponse, fourtouticiResponse, ultimZoneResponse, prowlarrResponse) = await (valentine, annas, libgen, fourtoutici, ultimZone, prowlarr)
 
         valentineResults = valentineResponse?.results ?? []
         valentineState = ConnectorState(disabled: valentineResponse?.disabled ?? false, unavailable: valentineResponse?.unavailable ?? (valentineResponse == nil))
@@ -78,6 +82,9 @@ final class ConnectorsSearchViewModel {
 
         ultimZoneResults = ultimZoneResponse?.results ?? []
         ultimZoneState = ConnectorState(disabled: ultimZoneResponse?.disabled ?? false, unavailable: ultimZoneResponse?.unavailable ?? (ultimZoneResponse == nil))
+
+        prowlarrResults = prowlarrResponse?.results ?? []
+        prowlarrState = ConnectorState(disabled: prowlarrResponse?.disabled ?? false, unavailable: prowlarrResponse?.unavailable ?? (prowlarrResponse == nil))
     }
 
     func download(valentine result: AdminValentineSearchResult) async {
@@ -95,6 +102,12 @@ final class ConnectorsSearchViewModel {
     func download(fourtoutici result: AdminFourtouticiSearchResult) async {
         await runDownload(id: result.id) {
             try await self.service.downloadFromFourtoutici(requestId: self.requestId, fileId: result.fileId)
+        }
+    }
+
+    func download(prowlarr result: ProwlarrResult) async {
+        await runDownload(id: result.id) {
+            try await self.service.downloadFromProwlarr(requestId: self.requestId, result: result)
         }
     }
 

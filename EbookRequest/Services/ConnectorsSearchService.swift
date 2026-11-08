@@ -32,6 +32,13 @@ struct ConnectorsSearchService {
         try await client.send(APIEndpoint(path: "/api/connectors/ultimzone/search", queryItems: [URLQueryItem(name: "q", value: query)]))
     }
 
+    /// Reuses `ProwlarrResult`, already `Decodable & Sendable` (defined for "Nouvelle demande"'s
+    /// own direct-search mode in `DirectSearchModels.swift`) — same shape, same server-side
+    /// `searchProwlarr()` call behind both routes.
+    func searchProwlarr(query: String) async throws -> ConnectorSearchResponse<ProwlarrResult> {
+        try await client.send(APIEndpoint(path: "/api/connectors/prowlarr/search", queryItems: [URLQueryItem(name: "q", value: query)]))
+    }
+
     func downloadFromValentine(requestId: String, ebookId: String) async throws {
         struct Payload: Encodable { let requestId: String; let ebookId: String }
         let endpoint = try APIEndpoint.json(
@@ -57,6 +64,19 @@ struct ConnectorsSearchService {
         let endpoint = try APIEndpoint.json(
             "/api/connectors/fourtoutici/download", method: .post,
             body: Payload(requestId: requestId, fileId: fileId), encoder: await client.jsonEncoder
+        )
+        try await client.send(endpoint)
+    }
+
+    /// Asynchronous (torrent) — the request stays `pending`, finalized later by the server's own
+    /// download-tracking cron, same as the Prowlarr path in "Nouvelle demande"'s direct search.
+    /// `success` here only means "sent to the torrent client successfully", not "book obtained".
+    func downloadFromProwlarr(requestId: String, result: ProwlarrResult) async throws {
+        struct Payload: Encodable { let requestId: String; let guid: String; let indexerId: Int; let downloadUrl: String; let title: String }
+        let endpoint = try APIEndpoint.json(
+            "/api/connectors/prowlarr/download", method: .post,
+            body: Payload(requestId: requestId, guid: result.guid, indexerId: result.indexerId, downloadUrl: result.downloadUrl, title: result.title),
+            encoder: await client.jsonEncoder
         )
         try await client.send(endpoint)
     }

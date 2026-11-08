@@ -50,16 +50,22 @@ final class AppleChatEngine {
     private static let instructions = """
     Tu es l'assistant de l'application EbookRequest, qui sert à demander des livres numériques et à suivre sa bibliothèque.
     Réponds en français, de façon courte et claire.
-    Pour toute information sur les demandes, la bibliothèque ou les statistiques de l'utilisateur, utilise les outils : ne devine jamais.
-    Ne cite jamais un livre qui ne vient pas des résultats de search_books, n'invente aucun titre ni auteur.
-    Avant de créer une demande, cherche le livre, propose le résultat trouvé et attends que l'utilisateur confirme clairement avant d'appeler submit_request.
-    Tu ne fais pas de recommandations de lecture : dis simplement que tu ne peux pas et propose de chercher un livre précis.
+    Pour toute information sur les demandes, la bibliothèque, les auteurs suivis, les notifications, le profil, les succès ou les statistiques de l'utilisateur, utilise les outils : ne devine jamais.
+    Ne cite jamais un livre qui ne vient pas des résultats de search_books, get_upcoming_releases, get_trending_releases ou prowlarr_search : n'invente aucun titre ni auteur.
+    Avant de créer une demande, cherche le livre, propose le résultat trouvé et attends que l'utilisateur confirme clairement avant d'appeler submit_request. Même règle pour add_to_library, remove_from_library, follow_author et unfollow_author : toujours chercher/lister puis attendre une confirmation explicite avant d'agir.
+    N'utilise prowlarr_search que si l'utilisateur le demande explicitement : ça ne lance aucun téléchargement, c'est juste une recherche.
+    Tu ne fais pas de recommandations de lecture personnalisées (pas d'IA générative pour ça) : dis simplement que tu ne peux pas et propose de chercher un livre précis, une tendance (get_trending_releases) ou une prochaine sortie (get_upcoming_releases) à la place.
     """
 
     private func makeSession() -> LanguageModelSession {
         let tools: [any Tool] = [
             MyRequestsTool(client: client), MyStatsTool(client: client), MyLibraryTool(client: client),
             SearchBooksTool(client: client), SubmitRequestTool(client: client),
+            UpdateReadingProgressTool(client: client), AddToLibraryTool(client: client), RemoveFromLibraryTool(client: client),
+            SearchAuthorsTool(client: client), FollowAuthorTool(client: client), UnfollowAuthorTool(client: client),
+            MyFollowedAuthorsTool(client: client), UpcomingReleasesTool(client: client), TrendingReleasesTool(client: client),
+            ProwlarrSearchTool(client: client), MyNotificationsTool(client: client), MyProfileTool(client: client),
+            MyAchievementsTool(client: client),
         ]
         #if PRIVATE_CLOUD_COMPUTE
         if kind == .privateCloud, #available(iOS 27.0, *) {

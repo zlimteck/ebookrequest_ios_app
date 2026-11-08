@@ -81,7 +81,20 @@ struct AppThemeOption: Identifiable, Equatable {
         alternateIconName: "AppIcon-Graphite"
     )
 
-    static let all: [AppThemeOption] = [.violet, .ocean, .emerald, .amber, .rose, .graphite]
+    // Red accent (buttons, highlights — stays legible and consistent with the other themes),
+    // but the background gradient itself goes red at the top to pine green at the bottom, so
+    // the theme reads as "Noël" (red + green) rather than plain red everywhere.
+    static let noel = AppThemeOption(
+        id: "noel",
+        name: "Noël",
+        brand: Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255),
+        backgroundTop: Color(red: 46 / 255, green: 10 / 255, blue: 16 / 255),
+        backgroundMid: Color(red: 20 / 255, green: 24 / 255, blue: 18 / 255),
+        backgroundBottom: Color(red: 8 / 255, green: 34 / 255, blue: 22 / 255),
+        alternateIconName: "AppIcon-Noel"
+    )
+
+    static let all: [AppThemeOption] = [.violet, .ocean, .emerald, .amber, .rose, .graphite, .noel]
 }
 
 /// One selectable text tone — kept light enough to stay readable on every background above.

@@ -53,7 +53,41 @@ struct DashboardBackground: View {
                 colors: [AppTheme.brand.opacity(AppTheme.isDark ? 0.28 : 0.16), .clear],
                 center: .top, startRadius: 0, endRadius: 420
             )
+            if ThemeManager.shared.current.id == "noel" {
+                SnowflakeDecoration()
+            }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// A handful of faint snowflakes baked into the gradient background itself — the only
+/// decorative touch the Noël theme adds beyond its accent color and Home Screen icon. Part of
+/// `DashboardBackground`, so it stays put like the gradient and the glow above it. Pinned via
+/// per-corner `alignment` + a fixed pixel `offset` rather than a `GeometryReader` fraction of
+/// the container's size: that size isn't actually constant here (it reflows as a collapsible
+/// large-title nav bar changes height while scrolling), so the fractional positions were
+/// silently recomputing mid-scroll — reading as the flakes "following" the scroll instead of
+/// sitting still on the background. A fixed offset from a screen edge has nothing to recompute.
+private struct SnowflakeDecoration: View {
+    private let flakes: [(alignment: Alignment, dx: CGFloat, dy: CGFloat, size: CGFloat, opacity: Double)] = [
+        (.topLeading, 50, 90, 16, 0.18),
+        (.topTrailing, -60, 50, 20, 0.14),
+        (.topTrailing, -40, 220, 13, 0.16),
+        (.topLeading, 30, 300, 12, 0.12),
+        (.topTrailing, -100, 140, 11, 0.15),
+    ]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(flakes.enumerated()), id: \.offset) { _, flake in
+                Color.clear.overlay(alignment: flake.alignment) {
+                    Image(systemName: "snowflake")
+                        .font(.system(size: flake.size))
+                        .foregroundStyle(.white.opacity(flake.opacity))
+                        .offset(x: flake.dx, y: flake.dy)
+                }
+            }
+        }
     }
 }

@@ -14,6 +14,17 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.32",
+            date: "8 novembre 2026",
+            highlights: [
+                "Assistant (Apple, sur l'appareil / cloud privé) : nouveaux outils pour gérer sa bibliothèque de lecture, suivre ou ne plus suivre un auteur, consulter les prochaines sorties et les tendances du mois, chercher sur Prowlarr, consulter ses notifications, son profil et ses succès",
+                "Nouveau thème Noël (réglages > apparence), avec sa propre icône",
+                "Nouvelle icône de l'app (et de l'écran de lancement), déclinée pour chaque thème de couleur",
+                "Correction : Prowlarr n'apparaissait pas dans « Rechercher sur les connecteurs » depuis une demande en admin",
+                "Correction : les libellés du graphique « Répartition des demandes » (tableau de bord admin) étaient tronqués et mal alignés avec leurs barres, et les barres de faible valeur avaient un rendu déformé",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.31",
             date: "26 octobre 2026",
             highlights: [

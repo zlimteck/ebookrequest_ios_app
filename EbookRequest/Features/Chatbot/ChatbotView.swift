@@ -140,14 +140,14 @@ struct ChatbotView: View {
         }
     }
 
-    private static let suggestions = ["Où en sont mes demandes ?", "Combien de livres ai-je lus ?", "Cherche « Dune »"]
+    private static let suggestions = ["Où en sont mes demandes ?", "Quelles sont les tendances du mois ?", "Quelles sont les prochaines sorties ?", "Cherche « Dune »"]
 
     private func emptyState(_ viewModel: ChatbotViewModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Assistant EbookRequest", systemImage: "sparkles")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppTheme.brand)
-            Text("Demandez-lui de chercher un livre, de le demander, ou de vous résumer votre bibliothèque et vos statistiques.")
+            Text("Demandez-lui de chercher un livre, de le demander, de gérer votre bibliothèque et vos auteurs suivis, ou de vous donner vos statistiques, les tendances et les prochaines sorties.")
                 .font(.footnote)
                 .foregroundStyle(AppTheme.textSecondary)
 
