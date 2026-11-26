@@ -14,6 +14,15 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.33",
+            date: "26 novembre 2026",
+            highlights: [
+                "Lecteur : nouvelle option de défilement continu (réglages de lecture > Affichage), en plus du mode pages",
+                "Activité de l'instance : correction de l'alignement des couvertures de livres quand un titre passe sur deux lignes",
+                "Mise à jour de Readium (moteur du lecteur intégré) vers la version 3.11.1",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.32",
             date: "8 novembre 2026",
             highlights: [

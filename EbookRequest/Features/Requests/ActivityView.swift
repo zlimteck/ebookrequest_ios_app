@@ -44,7 +44,13 @@ struct ActivityView: View {
     @Environment(SessionManager.self) private var session
     @State private var viewModel: ActivityViewModel?
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    // `alignment: .top` is required here: a `GridItem`'s default is `.center`, so when one
+    // card's title wraps to 2 lines its cell gets taller than its row neighbors, and those
+    // shorter cells — covers included — get vertically re-centered in the row instead of
+    // staying flush at the top, visibly misaligning the covers between columns. The minimum
+    // matches `activityCard`'s own fixed cover width so each column is sized close to its
+    // content, not stretched well past it.
+    private let columns = [GridItem(.adaptive(minimum: 110), spacing: 12, alignment: .top)]
 
     var body: some View {
         ZStack {
@@ -198,32 +204,28 @@ struct ActivityView: View {
 
     // MARK: Card grid
 
+    /// Fixed 2:3 cover box (not derived from the grid column's own width): with `.adaptive`
+    /// columns, a lone item in the last row or a slightly uneven division of the row width can
+    /// still give every column the *same* computed width in principle, but a size tied to that
+    /// computed width is one more thing that can drift between cards. A hardcoded box is
+    /// trivially identical for every card, which is what was actually asked for — "all the same
+    /// size, no different sizes" — rather than "same size most of the time, computed per column".
+    private static let coverWidth: CGFloat = 110
+    private static let coverHeight: CGFloat = coverWidth * 3 / 2
+
     private func activityCard(_ item: ActivityItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                // `.aspectRatio(_:contentMode: .fill)` on its own is a known SwiftUI trap: for
-                // `.fill` (unlike `.fit`), the modifier is explicitly allowed to size the view
-                // *larger* than what its parent proposed, so the content can be cropped — that
-                // overflow bled into the grid's own column spacing, making every card touch its
-                // neighbor instead of leaving a gap. A `GeometryReader` sidesteps it entirely: it
-                // always takes exactly the size its parent gives it (here, that parent frame is
-                // pinned to 2:3 via `.aspectRatio(_:contentMode: .fit)`, which — applied to a
-                // sizeless `GeometryReader` rather than to the image — just fixes the container's
-                // own box, no overflow risk), and the image inside is force-sized to that exact
-                // box and clipped, so it can never grow past it.
-                GeometryReader { geometry in
-                    AsyncImage(url: item.thumbnail.secureImageURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                                .frame(width: geometry.size.width, height: geometry.size.height)
-                                .clipped()
-                        } else {
-                            Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
-                                .frame(width: geometry.size.width, height: geometry.size.height)
-                        }
+                AsyncImage(url: item.thumbnail.secureImageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                            .frame(width: Self.coverWidth, height: Self.coverHeight)
+                            .clipped()
+                    } else {
+                        Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.textTertiary)
+                            .frame(width: Self.coverWidth, height: Self.coverHeight)
                     }
                 }
-                .aspectRatio(2 / 3, contentMode: .fit)
                 .background(AppTheme.imagePlaceholderFill, in: .rect(cornerRadius: 10))
                 .clipShape(.rect(cornerRadius: 10))
 
@@ -241,11 +243,14 @@ struct ActivityView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(2)
+                .frame(width: Self.coverWidth, alignment: .leading)
             Text("\(item.author) · \(item.completedAt.formatted(date: .abbreviated, time: .omitted))")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
+                .frame(width: Self.coverWidth, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func originBadge(_ origin: ActivityOrigin) -> some View {

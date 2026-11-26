@@ -49,14 +49,17 @@ struct ReaderPreferences: Codable, Equatable {
     var justify: Bool = false
     /// `nil` = publisher's own typeface.
     var fontFamily: FontFamily?
+    /// Continuous vertical scrolling instead of Readium's synthetic (paginated) layout.
+    var scroll: Bool = false
 
     static let fontSizeRange = 0.6...2.5
     static let fontSizeStep = 0.1
     static let lineHeightRange = 1.0...2.2
     static let lineHeightStep = 0.1
-    /// The theme is deliberately left untouched by "Réinitialiser" — someone who switched to
-    /// dark theme almost certainly wants to stay there, they were customizing text layout, not
-    /// asking to leave the theme they're reading under.
+    /// The theme (and the scroll/pagination mode, a layout choice rather than a text-styling
+    /// one) are deliberately left untouched by "Réinitialiser" — someone who switched to dark
+    /// theme or to scroll mode almost certainly wants to stay there, they were customizing text
+    /// layout, not asking to leave the theme or page mode they're reading under.
     mutating func resetTextSettings() {
         fontSize = ReaderPreferences().fontSize
         lineHeight = ReaderPreferences().lineHeight
@@ -74,6 +77,7 @@ struct ReaderPreferences: Codable, Equatable {
             fontSize: fontSize,
             lineHeight: lineHeight,
             publisherStyles: false,
+            scroll: scroll,
             textAlign: justify ? .justify : nil,
             theme: theme
         )

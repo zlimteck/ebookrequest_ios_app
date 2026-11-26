@@ -28,6 +28,14 @@ struct ReaderSettingsSheet: View {
                     }
                     .listRowBackground(AppTheme.cardFill)
 
+                    Section("Affichage") {
+                        Toggle("Défilement continu", isOn: Binding(
+                            get: { viewModel.preferences.scroll },
+                            set: { newValue in viewModel.updatePreferences { $0.scroll = newValue } }
+                        ))
+                    }
+                    .listRowBackground(AppTheme.cardFill)
+
                     Section {
                         Stepper(
                             "Taille : \(Int(viewModel.preferences.fontSize * 100))%",
