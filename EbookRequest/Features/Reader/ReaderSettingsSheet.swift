@@ -59,6 +59,33 @@ struct ReaderSettingsSheet: View {
                             get: { viewModel.preferences.justify },
                             set: { newValue in viewModel.updatePreferences { $0.justify = newValue } }
                         ))
+                        Stepper(
+                            "Marges : \(String(format: "%.1f", viewModel.preferences.pageMargins))",
+                            value: Binding(
+                                get: { viewModel.preferences.pageMargins },
+                                set: { newValue in viewModel.updatePreferences { $0.pageMargins = newValue } }
+                            ),
+                            in: ReaderPreferences.pageMarginsRange,
+                            step: ReaderPreferences.pageMarginsStep
+                        )
+                        Stepper(
+                            "Espacement des mots : \(Int(viewModel.preferences.wordSpacing * 100))%",
+                            value: Binding(
+                                get: { viewModel.preferences.wordSpacing },
+                                set: { newValue in viewModel.updatePreferences { $0.wordSpacing = newValue } }
+                            ),
+                            in: ReaderPreferences.spacingRange,
+                            step: ReaderPreferences.spacingStep
+                        )
+                        Stepper(
+                            "Espacement des lettres : \(Int(viewModel.preferences.letterSpacing * 100))%",
+                            value: Binding(
+                                get: { viewModel.preferences.letterSpacing },
+                                set: { newValue in viewModel.updatePreferences { $0.letterSpacing = newValue } }
+                            ),
+                            in: ReaderPreferences.spacingRange,
+                            step: ReaderPreferences.spacingStep
+                        )
                     } header: {
                         HStack {
                             Text("Texte")

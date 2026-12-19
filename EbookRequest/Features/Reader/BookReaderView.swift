@@ -50,6 +50,7 @@ struct BookReaderView: View {
     @State private var viewModel: BookReaderViewModel
     @State private var isPresentingTableOfContents = false
     @State private var isPresentingReadingSettings = false
+    @State private var isPresentingSearch = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
@@ -140,36 +141,58 @@ struct BookReaderView: View {
                             VStack(spacing: 0) {
                                 Text(title).font(.headline).lineLimit(1)
                                 Text(pageLabel).font(.caption2).foregroundStyle(AppTheme.textSecondary)
+                                if let pagesLeft = viewModel.pagesLeftInChapter {
+                                    Text(pagesLeft == 0 ? "Fin du chapitre" : "\(pagesLeft) page\(pagesLeft > 1 ? "s" : "") avant la fin du chapitre")
+                                        .font(.caption2)
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
                             }
                         }
                     }
-                    if !viewModel.tableOfContents.isEmpty {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                isPresentingTableOfContents = true
-                            } label: {
-                                Label("Table des matières", systemImage: "list.bullet")
-                                    .labelStyle(.iconOnly)
-                                    .font(.system(size: 17, weight: .semibold))
-                            }
-                        }
-                    }
-                    if kind.supportsReadingPreferences {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                isPresentingReadingSettings = true
-                            } label: {
-                                Label("Réglages de lecture", systemImage: "textformat.size")
-                                    .labelStyle(.iconOnly)
-                                    .font(.system(size: 17, weight: .semibold))
-                            }
-                        }
-                    }
+                    // A separate icon button per action (table of contents, search, bookmark,
+                    // settings, fullscreen) crowded out the principal item — on a narrow phone in
+                    // portrait it pushed the page/chapter label out of the bar entirely. One menu
+                    // button leaves that label all the room it needs.
                     ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            viewModel.isImmersive = true
+                        Menu {
+                            if !viewModel.tableOfContents.isEmpty || !viewModel.bookmarks.isEmpty {
+                                Button {
+                                    isPresentingTableOfContents = true
+                                } label: {
+                                    Label("Table des matières", systemImage: "list.bullet")
+                                }
+                            }
+                            if viewModel.isSearchable {
+                                Button {
+                                    isPresentingSearch = true
+                                } label: {
+                                    Label("Rechercher", systemImage: "magnifyingglass")
+                                }
+                            }
+                            if viewModel.currentLocator != nil {
+                                Button {
+                                    viewModel.toggleBookmark()
+                                } label: {
+                                    Label(
+                                        viewModel.isCurrentLocationBookmarked ? "Retirer le signet" : "Ajouter un signet",
+                                        systemImage: viewModel.isCurrentLocationBookmarked ? "bookmark.fill" : "bookmark"
+                                    )
+                                }
+                            }
+                            if kind.supportsReadingPreferences {
+                                Button {
+                                    isPresentingReadingSettings = true
+                                } label: {
+                                    Label("Réglages de lecture", systemImage: "textformat.size")
+                                }
+                            }
+                            Button {
+                                viewModel.isImmersive = true
+                            } label: {
+                                Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right")
+                            }
                         } label: {
-                            Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right")
+                            Label("Options", systemImage: "ellipsis.circle")
                                 .labelStyle(.iconOnly)
                                 .font(.system(size: 17, weight: .semibold))
                         }
@@ -203,6 +226,11 @@ struct BookReaderView: View {
             .sheet(isPresented: $isPresentingReadingSettings) {
                 ReaderSettingsSheet(viewModel: viewModel)
                     .presentationDetents([.medium])
+            }
+            .sheet(isPresented: $isPresentingSearch) {
+                BookSearchSheet(viewModel: viewModel) {
+                    isPresentingSearch = false
+                }
             }
         }
     }

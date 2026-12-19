@@ -146,6 +146,16 @@
         }
       }
     },
+    "%@%@%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@%3$@"
+          }
+        }
+      }
+    },
     "%@%%" : {
 
     },
@@ -198,6 +208,9 @@
 
     },
     "Agrégateur d'indexeurs torrent/NZB (API native, clé API trouvée dans Prowlarr > Settings > General). Active une source de recherche directe « Prowlarr » pour tous les utilisateurs, avec téléchargement automatique réel (asynchrone : le fichier arrive plus tard, voir le client de téléchargement ci-dessous). Intégration récente : signalez tout comportement inattendu." : {
+
+    },
+    "Ajoute un signet avec le bouton dans la barre d'outils du lecteur." : {
 
     },
     "Ajoute une note personnelle sur ce livre…" : {
@@ -882,6 +895,9 @@
       }
     },
     "Ta part sur le compte partagé : illimitée" : {
+
+    },
+    "Tape un mot ou une phrase, puis lance la recherche." : {
 
     },
     "Taux de complétion" : {

@@ -14,6 +14,16 @@ struct AppChangelogEntry: Identifiable {
 extension AppChangelogEntry {
     static let all: [AppChangelogEntry] = [
         AppChangelogEntry(
+            version: "0.1.34",
+            date: "19 décembre 2026",
+            highlights: [
+                "Lecteur : affichage du nombre de pages restantes avant la fin du chapitre en cours",
+                "Lecteur : recherche en texte intégral dans le livre",
+                "Lecteur : signets manuels, consultables dans la table des matières",
+                "Lecteur : réglages de marges de page et d'espacement des mots/lettres",
+            ]
+        ),
+        AppChangelogEntry(
             version: "0.1.33",
             date: "26 novembre 2026",
             highlights: [

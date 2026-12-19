@@ -51,11 +51,23 @@ struct ReaderPreferences: Codable, Equatable {
     var fontFamily: FontFamily?
     /// Continuous vertical scrolling instead of Readium's synthetic (paginated) layout.
     var scroll: Bool = false
+    /// Factor applied to Readium's own horizontal margins; 1.0 = publisher default.
+    var pageMargins: Double = 1.0
+    /// 0...1, 0 = publisher default spacing.
+    var wordSpacing: Double = 0
+    /// 0...1, 0 = publisher default spacing.
+    var letterSpacing: Double = 0
 
     static let fontSizeRange = 0.6...2.5
     static let fontSizeStep = 0.1
     static let lineHeightRange = 1.0...2.2
     static let lineHeightStep = 0.1
+    // Readium's own supported range for `pageMargins` is 0...4, but anything past ~3 leaves
+    // almost no text visible per screen — narrowed to what's actually usable.
+    static let pageMarginsRange = 0.5...3.0
+    static let pageMarginsStep = 0.3
+    static let spacingRange = 0.0...1.0
+    static let spacingStep = 0.1
     /// The theme (and the scroll/pagination mode, a layout choice rather than a text-styling
     /// one) are deliberately left untouched by "Réinitialiser" — someone who switched to dark
     /// theme or to scroll mode almost certainly wants to stay there, they were customizing text
@@ -65,6 +77,9 @@ struct ReaderPreferences: Codable, Equatable {
         lineHeight = ReaderPreferences().lineHeight
         justify = ReaderPreferences().justify
         fontFamily = ReaderPreferences().fontFamily
+        pageMargins = ReaderPreferences().pageMargins
+        wordSpacing = ReaderPreferences().wordSpacing
+        letterSpacing = ReaderPreferences().letterSpacing
     }
 
     /// `publisherStyles: false` unconditionally — Readium's own docs note several of these
@@ -75,11 +90,14 @@ struct ReaderPreferences: Codable, Equatable {
         EPUBPreferences(
             fontFamily: fontFamily,
             fontSize: fontSize,
+            letterSpacing: letterSpacing,
             lineHeight: lineHeight,
+            pageMargins: pageMargins,
             publisherStyles: false,
             scroll: scroll,
             textAlign: justify ? .justify : nil,
-            theme: theme
+            theme: theme,
+            wordSpacing: wordSpacing
         )
     }
 
@@ -99,6 +117,18 @@ struct ReaderPreferences: Codable, Equatable {
         guard let data = try? JSONEncoder().encode(self) else { return }
         UserDefaults.standard.set(data, forKey: Self.defaultsKey)
     }
+}
+
+/// A manually placed marker at a precise location, distinct from the automatic resume position
+/// (`BookReaderViewModel.loadSavedLocation()`) — that one is silently overwritten on every page
+/// turn, this one only by the person themselves, via `BookReaderViewModel.toggleBookmark()`.
+struct Bookmark: Codable, Identifiable, Equatable {
+    let id: UUID
+    let locatorJSON: String
+    let label: String
+    let createdAt: Date
+
+    var locator: Locator? { BookReaderViewModel.decodeLocator(fromJSON: locatorJSON) }
 }
 
 /// Opens a local book file (already downloaded by `BookDownloadViewModel`, sitting in
@@ -135,6 +165,11 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     /// "page X" without a total rather than hiding the label entirely).
     private(set) var totalPageCount: Int?
 
+    /// One `Locator` per Readium position, in reading order — the same list `totalPageCount`
+    /// is the count of. Kept (not just the count) so `pagesLeftInChapter` can find exactly
+    /// where the *next* chapter starts, since a `Link.href` by itself carries no position.
+    private var positionsList: [Locator] = []
+
     /// "Page X/Y" for the toolbar, or "Page X" alone when `totalPageCount` isn't available yet
     /// — `nil` only when there's no position at all to show (e.g. before the first
     /// `locationDidChange`).
@@ -163,6 +198,24 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     /// survives that (and any other) local-cache churn, it's server-side and permanent.
     private let bookId: String
     private var locationDefaultsKey: String { "bookReader.lastLocation.\(bookId)" }
+    private var bookmarksDefaultsKey: String { "bookReader.bookmarks.\(bookId)" }
+
+    /// Manually placed markers for this book, most recent first — see `Bookmark`.
+    private(set) var bookmarks: [Bookmark] = []
+
+    /// In-book full-text search results for the current query — see `search(_:)`. Empty both
+    /// before any search and when a search found nothing; `isSearching` is what distinguishes
+    /// "no results yet" from "still looking".
+    private(set) var searchResults: [Locator] = []
+    private(set) var isSearching = false
+    private var searchTask: Task<Void, Never>?
+
+    /// Not every publication supports full-text search (fixed-layout comics, for instance) —
+    /// gates whether the reader even offers the search button.
+    var isSearchable: Bool {
+        guard case .ready(let publication, _) = state else { return false }
+        return publication.isSearchable
+    }
 
     /// `ReadingEntry.epubLocation` as of when the reader opened — the server's last-committed
     /// position, from whichever device closed the reader most recently. Preferred over the local
@@ -187,6 +240,105 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
         // defaults to `""`, never `null`) — normalize that to `nil` here rather than at every
         // call site.
         self.remoteLocatorJSON = (remoteLocatorJSON?.isEmpty ?? true) ? nil : remoteLocatorJSON
+        if let data = UserDefaults.standard.data(forKey: "bookReader.bookmarks.\(bookId)"),
+           let decoded = try? JSONDecoder().decode([Bookmark].self, from: data) {
+            bookmarks = decoded
+        }
+    }
+
+    /// Navigates to an arbitrary `Locator` — used by both the bookmarks list and search results,
+    /// neither of which is a `Link` in the table of contents (`jumpToChapter`'s own case).
+    func go(to locator: Locator) {
+        guard case .ready(_, let kind) = state else { return }
+        Task { await kind.navigator.go(to: locator) }
+    }
+
+    /// Whether `currentLocator`'s exact position already has a bookmark — same identity check
+    /// `toggleBookmark()` uses to decide add vs. remove.
+    var isCurrentLocationBookmarked: Bool {
+        guard let currentLocator else { return false }
+        return bookmarks.contains { isSameLocation($0.locator, currentLocator) }
+    }
+
+    /// Two locators are "the same bookmark" when they share an href and Readium position — close
+    /// enough for a manual marker; a `Locator`'s own `Hashable` conformance is stricter (every
+    /// field, including volatile text context) and would make the same reading position compare
+    /// unequal to itself across two separate `locationDidChange` calls.
+    private func isSameLocation(_ a: Locator?, _ b: Locator?) -> Bool {
+        guard let a, let b else { return false }
+        return a.href.isEquivalentTo(b.href) && a.locations.position == b.locations.position
+    }
+
+    /// Adds a bookmark at the current location, or removes it if one is already there — the
+    /// toolbar button has no separate "remove" state, it just toggles.
+    func toggleBookmark() {
+        guard let currentLocator else { return }
+        if let index = bookmarks.firstIndex(where: { isSameLocation($0.locator, currentLocator) }) {
+            bookmarks.remove(at: index)
+        } else {
+            guard let json = Self.encodeLocatorJSON(currentLocator) else { return }
+            let label = currentLocator.title ?? currentPageLabel ?? "Signet"
+            bookmarks.insert(Bookmark(id: UUID(), locatorJSON: json, label: label, createdAt: Date()), at: 0)
+        }
+        persistBookmarks()
+    }
+
+    func removeBookmark(_ bookmark: Bookmark) {
+        bookmarks.removeAll { $0.id == bookmark.id }
+        persistBookmarks()
+    }
+
+    private func persistBookmarks() {
+        guard let data = try? JSONEncoder().encode(bookmarks) else { return }
+        UserDefaults.standard.set(data, forKey: bookmarksDefaultsKey)
+    }
+
+    /// Starts (or restarts, cancelling any search still in flight) a full-text search through the
+    /// whole publication. Readium's `SearchIterator` only yields one page of results at a time —
+    /// `forEach` drains every page, since the in-book search sheet shows one flat list rather than
+    /// paginating itself.
+    /// Wraps a non-`Sendable` value for the single controlled handoff needed to call into
+    /// Readium's `SearchService` (a nonisolated async API) from this `@MainActor` view model —
+    /// safe here specifically because nothing else ever touches the wrapped `Publication`
+    /// concurrently: it's only ever read from the main actor, before and after this one hop.
+    private struct UncheckedSendableBox<Value>: @unchecked Sendable {
+        let value: Value
+    }
+
+    /// Runs entirely off the main actor (nonisolated), so every further await on the
+    /// non-`Sendable` `SearchIterator` stays within the same isolation domain — only the
+    /// `Publication` going in (boxed) and the `[Locator]` coming out (`Locator` is itself
+    /// `Sendable`) actually cross an actor boundary.
+    private nonisolated static func collectSearchResults(
+        _ publicationBox: UncheckedSendableBox<Publication>, query: String
+    ) async -> [Locator] {
+        guard case .success(let iterator) = await publicationBox.value.search(query: query) else { return [] }
+        var results: [Locator] = []
+        _ = await iterator.forEach { collection in results.append(contentsOf: collection.locators) }
+        return results
+    }
+
+    func search(_ query: String) {
+        searchTask?.cancel()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchResults = []
+            isSearching = false
+            return
+        }
+        guard case .ready(let publication, _) = state else { return }
+        searchTask = Task {
+            isSearching = true
+            defer { isSearching = false }
+            let results = await Self.collectSearchResults(UncheckedSendableBox(value: publication), query: trimmed)
+            if !Task.isCancelled { searchResults = results }
+        }
+    }
+
+    func clearSearch() {
+        searchTask?.cancel()
+        searchResults = []
+        isSearching = false
     }
 
     /// Table of contents, flattened depth-first with each link's nesting depth attached — used
@@ -221,6 +373,34 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     func isCurrentChapter(_ link: Link) -> Bool {
         guard let currentHref = currentLocator?.href.string else { return false }
         return currentHref == link.href || currentHref.hasPrefix(link.href)
+    }
+
+    /// Pages left until the end of the current chapter — the next table-of-contents entry's
+    /// start position, or the end of the book for the last chapter. A Books-app-style "X pages
+    /// left in this chapter" hint, distinct from `currentPageLabel`'s whole-book "page X/Y".
+    /// Needs `positionsList` (one `Locator` per Readium position) to find where the *next*
+    /// chapter actually starts, since a TOC link's `href` doesn't carry a position by itself.
+    var pagesLeftInChapter: Int? {
+        guard let currentHref = currentLocator?.href.string,
+              let currentPosition = currentLocator?.locations.position,
+              let totalPageCount,
+              !tableOfContents.isEmpty, !positionsList.isEmpty
+        else { return nil }
+
+        // Same "closest ancestor" match as `isCurrentChapter`, but the *last* matching entry —
+        // the most specific (deepest-nested, furthest-along) chapter containing the current
+        // location, in case an earlier, shallower entry's href also happens to prefix-match.
+        guard let currentChapterIndex = tableOfContents.lastIndex(where: { entry in
+            currentHref == entry.link.href || currentHref.hasPrefix(entry.link.href)
+        }) else { return nil }
+
+        guard currentChapterIndex + 1 < tableOfContents.count else {
+            return max(0, totalPageCount - currentPosition)
+        }
+        let nextChapterHref = tableOfContents[currentChapterIndex + 1].link.href
+        guard let nextChapterPosition = positionsList.first(where: { $0.href.string == nextChapterHref })?.locations.position
+        else { return nil }
+        return max(0, nextChapterPosition - currentPosition)
     }
 
     func updatePreferences(_ transform: (inout ReaderPreferences) -> Void) {
@@ -320,6 +500,23 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
         return locator
     }
 
+    /// Same JSON shape used everywhere a `Locator` is persisted in this view model
+    /// (`currentLocatorJSON`, `scheduleLocationSave`, `Bookmark`) — a locator's own
+    /// `JSONSerialization`-compatible dictionary, round-tripped through `JSONValue`.
+    nonisolated static func decodeLocator(fromJSON string: String) -> Locator? {
+        guard
+            let data = string.data(using: .utf8),
+            let any = try? JSONSerialization.jsonObject(with: data),
+            let jsonValue = JSONValue(any)
+        else { return nil }
+        return try? Locator(json: jsonValue)
+    }
+
+    nonisolated static func encodeLocatorJSON(_ locator: Locator) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: locator.jsonValue.any) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     func load() async {
         guard let readiumURL = FileURL(url: fileURL) else {
             state = .failed("Fichier introuvable.")
@@ -370,6 +567,7 @@ final class BookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
                 }
                 if let positions = try? await publication.positions().get(), !positions.isEmpty {
                     totalPageCount = positions.count
+                    positionsList = positions
                 }
                 do {
                     // A saved `Locator` from a previous session can point at an href that no
